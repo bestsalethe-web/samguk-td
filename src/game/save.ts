@@ -24,6 +24,8 @@ export interface SaveData {
   settings: { reportCards: boolean; difficulty: DifficultyId; lang: 'ko' | 'en'; /** 음량 단계 0~10 */ bgmVol: number; sfxVol: number; /** 켜기/끄기(끄면 음량 단계는 그대로 보존) */ bgmOn?: boolean; sfxOn?: boolean };
   /** 새로 시작을 한 번이라도 눌렀는지(이어하기 표시) */
   started: boolean;
+  /** 오프닝을 한 번 봤는지(끝까지 보거나 건너뛰면 true → 다음 실행부터 바로 타이틀) */
+  introSeen?: boolean;
 }
 
 export type DifficultyId = 'easy' | 'normal' | 'hard';
@@ -68,14 +70,18 @@ export function hasProgress(): boolean {
 /** 새로 시작: 진행 초기화 + 난이도 지정(설정 중 보고 카드·언어는 유지) */
 export function newGame(diff: DifficultyId) {
   const keep = loadSave().settings;
+  const seen = loadSave().introSeen;
   cache = fresh();
   cache.settings = { ...keep, difficulty: diff };
+  cache.introSeen = seen;
   cache.started = true;
   writeSave();
 }
 
 export function resetSave() {
+  const seen = loadSave().introSeen;
   cache = fresh();
+  cache.introSeen = seen;
   writeSave();
 }
 
