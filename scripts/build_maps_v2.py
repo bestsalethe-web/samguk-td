@@ -7,6 +7,8 @@ build_maps.py(배치·좌표) + build_maps_ai.py(AI 나무·집·천막·바위�
 - 바닥: AI 풀밭 질감을 원본 해상도로 반복(확대로 인한 흐림 제거) + 넓은 풀밭/마른땅 얼룩 + 들꽃
 - 장식: 화면 가장자리 숲띠·나무 무리·덤불을 늘리고, 모든 세움 장식은 아래쪽(y)이 큰 것을 나중에 그려 앞뒤 겹침을 맞춤
 - 개울: 모래 둑 + 물빛 그라데이션 + 갈대
+- 지형지물(scripts/map_terrain.py): 언덕·연못·맨땅(길보다 먼저) + 덤불·어린나무·억새·바위 무더기·그루터기
+  + 스테이지별 소품(1-1 우물·짚단·수레·울타리·대숲·비석 / 1-2 불탄 자리·부서진 수레·창·잔해 / 1-3 진영 바닥·모닥불·창·잔해)
 - 마무리: 축소 후 선명화
 경로·부지·오브젝트 좌표는 public/data/stages/*.json 그대로(밸런스 영향 없음).
 필요: Python 3 + numpy + Pillow
@@ -22,6 +24,7 @@ from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_maps as bm  # noqa: E402
 import build_maps_ai as ai  # noqa: E402  (AI 스프라이트 덮어쓰기 적용)
+import map_terrain as mt  # noqa: E402  (지형지물)
 from build_maps import H, P, PAL, ROAD_W, S, W, mask_img  # noqa: E402
 
 Painter = bm.Painter
@@ -143,6 +146,9 @@ def flowers(self, n, seed, colors=((236, 232, 214), (226, 196, 92), (226, 160, 1
 
 # ───────────────────────── 길 ─────────────────────────
 def road(self):
+    pre = PRE.get(self.st['id'])
+    if pre:  # 바닥형 지형(언덕·연못·맨땅)은 길보다 먼저
+        pre(self)
     sm = [smooth_path(r) for r in self.roads]
     self.smooth_roads = sm
     m = mask_img()
@@ -399,12 +405,18 @@ def edge_forest(self, kinds, seed, density=1.0):
 
 
 EXTRA = {}
+PRE = {}
 
 
 def finish(self, grade):
     extra = EXTRA.get(self.st['id'])
-    if extra:
+    sid = self.st['id']
+    if sid in PROPS:  # 마을 소품·랜드마크가 먼저 자리를 잡고
+        PROPS[sid](self)
+    if extra:  # 숲띠·나무 무리
         extra(self)
+    if sid in COMMON:  # 남은 빈자리에 덤불·바위·풀
+        COMMON[sid](self)
     # 세움 장식은 위(y 작음)부터 그려 아래 것이 앞에 오게
     self.flushing = True
     for _, _, fn in sorted(self.queue, key=lambda t: (t[0], t[1])):
@@ -423,6 +435,7 @@ Painter.finish = finish
 Painter.grove = grove
 Painter.edge_forest = edge_forest
 Painter.flowers = flowers
+mt.install(Painter)
 
 
 # ───────────────────────── 스테이지별 추가 장식 ─────────────────────────
@@ -451,6 +464,104 @@ def extra_1_3(p):
             p.blocked.append((x, y, 22))
     p.flowers(25, 311, colors=((226, 196, 92),))
 
+
+
+# ───────────────────────── 지형지물(언덕·연못·소품) ─────────────────────────
+def try_at(p, pts, fn, r=10, road_pad=14, reach=70, seed=0):
+    """각 지점 근처(반경 reach)에서 빈자리를 찾아 fn(x, y)"""
+    rng = random.Random(seed)
+    for (x, y) in pts:
+        for k in range(120):
+            dx, dy = (0, 0) if k == 0 else (rng.uniform(-reach, reach), rng.uniform(-reach, reach) * 0.7)
+            if p.free_low(x + dx, y + dy, r, road_pad):
+                fn(x + dx, y + dy)
+                p.blocked.append((x + dx, y + dy, r))
+                break
+
+
+def common_props(p, seed, bushes, rocks, stumps, tone=None):
+    def shrub(x, y, rng):
+        if rng.random() < 0.5:
+            p.bush(x, y, rng.uniform(0.7, 1.0), tone)
+        else:  # AI 나무 그림을 작게 = 어린나무·관목(화풍 통일)
+            p.tree(x, y, rng.uniform(0.45, 0.6), rng.choice(['round', 'mulberry']))
+    p.sprinkle(bushes, seed, shrub, r=20)
+    p.sprinkle(rocks, seed + 1, lambda x, y, rng: p.rock_pile(x, y, rng.uniform(0.7, 1.1)), r=14)
+    p.sprinkle(stumps, seed + 2, lambda x, y, rng: p.stump(x, y), r=8)
+    p.sprinkle(bushes * 2, seed + 3, lambda x, y, rng: p.grass_clump(x, y, rng.uniform(0.8, 1.2)), r=10, road_pad=8)
+
+
+def pre_1_1(p):
+    p.hill(880, 215, 120, 62, 1101)
+    p.hill(330, 100, 90, 38, 1102)
+    p.hill(80, 560, 95, 52, 1103)
+    p.hill(1010, 540, 70, 40, 1104)
+    p.pond(315, 300, 40, 24, 1105)
+    p.pond(625, 160, 44, 22, 1106)
+    p.bare(560, 330, 30, 16, 1107)
+    p.bare(160, 600, 40, 18, 1108)
+
+
+def pre_1_2(p):
+    p.hill(1110, 210, 150, 84, 1201, tone=(130, 140, 86))
+    p.hill(470, 160, 70, 40, 1202)
+    p.hill(150, 330, 95, 52, 1203)
+    p.pond(995, 250, 42, 24, 1204)
+    for (x, y, rx) in [(735, 440, 46), (180, 450, 40), (470, 445, 40), (1000, 110, 46)]:  # 불탄 자리
+        p.bare(x, y, rx, rx * 0.45, x + y, col=(96, 84, 72), alpha=0.35)
+
+
+def pre_1_3(p):
+    p.hill(1080, 180, 160, 92, 1301, tone=(118, 124, 96), strength=0.9)
+    p.hill(1050, 470, 52, 30, 1302, strength=0.8)
+    p.hill(140, 260, 80, 40, 1303, strength=0.8)
+    for (x, y, rx) in [(920, 140, 70), (170, 640, 56), (650, 320, 40), (420, 640, 50), (1150, 640, 70), (60, 420, 40)]:  # 짓밟힌 진영 바닥
+        p.bare(x, y, rx, rx * 0.45, x + y, col=(150, 132, 104), alpha=0.4)
+
+
+def props_1_1(p):
+    try_at(p, [(1000, 590), (980, 250)], p.well, r=18)
+    try_at(p, [(1095, 600), (960, 300)], lambda x, y: p.jars(x, y), r=20)
+    try_at(p, [(975, 560), (150, 520)], p.woodpile, r=20)
+    try_at(p, [(700, 140), (770, 145), (1010, 140), (165, 480), (520, 590)], lambda x, y: p.haystack(x, y, 0.9), r=16)
+    try_at(p, [(330, 590), (760, 590), (1060, 400)], p.cart, r=22)
+    try_at(p, [(530, 320)], p.stele, r=22)
+    p.fence((682, 128), (818, 128))
+    p.fence((962, 132), (1096, 132))
+    p.fence((40, 470), (138, 470))
+    try_at(p, [(60, 470), (40, 160), (1000, 640), (240, 690)], lambda x, y: p.bamboo(x, y), r=20, road_pad=24)
+
+
+def props_1_2(p):
+    try_at(p, [(1250, 420)], p.well, r=22, road_pad=20)
+    try_at(p, [(640, 450), (110, 420), (1060, 160)], lambda x, y: p.jars(x, y), r=20)
+    try_at(p, [(600, 400), (230, 460)], p.woodpile, r=16)
+    try_at(p, [(520, 398), (990, 300), (1150, 690)], lambda x, y: p.cart(x, y, flip=x > 600, broken=x < 600), r=22)
+    try_at(p, [(700, 290), (250, 560), (110, 400)], lambda x, y: p.fence((x - 24, y), (x + 24, y + 4)), r=24)
+    try_at(p, [(980, 670), (600, 60), (360, 660)], lambda x, y: p.haystack(x, y, 0.9), r=16)
+    p.sprinkle(10, 1211, lambda x, y, rng: p.spears(x, y, rng.randint(2, 3), PAL['yt_yellow'] if rng.random() < 0.5 else None), r=14)
+    p.sprinkle(12, 1212, lambda x, y, rng: p.debris(x, y), r=12, road_pad=4)
+    try_at(p, [(1230, 150), (30, 560)], lambda x, y: p.bamboo(x, y), r=20, road_pad=24)
+    try_at(p, [(1000, 520), (470, 90)], p.stele, r=18)
+
+
+def props_1_3(p):
+    p.sprinkle(16, 1311, lambda x, y, rng: p.spears(x, y, rng.randint(2, 4), PAL['yt_yellow'] if rng.random() < 0.6 else None), r=14)
+    p.sprinkle(18, 1312, lambda x, y, rng: p.debris(x, y), r=12, road_pad=4)
+    try_at(p, [(930, 170), (180, 650), (1150, 600), (430, 660), (880, 640), (60, 600)], lambda x, y: p.campfire(x, y, True), r=14)
+    try_at(p, [(990, 200), (520, 680), (120, 300)], p.woodpile, r=20)
+    try_at(p, [(860, 200), (280, 640), (1240, 600)], lambda x, y: p.jars(x, y, 3), r=20)
+    try_at(p, [(960, 90), (560, 330)], lambda x, y: p.cart(x, y, flip=x > 800, broken=True), r=22)
+    try_at(p, [(1180, 230), (930, 600)], lambda x, y: p.haystack(x, y, 0.85), r=16)
+
+
+PRE.update({'1-1': pre_1_1, '1-2': pre_1_2, '1-3': pre_1_3})
+PROPS = {'1-1': props_1_1, '1-2': props_1_2, '1-3': props_1_3}
+COMMON = {
+    '1-1': lambda p: common_props(p, 1111, 45, 18, 10),
+    '1-2': lambda p: common_props(p, 1221, 40, 18, 12),
+    '1-3': lambda p: common_props(p, 1321, 30, 20, 14, tone=(92, 104, 70)),
+}
 
 EXTRA.update({'1-1': extra_1_1, '1-2': extra_1_2, '1-3': extra_1_3})
 
