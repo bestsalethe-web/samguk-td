@@ -76,7 +76,7 @@ npm run build    # dist/ 생성
 npm run sim:duel # 일기토 승률 시뮬레이션(rules.json duel 값 그대로)
 npm run build && npm run sim:play -- 1-1 1-2 1-3 --runs 6   # 자동 플레이 봇 난이도 실측(전역 playwright 필요). 계책·스킬 자동
 npm run sim:play -- 1-3 --runs 4 --gear      # 1-3 장비 적용(관우·장비 단련 1 + 장비 찰갑). --nostrat = 계책 없이
-python3 scripts/build_maps_v2.py   # 맵 배경 재생성(현행 v2: 곡선 길·입체 석축 부지·숲 테두리·깊이 정렬·지형지물(map_terrain.py), build_maps_ai.py 위에 덧그림)
+python3 scripts/build_maps_v2.py   # 맵 배경 재생성(현행 v2: 곡선 길·입체 석축 부지·숲 테두리·깊이 정렬·지형지물(map_terrain.py 배치 + map_terrain_ai.py Gemini 그림: map_art/village·small·land.png), build_maps_ai.py 위에 덧그림)
 # build_maps_ai.py = 이전 혼합안(scripts/map_art/ AI 원본 사용), build_maps.py = 전부 절차 생성
 ```
 

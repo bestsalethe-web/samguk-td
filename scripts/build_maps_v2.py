@@ -436,6 +436,8 @@ Painter.grove = grove
 Painter.edge_forest = edge_forest
 Painter.flowers = flowers
 mt.install(Painter)
+import map_terrain_ai as mta  # noqa: E402  (Gemini 지형지물 그림으로 덮어쓰기)
+mta.install(Painter)
 
 
 # ───────────────────────── 스테이지별 추가 장식 ─────────────────────────
@@ -488,7 +490,7 @@ def common_props(p, seed, bushes, rocks, stumps, tone=None):
     p.sprinkle(bushes, seed, shrub, r=20)
     p.sprinkle(rocks, seed + 1, lambda x, y, rng: p.rock_pile(x, y, rng.uniform(0.7, 1.1)), r=14)
     p.sprinkle(stumps, seed + 2, lambda x, y, rng: p.stump(x, y), r=8)
-    p.sprinkle(bushes * 2, seed + 3, lambda x, y, rng: p.grass_clump(x, y, rng.uniform(0.8, 1.2)), r=10, road_pad=8)
+    p.sprinkle(bushes, seed + 3, lambda x, y, rng: p.grass_clump(x, y, rng.uniform(0.8, 1.2)), r=10, road_pad=8)
 
 
 def pre_1_1(p):
@@ -526,6 +528,7 @@ def props_1_1(p):
     try_at(p, [(700, 140), (770, 145), (1010, 140), (165, 480), (520, 590)], lambda x, y: p.haystack(x, y, 0.9), r=16)
     try_at(p, [(330, 590), (760, 590), (1060, 400)], p.cart, r=22)
     try_at(p, [(530, 320)], p.stele, r=22)
+    try_at(p, [(40, 130)], lambda x, y: p.cliff(x, y, 70), r=30, road_pad=40)
     p.fence((682, 128), (818, 128))
     p.fence((962, 132), (1096, 132))
     p.fence((40, 470), (138, 470))
@@ -543,6 +546,8 @@ def props_1_2(p):
     p.sprinkle(12, 1212, lambda x, y, rng: p.debris(x, y), r=12, road_pad=4)
     try_at(p, [(1230, 150), (30, 560)], lambda x, y: p.bamboo(x, y), r=20, road_pad=24)
     try_at(p, [(1000, 520), (470, 90)], p.stele, r=18)
+    try_at(p, [(1235, 110)], lambda x, y: p.cliff(x, y, 80), r=34, road_pad=40)
+    try_at(p, [(120, 470), (760, 300)], lambda x, y: p.ruin_wall(x, y, 70), r=30, road_pad=30)
 
 
 def props_1_3(p):
@@ -553,6 +558,8 @@ def props_1_3(p):
     try_at(p, [(860, 200), (280, 640), (1240, 600)], lambda x, y: p.jars(x, y, 3), r=20)
     try_at(p, [(960, 90), (560, 330)], lambda x, y: p.cart(x, y, flip=x > 800, broken=True), r=22)
     try_at(p, [(1180, 230), (930, 600)], lambda x, y: p.haystack(x, y, 0.85), r=16)
+    try_at(p, [(1180, 130), (60, 260)], lambda x, y: p.cliff(x, y, 90), r=36, road_pad=40)
+    try_at(p, [(660, 330), (60, 640)], lambda x, y: p.ruin_wall(x, y, 70), r=30, road_pad=30)
 
 
 PRE.update({'1-1': pre_1_1, '1-2': pre_1_2, '1-3': pre_1_3})
