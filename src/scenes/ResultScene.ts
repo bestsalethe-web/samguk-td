@@ -82,7 +82,9 @@ export class ResultScene extends Phaser.Scene {
 
     // 장수 성장: 첫 클리어 경험치(재도전은 0)
     if (win && params.xp) {
-      const roleTag: Record<XpLine['role'], string> = { deployed: '', support: '(원군)', rest: '(후방)' };
+      // 남은 형제: 원군 스테이지(1-2)는 「원군」, 조건부 합류 스테이지(1-3)는 「합류」
+      const dep = (this.registry.get('gameData') as GameData).stages.find((st) => st.id === params.stageId)?.deploy;
+      const roleTag: Record<XpLine['role'], string> = { deployed: '', support: dep?.lateJoin && !dep.reinforce ? '(합류)' : '(원군)', rest: '(후방)' };
       const txt = params.xp.length
         ? '經驗 · ' + params.xp.map((l) => `${l.name}${roleTag[l.role]} +${l.gain}${l.lvAfter > l.lvBefore ? ` ▲Lv${l.lvAfter}` : ''}`).join('   ')
         : '經驗 · 이미 평정한 전장 — 경험치 없음';
