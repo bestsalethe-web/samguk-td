@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bgm } from '../game/audio';
 import type { GameData, Loadout, StageDef } from '../types';
 import { FAMILY_STYLE, FONT } from '../game/entities';
 import { defaultLoadout, forge, forgeCost, gearUnlocked, loadSave, resetForge, writeSave } from '../game/save';
@@ -40,6 +41,7 @@ export class PrepScene extends Phaser.Scene {
 
   create() {
     ensureUiTextures(this);
+    bgm(this, 'map');
     ensureUnitAnims(this, this.gd);
     const bgKey = `menu_${this.stage.id}`;
     if (this.textures.exists(bgKey)) this.add.image(W / 2, H / 2, bgKey).setDisplaySize(W, H).setAlpha(0.22);

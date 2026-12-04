@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bgm, sfx } from '../game/audio';
 import { currentDiff, diffDef } from '../game/difficulty';
 import type { GameData, Loadout, Pt, StageDef, TowerDef } from '../types';
 import { PathLine, dist, rand } from '../game/path';
@@ -173,6 +174,7 @@ export class GameScene extends Phaser.Scene {
 
   create() {
     this.towerFx = new TowerFx(this);
+    bgm(this, 'battle');
     ensureUiTextures(this);
     this.setupUnitAnims();
     this.drawMap();
@@ -809,6 +811,7 @@ export class GameScene extends Phaser.Scene {
     this.towers[i] = t;
     this.tele.towers.push(t.log);
     this.slotGfx[i].setFillStyle(0x000000, 0.01);
+    sfx(this, 'tower_build');
     return true;
   }
 
@@ -847,6 +850,7 @@ export class GameScene extends Phaser.Scene {
     t.destroy();
     this.towers[i] = null;
     this.slotGfx[i].setFillStyle(0x000000, 0.18);
+    sfx(this, 'tower_sell');
   }
 
   // ───────────────────────── 웨이브 ─────────────────────────
@@ -880,6 +884,7 @@ export class GameScene extends Phaser.Scene {
     this.queue.sort((a, b) => a.t - b.t);
     this.reports.onWave(this.stage.waves[idx].spawns);
     this.waveBanner(idx);
+    sfx(this, 'wave_start');
     this.tele.waves.push({
       wave: idx + 1,
       startT: this.now,
@@ -932,6 +937,10 @@ export class GameScene extends Phaser.Scene {
       e.log = { key, name: def.name, kind: def.kind, hp: e.maxHp, wave: this.waveIdx + 1, spawnT: this.now, firstHitT: null, endT: null, result: 'alive', dwell: 0 };
       this.tele.units.push(e.log);
       if (def.bossSkills) this.boss.add(e);
+      if (def.kind === '보스') {
+        sfx(this, 'boss_appear');
+        bgm(this, 'boss', 1200);
+      }
       if (this.duel.canOffer(e)) {
         this.duel.offer(e);
         // 적장 첫 등장: 적 정보 카드. 일기토 신청 창은 영웅 공격 범위에 들어올 때 자동으로 뜸
@@ -1354,6 +1363,7 @@ export class GameScene extends Phaser.Scene {
 
   private kill(e: Enemy, escaped = false) {
     e.done = true;
+    if (!escaped) sfx(this, 'enemy_die');
     const wasFleeing = e.fleeing;
     const gold = this.morale.goldFor(e, escaped);
     this.gold += gold;
@@ -1596,6 +1606,7 @@ export class GameScene extends Phaser.Scene {
       e.log.dwell = e.dwell;
     }
     this.cameras.main.flash(120, 120, 0, 0);
+    sfx(this, 'life_lost');
   }
 
   private floatText(p: Pt, s: string, color: string) {

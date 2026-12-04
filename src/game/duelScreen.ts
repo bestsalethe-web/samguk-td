@@ -1,5 +1,6 @@
 // 일기토 결투 화면 연출(판정 로직은 duel.ts·duelRules.ts). 1280×720 고정 좌표
 import Phaser from 'phaser';
+import { bgm, currentBgm, sfx, type BgmKey } from './audio';
 import type { Enemy } from './entities';
 import { C, CSS, FONT, FONT_TITLE } from '../ui/theme';
 import type { Hero } from './hero';
@@ -50,6 +51,7 @@ export class DuelScreen {
   private roundText: Phaser.GameObjects.Text;
   private hint: Phaser.GameObjects.Text;
   private timers: Phaser.Tweens.Tween[] = [];
+  private prevBgm: BgmKey | null = null;
 
   constructor(sc: Phaser.Scene, hero: Hero, foe: Enemy, p: DuelParams, auto: boolean, onTap: () => void) {
     this.sc = sc;
@@ -58,6 +60,9 @@ export class DuelScreen {
     this.p = p;
     this.auto = auto;
     this.ui = sc.add.container(0, 0).setDepth(200);
+    this.prevBgm = currentBgm();
+    bgm(sc, 'duel', 300);
+    sfx(sc, 'duel_gong');
 
     // ── 배경: 먹빛 장막 + 붉은 해 + 전장 띠 ──
     const dim = sc.add.rectangle(W / 2, H / 2, W, H, INK, 1).setInteractive();
@@ -303,6 +308,7 @@ export class DuelScreen {
   /** n합 시작 연출 */
   announceRound(round: number) {
     const sc = this.sc;
+    sfx(sc, 'duel_round');
     this.roundText.setText(this.auto ? '' : `${round + 1}합 / ${this.p.rounds}합`);
     const kanji = ['一', '二', '三', '四', '五'][round] ?? `${round + 1}`;
     const t = sc.add.text(CX, CY, `第${kanji}合`, { fontFamily: FONT_TITLE, fontSize: '72px', color: CSS.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 10 }).setOrigin(0.5);
@@ -368,6 +374,7 @@ export class DuelScreen {
     const sc = this.sc;
     const win = j > 0;
     const strong = j === 2;
+    sfx(sc, j === 2 ? 'duel_perfect' : j === 1 ? 'duel_clash' : 'duel_miss');
     const hs = this.heroSpr;
     const fs = this.foeSpr;
     // 양쪽이 중앙으로 돌진했다 복귀
@@ -425,6 +432,7 @@ export class DuelScreen {
     this.hint.setText('');
     this.roundText.setText('');
     const lose = o === 'lose';
+    sfx(sc, lose ? 'duel_lose' : 'duel_win');
     const loser = lose ? this.heroSpr : this.foeSpr;
     // 마지막 일격 후 패자 쓰러짐
     sc.tweens.add({ targets: lose ? this.foeSpr : this.heroSpr, x: lose ? FOE_X - 230 : HERO_X + 230, duration: 140, yoyo: true, hold: 300, ease: 'Cubic.In' });
@@ -470,6 +478,7 @@ export class DuelScreen {
   }
 
   destroy() {
+    if (this.prevBgm) bgm(this.sc, this.prevBgm, 500);
     for (const t of this.timers) t.remove();
     this.ui.destroy();
   }

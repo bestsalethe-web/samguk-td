@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from '../game/audio';
 
 /**
  * 공통 UI 스타일(수묵 칠기 테마): 먹색 바탕 + 금색 테두리 + 인주 강조.
@@ -169,6 +170,7 @@ export class UiButton {
     this.bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev?.stopPropagation?.();
       if (!this.enabled) return;
+      sfx(sc, 'ui_click');
       this.text.setY(y + 1);
       sc.time.delayedCall(90, () => this.text.setY(y));
       cb();

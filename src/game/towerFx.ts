@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from './audio';
 import type { Pt, TowerFamily } from '../types';
 import { FONT } from '../ui/theme';
 
@@ -190,6 +191,9 @@ export class TowerFx {
   muzzle(family: TowerFamily, power: number, p: Pt, aimTo: Pt) {
     const tier = Math.floor(power);
     const col = FX_COLOR[family];
+    if (family === 'archer') sfx(this.scene, tier >= 3 ? 'arrow_shot_3' : 'arrow_shot', { vol: 0.85 + tier * 0.1 });
+    else if (family === 'mage') sfx(this.scene, tier >= 3 ? 'mage_cast_3' : 'mage_cast', { vol: 0.85 + tier * 0.1 });
+    else if (family === 'siege') sfx(this.scene, 'siege_launch', { vol: 0.85 + tier * 0.1 });
     if (family === 'archer') {
       this.glow(p, tier >= 3 ? col.main : 0xf3e9d2, 18 + tier * 10, 160 + tier * 40, DEPTH_FX, 0.55 + tier * 0.15);
       if (tier >= 3) {
@@ -229,6 +233,7 @@ export class TowerFx {
 
   // ───────── 명중 ─────────
   hitArrow(power: number, p: Pt, pierce: boolean) {
+    sfx(this.scene, 'arrow_hit');
     const tier = Math.floor(power);
     const col = FX_COLOR.archer;
     if (pierce) {
@@ -245,6 +250,7 @@ export class TowerFx {
   }
 
   hitMage(power: number, p: Pt) {
+    sfx(this.scene, 'mage_hit');
     const tier = Math.floor(power);
     const extra = power - tier;
     const col = FX_COLOR.mage;
@@ -282,6 +288,7 @@ export class TowerFx {
   }
 
   hitSiege(power: number, p: Pt, radius: number) {
+    sfx(this.scene, 'siege_boom', { vol: 0.8 + Math.floor(power) * 0.12 });
     const tier = Math.floor(power);
     const extra = power - tier;
     const col = FX_COLOR.siege;
@@ -330,6 +337,7 @@ export class TowerFx {
 
   /** 병영 병사 타격: 1단 흰 베기 → 2단 불꽃 → 3단 금빛 창 찌르기 */
   hitMelee(power: number, from: Pt, to: Pt) {
+    sfx(this.scene, 'melee_hit');
     const tier = Math.floor(power);
     const extra = power - tier;
     const mid = { x: (from.x * 0.3 + to.x * 0.7), y: (from.y * 0.3 + to.y * 0.7) - 6 };
@@ -363,6 +371,7 @@ export class TowerFx {
   // ───────── 강화 ─────────
   /** 업그레이드·숙련 구매 시 광주(光柱) + 상승 불꽃 + 도장 한 글자 */
   upgrade(family: TowerFamily, base: Pt, top: Pt, label: string, mastery: boolean) {
+    sfx(this.scene, 'tower_upgrade', { rate: mastery ? 1.12 : 1 });
     const col = FX_COLOR[family];
     const tint = mastery ? 0xe8c872 : col.main;
     const pillar = this.scene.add.image(base.x, (base.y + top.y) / 2, 'tfx_glow').setTint(tint).setBlendMode(ADD).setDepth(DEPTH_FX).setScale(0.6, 0.3);

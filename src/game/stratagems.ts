@@ -1,5 +1,6 @@
 // 계책 카드(기획안 3-2): 원군 호출·화공. 화면 오른쪽 아래 카드 → 맵 클릭으로 사용
 import Phaser from 'phaser';
+import { sfx } from './audio';
 import type { GameData, Pt, StratagemDef } from '../types';
 import { PathLine, dist } from './path';
 import { DamageSource, Enemy, FONT } from './entities';
@@ -196,6 +197,7 @@ export class StratagemSystem {
     } else return false;
     slot.cd = slot.def.cooldown;
     slot.src.log.uses++;
+    sfx(this.ctx.scene, 'stratagem');
     return true;
   }
 

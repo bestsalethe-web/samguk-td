@@ -4,6 +4,7 @@ import { C, CSS, FONT, FONT_TITLE, UiButton, drawFrame, frame } from './theme';
 import { Modal } from './modal';
 import { DIFF_IDS, DIFF_SEAL, DIFF_TAG, currentDiff, diffLines } from '../game/difficulty';
 import { loadSave, resetSave, writeSave, type DifficultyId } from '../game/save';
+import { setVolumeStep, sfx, volumeStep } from '../game/audio';
 
 const W = 1280;
 const H = 720;
@@ -122,10 +123,54 @@ export function openConfirm(sc: Phaser.Scene, title: string, body: string, yes: 
   return m;
 }
 
-/** 설정: 난이도 · 적 정보 카드 · 언어 · 진행 초기화 */
+/**
+ * 음량 조절 줄: − [10칸 막대] + 와 단계 숫자. 칸을 눌러 바로 지정.
+ * 막대는 칠기 테마(꺼진 칸 먹색, 켜진 칸 금색, 높은 칸일수록 밝게)
+ */
+function volumeControl(sc: Phaser.Scene, right: number, y: number, kind: 'bgm' | 'sfx') {
+  const N = 10;
+  const SW = 14;
+  const GAP = 4;
+  const barW = N * SW + (N - 1) * GAP;
+  const x0 = right - 44 - 44 - barW; // [−][막대][+][숫자]
+  const segs: Phaser.GameObjects.Rectangle[] = [];
+  const label = sc.add.text(right, y, '', { fontFamily: FONT_TITLE, fontSize: '18px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(5);
+  const paint = () => {
+    const v = volumeStep(kind);
+    segs.forEach((r, i) => {
+      const on = i < v;
+      r.setFillStyle(on ? (i >= 7 ? C.goldHi : C.gold) : C.ink3, on ? 1 : 0.9).setStrokeStyle(1, on ? C.goldHi : C.gold, on ? 0.9 : 0.35);
+    });
+    label.setText(v === 0 ? '끔' : String(v));
+    label.setColor(v === 0 ? CSS.mute : CSS.gold);
+  };
+  const set = (v: number) => {
+    setVolumeStep(kind, v);
+    paint();
+    if (kind === 'sfx') sfx(sc, 'ui_click', { rate: 1 });
+  };
+  new UiButton(sc, x0 - 6, y, 34, 32, '−', () => set(volumeStep(kind) - 1), { origin: 'right', size: 18, depth: 5 });
+  for (let i = 0; i < N; i++) {
+    const h = 12 + i * 1.6; // 오른쪽으로 갈수록 높아지는 계단형
+    const r = sc.add
+      .rectangle(x0 + i * (SW + GAP), y + 10, SW, h, C.ink3)
+      .setOrigin(0, 1)
+      .setDepth(5)
+      .setInteractive({ useHandCursor: true });
+    r.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+      ev?.stopPropagation?.();
+      set(volumeStep(kind) === i + 1 ? i : i + 1); // 켜진 마지막 칸을 다시 누르면 한 칸 내림
+    });
+    segs.push(r);
+  }
+  new UiButton(sc, x0 + barW + 6, y, 34, 32, '+', () => set(volumeStep(kind) + 1), { origin: 'left', size: 18, depth: 5 });
+  paint();
+}
+
+/** 설정: 난이도 · 배경음악 · 효과음 · 적 정보 카드 · 언어 · 진행 초기화 */
 export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () => void; onReset?: () => void } = {}) {
   const PW = 620;
-  const PH = 430;
+  const PH = 566;
   const px = W / 2 - PW / 2;
   const py = H / 2 - PH / 2;
   const sv = loadSave();
@@ -155,15 +200,17 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
         rebuild();
       }, { origin: 'right', size: 14, depth: 5, tone: on ? 'gold' : 'ink' });
     });
-    const y1 = row(1, '적 정보 카드', '처음 만난 적의 정보 카드를 전투 중에 띄웁니다');
+    volumeControl(sc, px + PW - 40, row(1, '배경음악', '타이틀·지도·전투·일기토 음악'), 'bgm');
+    volumeControl(sc, px + PW - 40, row(2, '효과음', '공격·스킬·일기토·버튼 소리'), 'sfx');
+    const y1 = row(3, '적 정보 카드', '처음 만난 적의 정보 카드를 전투 중에 띄웁니다');
     new UiButton(sc, px + PW - 40, y1, 120, 36, sv.settings.reportCards ? '켜짐' : '꺼짐', () => {
       sv.settings.reportCards = !sv.settings.reportCards;
       writeSave();
       rebuild();
     }, { origin: 'right', size: 14, depth: 5, tone: sv.settings.reportCards ? 'jade' : 'ink' });
-    const y2 = row(2, '언어 · Language', '영어는 준비 중입니다 (English coming soon)');
+    const y2 = row(4, '언어 · Language', '영어는 준비 중입니다 (English coming soon)');
     new UiButton(sc, px + PW - 40, y2, 120, 36, '한국어', () => {}, { origin: 'right', size: 14, depth: 5, tone: 'gold' });
-    const y3 = row(3, '진행 초기화', '별·병장기·도감·장비가 모두 지워집니다');
+    const y3 = row(5, '진행 초기화', '별·병장기·도감·장비가 모두 지워집니다');
     new UiButton(sc, px + PW - 40, y3, 120, 36, '초기화…', () => {
       openConfirm(sc, '진행 초기화', '지금까지의 별·병장기·도감·장비 기록을 모두 지웁니다.\n되돌릴 수 없습니다.', '초기화', () => {
         const keep = { ...loadSave().settings };

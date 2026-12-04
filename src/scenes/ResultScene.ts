@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bgm } from '../game/audio';
 import { FONT } from '../game/entities';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
 import type { Telemetry } from '../game/telemetry';
@@ -18,6 +19,7 @@ export class ResultScene extends Phaser.Scene {
     const W = 1280;
     this.add.rectangle(W / 2, 360, W, 720, 0x0d0b09, 0.78).setInteractive();
     const win = s.result === 'win';
+    bgm(this, win ? 'victory' : 'defeat', 0);
     const PW = 1000;
     const PH = 620;
     const px = W / 2 - PW / 2;

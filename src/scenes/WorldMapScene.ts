@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bgm } from '../game/audio';
 import type { GameData } from '../types';
 import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, frame, mapLabel } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
@@ -60,6 +61,7 @@ export class WorldMapScene extends Phaser.Scene {
 
   create() {
     ensureUiTextures(this);
+    bgm(this, 'map');
     this.gd = this.gd0();
     if (new URLSearchParams(location.search).get('unlockall') === '1') devUnlock(this.gd);
     for (const [id, meta] of Object.entries(this.gd.sprites)) {
