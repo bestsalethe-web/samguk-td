@@ -42,7 +42,7 @@
 | `rules.json` | 웨이브 대기, 조기 호출, HP 성장, 판매 환급, 타워 임시 배율(현재 1.0), 첩보 등급 조건(`intel`), 투석 비행 시간, 사기 게이지(`morale`), 일기토 판정(`duel`) |
 | `stages/*.json` 의 `families` | 그 스테이지에서 지을 수 있는 계열(archer·barracks·mage·siege). 책사를 1-2에서 써 보려면 여기에 `"mage"` 추가 |
 | `heroes.json` | 영웅 스탯·스킬(레벨별 [Lv1, Lv2, Lv3]), 결속·부활·교전 반경·의용병, 스프라이트 표시 배율 |
-| `stages/*.json` | 시작 금·생명·단계 상한·출전 영웅·영웅 시작 위치·영웅 레벨·원군·경로 좌표·부지 좌표·웨이브·배경(`background`)·맵 오브젝트(`objects`). 경로·부지 좌표를 바꾸면 `scripts/build_maps.py`로 배경을 다시 그려야 길 그림이 맞음 |
+| `stages/*.json` | 시작 금·생명·단계 상한·출전 영웅·영웅 시작 위치·영웅 레벨·원군·경로 좌표·부지 좌표·웨이브·배경(`background`)·맵 오브젝트(`objects`). 경로·부지 좌표를 바꾸면 `scripts/build_maps_ai.py`로 배경을 다시 그려야 길 그림이 맞음 |
 | `stages/index.json` | 메뉴에 표시할 스테이지 목록 |
 
 키가 `_` 로 시작하면 설명용 주석이라 게임이 무시합니다. JSON 문법이 틀리면 화면에 "데이터 로드 실패"가 뜹니다.
@@ -64,7 +64,7 @@ npm run dev      # http://localhost:5173
 npm run build    # dist/ 생성
 npm run sim:duel # 일기토 승률 시뮬레이션(rules.json duel 값 그대로)
 npm run build && npm run sim:play -- 1-1 1-2 1-3 --runs 6   # 자동 플레이 봇 난이도 실측(전역 playwright 필요)
-python3 scripts/build_maps.py   # 맵 배경 재생성(경로·부지 좌표를 고친 뒤 실행, numpy·Pillow)
+python3 scripts/build_maps_ai.py   # 맵 배경 재생성(혼합안: 길·부지는 절차 생성, 바닥·나무·건물·천막·바위·밭은 scripts/map_art/ AI 원본). build_maps.py = 전부 절차 생성(이전 방식)
 ```
 
 구조: `src/scenes/GameScene.ts`(전투 루프·UI·영웅 카드), `src/game/hero.ts`(영웅·스킬·결속·원군·의용병), `src/game/entities.ts`(적·타워·병사·투사체), `src/game/telemetry.ts`(실측 기록), `src/data.ts`(JSON 로드).
