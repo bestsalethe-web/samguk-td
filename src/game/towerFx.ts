@@ -130,20 +130,27 @@ export class TowerFx {
       }
       return { parts };
     }
-    // 궁병: 단계마다 길고 밝아짐. 3단계 금빛 노(弩) 화살, 관통 발은 인주색 광채
+    // 궁병: 빛 없이 실제 화살 모양(살대·촉·깃). 단계마다 길고 굵어지고, 3단계는 노(弩) 살(금 깃).
+    // 관통 발만 인주색 꼬리 광채로 구분
     const col = FX_COLOR.archer;
-    const len = [0, 13, 18, 25][tier];
-    const shaft = [0, 0x8a6a42, 0xb08a52, 0xe8c872][tier];
-    if (tier >= 2 || pierce) {
-      const gs = (pierce ? 44 : tier >= 3 ? 30 : 20) + (power - tier) * 14;
-      parts.push(sc.add.image(-3, 0, 'tfx_glow').setTint(pierce ? col.deep : tier >= 3 ? col.main : 0xf3e9d2).setBlendMode(ADD).setScale(gs / 64, (gs * 0.55) / 64).setAlpha(0.9));
-    }
+    const len = [0, 22, 26, 30][tier];
+    const shaft = [0, 0x7a5a36, 0x8a6a42, 0x5a3a22][tier];
+    if (pierce) parts.push(sc.add.image(-len * 0.4, 0, 'tfx_glow').setTint(col.deep).setBlendMode(ADD).setScale(46 / 64, 18 / 64).setAlpha(0.9));
     const g = sc.add.graphics();
-    g.lineStyle(tier >= 3 ? 3.5 : tier >= 2 ? 2.5 : 2, shaft, 1).lineBetween(-len * 0.65, 0, len * 0.35, 0);
-    const tip = tier >= 3 ? 7 : 5;
-    g.fillStyle(tier >= 3 ? 0xffffff : 0xd8d0c0, 1).fillTriangle(len * 0.35 + tip, 0, len * 0.35 - 1, -tip * 0.6, len * 0.35 - 1, tip * 0.6);
-    g.fillStyle(tier >= 2 ? 0xb23a2e : 0xe8e2c8, 1).fillTriangle(-len * 0.65, 0, -len * 0.65 - 4, -3, -len * 0.65 + 2, 0);
-    g.fillTriangle(-len * 0.65, 0, -len * 0.65 - 4, 3, -len * 0.65 + 2, 0);
+    const tail = -len * 0.6;
+    const head = len * 0.4;
+    // 먹 윤곽(밝은 바닥에서도 보이게) → 살대
+    g.lineStyle(tier >= 2 ? 4.5 : 4, 0x1b1713, 0.55).lineBetween(tail, 0, head, 0);
+    g.lineStyle(tier >= 2 ? 2.4 : 2, shaft, 1).lineBetween(tail, 0, head, 0);
+    // 촉: 쇠 삼각(3단계 더 크고 흰 날)
+    const tip = tier >= 3 ? 8 : tier >= 2 ? 7 : 6;
+    g.fillStyle(0x1b1713, 0.7).fillTriangle(head + tip + 1, 0, head - 1, -tip * 0.55 - 1, head - 1, tip * 0.55 + 1);
+    g.fillStyle(tier >= 3 ? 0xf6f2e6 : 0xc8c0b0, 1).fillTriangle(head + tip, 0, head, -tip * 0.55, head, tip * 0.55);
+    // 깃: 1단 흰 깃, 2단 인주 깃, 3단 금 깃(2겹)
+    const fl = [0, 0xe8e2c8, 0xb23a2e, 0xe8c872][tier];
+    const fw = tier >= 3 ? 5 : 4;
+    g.fillStyle(fl, 1).fillTriangle(tail + 7, 0, tail - 1, -fw, tail + 2, 0).fillTriangle(tail + 7, 0, tail - 1, fw, tail + 2, 0);
+    if (tier >= 3) g.fillStyle(0xb23a2e, 1).fillTriangle(tail + 11, 0, tail + 4, -fw + 1, tail + 6, 0).fillTriangle(tail + 11, 0, tail + 4, fw - 1, tail + 6, 0);
     parts.push(g);
     return { parts };
   }
@@ -165,15 +172,16 @@ export class TowerFx {
       return;
     }
     if (family === 'archer') {
-      if (tier <= 1 && !pierce && extra === 0) return;
-      this.emit(pierce ? 'arrow_trail_pierce' : 'arrow_trail', 'tfx_dot', p, 1, {
-        lifespan: 160 + tier * 70,
+      // 화살 꼬리: 빛 대신 옅은 바람 줄(일반 합성). 관통 발만 인주색 불티
+      this.emit('arrow_trail', 'tfx_dot', p, 1, {
+        lifespan: 110 + tier * 40,
         speed: 0,
-        scale: { start: pierce ? 0.9 : 0.25 + tier * 0.15, end: 0 },
-        alpha: { start: 0.8, end: 0 },
-        tint: pierce ? [0xd4503f, 0xffe08a] : [0xf3e9d2, 0xe8c872],
-        blendMode: ADD,
-      });
+        scale: { start: 0.22 + tier * 0.05, end: 0 },
+        alpha: { start: 0.55, end: 0 },
+        tint: 0xf3e9d2,
+      }, 29);
+      if (pierce) this.emit('arrow_trail_pierce', 'tfx_dot', p, 1, { lifespan: 260, speed: 0, scale: { start: 0.8, end: 0 }, alpha: { start: 0.8, end: 0 }, tint: [0xd4503f, 0xffe08a], blendMode: ADD });
+      else if (extra > 0 && tier >= 3) this.emit('arrow_trail_gold', 'tfx_dot', p, 1, { lifespan: 200, speed: 0, scale: { start: 0.35, end: 0 }, alpha: { start: 0.7, end: 0 }, tint: 0xe8c872 }, 29);
       return;
     }
     if (family === 'siege') {
@@ -203,24 +211,31 @@ export class TowerFx {
     else if (family === 'mage') sfx(this.scene, tier >= 3 ? 'mage_cast_3' : 'mage_cast', { vol: 0.85 + tier * 0.1 });
     else if (family === 'siege') sfx(this.scene, 'siege_launch', { vol: 0.85 + tier * 0.1 });
     if (family === 'archer') {
-      this.glow(p, tier >= 3 ? col.main : 0xf3e9d2, (18 + tier * 10) * B, 160 + tier * 50, DEPTH_FX, 0.6 + tier * 0.15);
-      if (tier >= 2) {
-        // 발사 섬광: 조준 방향으로 뻗는 빛줄기
-        const len = tier >= 3 ? 38 + extra * 18 : 22;
-        const g = this.scene.add.graphics({ x: p.x, y: p.y }).setDepth(DEPTH_FX).setRotation(a).setBlendMode(ADD);
-        g.fillStyle(tier >= 3 ? col.main : 0xf3e9d2, 0.9).fillTriangle(0, -3 - tier, len, 0, 0, 3 + tier);
-        g.fillStyle(0xffffff, 1).fillTriangle(0, -1.5, len * 0.7, 0, 0, 1.5);
-        this.fade(g, 150 + tier * 30, { scaleX: 1.4 });
-        this.emit('archer_muzzle', 'tfx_spark', p, (tier >= 3 ? 4 : 2) + Math.round(extra * 4), {
-          lifespan: 240,
-          speed: { min: 60, max: 160 },
-          angle: { min: deg - 25, max: deg + 25 },
-          scale: { start: 0.6, end: 0 },
-          tint: [0xfff1c4, 0xe8c872],
-          blendMode: ADD,
+      // 활시위 튕김: 활 모양 호 + 시위가 앞으로 튕기는 선(빛 번짐 없음). 3단계는 노 발사 반동 먼지
+      const g = this.scene.add.graphics({ x: p.x, y: p.y }).setDepth(DEPTH_FX).setRotation(a);
+      const bw = 9 + tier * 2;
+      g.lineStyle(4, 0x1b1713, 0.5).beginPath().arc(-4, 0, bw, -1.1, 1.1).strokePath();
+      g.lineStyle(2.2, tier >= 3 ? 0xe8c872 : 0x8a6a42, 1).beginPath().arc(-4, 0, bw, -1.1, 1.1).strokePath();
+      const sx = -4 + bw * Math.cos(1.1);
+      const sy = bw * Math.sin(1.1);
+      g.lineStyle(1.2, 0xf3e9d2, 0.95).lineBetween(sx, -sy, sx + 4, 0).lineBetween(sx + 4, 0, sx, sy);
+      // 속도선
+      g.lineStyle(1.5, 0xf3e9d2, 0.85);
+      for (let i = 0; i < 1 + tier; i++) {
+        const o = (i - tier / 2) * 4;
+        g.lineBetween(bw - 2, o, bw + 8 + tier * 3, o);
+      }
+      this.fade(g, 140 + tier * 30);
+      if (tier >= 3) {
+        this.emit('archer_muzzle', 'tfx_dot', p, 3 + Math.round(extra * 3), {
+          lifespan: 260,
+          speed: { min: 20, max: 60 },
+          angle: { min: deg + 150, max: deg + 210 },
+          scale: { start: 0.6, end: 0.1 },
+          alpha: { start: 0.5, end: 0 },
+          tint: 0xc8b89a,
         });
       }
-      if (tier >= 3) this.ring(p, col.main, 14 + extra * 6, 2, 220);
     } else if (family === 'mage') {
       this.glow(p, col.main, (30 + tier * 14) * B, 260 + tier * 70, DEPTH_FX, 0.85);
       if (tier >= 2) this.ring(p, tier >= 3 ? col.deep : col.main, (10 + tier * 5) * B, 2.5, 320);
@@ -279,18 +294,25 @@ export class TowerFx {
     sfx(this.scene, 'arrow_hit');
     const tier = Math.floor(power);
     const col = FX_COLOR.archer;
-    if (pierce) {
-      this.glow(p, col.deep, 70, 300);
-      this.ring(p, 0xffe08a, 20, 3, 260);
-    } else this.glow(p, tier >= 3 ? col.main : 0xf3e9d2, (14 + tier * 10) * (BOOST[tier] ?? 1), 160 + tier * 50, DEPTH_FX, 0.55 + tier * 0.15);
-    if (tier >= 3 && !pierce) this.ring(p, col.main, 12 + (power - tier) * 6, 2, 220);
-    this.emit('arrow_hit', 'tfx_spark', p, (tier >= 2 ? tier : 1) + (pierce ? 4 : 0) + Math.round((power - tier) * 3), {
-      lifespan: 200 + tier * 60,
-      speed: { min: 40, max: 70 + tier * 30 },
-      scale: { start: 0.35 + tier * 0.12, end: 0 },
-      tint: [0xfff1c4, 0xe8c872, 0xd4503f],
-      blendMode: ADD,
+    // 꽂힌 화살(잠시 남았다 사라짐) + 나무 부스러기. 빛은 관통 발에만
+    const g = this.scene.add.graphics({ x: p.x + (Math.random() - 0.5) * 8, y: p.y - 6 + Math.random() * 6 }).setDepth(DEPTH_FX).setRotation(-0.9 + (Math.random() - 0.5) * 0.5);
+    const L = 10 + tier * 2;
+    g.lineStyle(3, 0x1b1713, 0.5).lineBetween(-L, 0, 0, 0);
+    g.lineStyle(1.6, [0, 0x7a5a36, 0x8a6a42, 0x5a3a22][tier] ?? 0x7a5a36, 1).lineBetween(-L, 0, 0, 0);
+    g.fillStyle([0, 0xe8e2c8, 0xb23a2e, 0xe8c872][tier] ?? 0xe8e2c8, 1).fillTriangle(-L + 5, 0, -L - 1, -3, -L + 1, 0).fillTriangle(-L + 5, 0, -L - 1, 3, -L + 1, 0);
+    this.scene.tweens.add({ targets: g, alpha: 0, delay: 220 + tier * 60, duration: 220, onComplete: () => g.destroy() });
+    this.emit('arrow_splinter', 'tfx_rock', p, 2 + tier, {
+      lifespan: 260,
+      speed: { min: 40, max: 80 + tier * 20 },
+      angle: { min: 200, max: 340 },
+      gravityY: 400,
+      scale: { start: 0.45, end: 0.2 },
+      tint: [0xc8b89a, 0x8a6a42],
     });
+    if (pierce) {
+      this.glow(p, col.deep, 60, 280);
+      this.ring(p, 0xffe08a, 18, 3, 240);
+    } else if (tier >= 3) this.ring(p, 0xf3e9d2, 10 + (power - tier) * 6, 2, 180);
   }
 
   hitMage(power: number, p: Pt) {

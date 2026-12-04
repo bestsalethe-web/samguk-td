@@ -718,6 +718,10 @@ export class Projectile {
   gfx: Phaser.GameObjects.Container;
   private spin?: Phaser.GameObjects.Container;
   private trailAcc = 0;
+  /** 궁병 화살 포물선: 발사 시 거리·최고 높이, 직전 그린 위치(진행 방향 회전용) */
+  private arcD0 = 0;
+  private arcH = 0;
+  private drawn: Pt;
 
   constructor(scene: Phaser.Scene, tower: Tower, target: Enemy, damage: number, speed: number, pierce = false) {
     this.target = target;
@@ -727,6 +731,12 @@ export class Projectile {
     this.pierce = pierce;
     const fx = tower.fx;
     this.pos = fx ? tower.muzzle : { x: tower.pos.x, y: tower.pos.y - 10 };
+    this.drawn = { ...this.pos };
+    if (tower.def.family === 'archer') {
+      // 활(1·2단계)은 높게 휘어 날고, 3단계 노(弩)는 낮고 곧게 날아감
+      this.arcD0 = Math.max(1, dist(this.pos, target.pos));
+      this.arcH = Math.min(tower.def.tier >= 3 ? 26 : 60, this.arcD0 * (tower.def.tier >= 3 ? 0.12 : 0.32));
+    }
     if (fx) {
       const look = fx.buildProjectile(tower.def.family, tower.power, pierce);
       this.spin = look.spin;
@@ -752,18 +762,26 @@ export class Projectile {
     }
     this.pos.x += ((t.x - this.pos.x) / d) * move;
     this.pos.y += ((t.y - this.pos.y) / d) * move;
-    this.gfx.setPosition(this.pos.x, this.pos.y);
+    // 판정 위치(this.pos)는 직선 추적 그대로, 화살 그림만 포물선 높이만큼 띄움
+    const k = this.arcH > 0 ? Math.min(1, Math.max(0, 1 - (d - move) / this.arcD0)) : 0;
+    const draw = { x: this.pos.x, y: this.pos.y - this.arcH * Math.sin(Math.PI * k) };
+    this.gfx.setPosition(draw.x, draw.y);
     if (this.tower.def.family === 'mage') {
       if (this.spin) this.spin.rotation += dt * 9;
+    } else if (this.arcH > 0) {
+      const vx = draw.x - this.drawn.x;
+      const vy = draw.y - this.drawn.y;
+      if (vx * vx + vy * vy > 0.01) this.gfx.setRotation(Math.atan2(vy, vx));
     } else this.gfx.setRotation(Math.atan2(t.y - this.pos.y, t.x - this.pos.x));
+    this.drawn = draw;
     // 꼬리: 일정 거리마다 1회(배속과 무관하게 같은 밀도)
     const fx = this.tower.fx;
     if (fx) {
       this.trailAcc += move;
-      const gap = this.tower.def.family === 'mage' ? 9 : 12;
+      const gap = this.tower.def.family === 'mage' ? 9 : 8;
       while (this.trailAcc >= gap) {
         this.trailAcc -= gap;
-        fx.trail(this.tower.def.family, this.tower.power, this.pos, this.pierce);
+        fx.trail(this.tower.def.family, this.tower.power, draw, this.pierce);
       }
     }
     return false;
