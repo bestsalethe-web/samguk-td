@@ -39,8 +39,8 @@ const page = await browser.newPage();
 page.on('pageerror', (e) => console.error('pageerror', e.message));
 // 봇은 오프닝을 건너뜀(본 것으로 표시)
 await page.addInitScript(() => {
-  const s = JSON.parse(localStorage.getItem('samguk_td_save') || '{}');
-  if (!s.introSeen) localStorage.setItem('samguk_td_save', JSON.stringify({ ...s, introSeen: true }));
+  const g = JSON.parse(localStorage.getItem('samguk_td_global') || '{"settings":{},"slot":1,"migrated":true}');
+  if (!g.introSeen) localStorage.setItem('samguk_td_global', JSON.stringify({ ...g, introSeen: true }));
 });
 await page.goto(`http://localhost:${PORT}/`);
 await page.waitForFunction(() => window.__game && (window.__game.scene.isActive('title') || window.__game.scene.isActive('menu')));
@@ -56,13 +56,17 @@ for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {
       const gdata = game.registry.get('gameData');
       const st = gdata.stages.find((x) => x.id === stageId);
       // 장비: 저장 데이터에 단련 단계를 넣고(봇 전용 브라우저) 편성으로 찰갑 지정
-      const save = JSON.parse(localStorage.getItem('samguk_td_save') || '{}');
+      // 저장 슬롯 구조(PR 52~): 진행 = samguk_td_slot_1, 설정 = samguk_td_global
+      const save = JSON.parse(localStorage.getItem('samguk_td_slot_1') || '{}');
+      const glob = JSON.parse(localStorage.getItem('samguk_td_global') || '{"settings":{},"slot":1,"migrated":true}');
+      localStorage.setItem('samguk_td_global', JSON.stringify({ ...glob, slot: 1, settings: { ...glob.settings, reportCards: false } }));
       save.forge = GEAR ? { guan_yu: 1, zhang_fei: 1 } : {};
       save.stars = { ...(save.stars || {}), '1-2': 1 };
-      save.settings = { reportCards: false };
+      save.settings = { difficulty: (save.settings || {}).difficulty || 'normal' };
+      save.started = true;
       save.mainHero = LEAD || undefined;
       save.loadouts = {};
-      localStorage.setItem('samguk_td_save', JSON.stringify(save));
+      localStorage.setItem('samguk_td_slot_1', JSON.stringify(save));
       window.__reloadSave?.(); // 저장 캐시를 버리고 위 값으로 다시 읽음
       const strats = NOSTRAT ? [] : [...(st.stratagems || [])];
       let heroes = [...(st.heroes || [])];

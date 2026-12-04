@@ -4,9 +4,10 @@ import type { GameData } from '../types';
 import { C, CSS, FONT, FONT_TITLE, ensureUiTextures, frame } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
 import { langLabel, openConfirm, openCredits, openDifficulty, openLanguage, openSettings } from '../ui/dialogs';
-import { hasProgress, loadSave, newGame } from '../game/save';
+import { anyProgress, latestSlot, newGame, peekSlot, selectSlot } from '../game/save';
+import { openSlots } from '../ui/slots';
 import { currentLead } from '../game/deploy';
-import { diffDef, currentDiff } from '../game/difficulty';
+import { diffDef } from '../game/difficulty';
 import { LANG, tl } from '../i18n';
 
 const W = 1280;
@@ -111,11 +112,14 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private buildMenu() {
-    const sv = loadSave();
     this.items = [];
-    if (hasProgress()) {
+    if (anyProgress()) {
+      // 가장 최근에 저장한 슬롯 요약
+      const n = latestSlot();
+      const sv = peekSlot(n)!;
       const cleared = Object.keys(sv.stars).filter((k) => k !== 'boss').length;
-      this.items.push({ id: 'continue', label: tl('이어하기'), sub: tl('{0}/3 전투 승리 · {1}{2}', [cleared, diffDef(this.gd, currentDiff()).name, currentLead(this.gd) ? tl(' · 주전 {0}', [this.gd.heroes[currentLead(this.gd)!].name]) : '']) });
+      const lead = sv.mainHero && this.gd.heroes[sv.mainHero] ? tl(' · 주전 {0}', [this.gd.heroes[sv.mainHero].name]) : '';
+      this.items.push({ id: 'continue', label: tl('이어하기'), sub: tl('슬롯 {0}', [n]) + ' · ' + tl('{0}/3 전투 승리 · {1}{2}', [cleared, diffDef(this.gd, sv.settings.difficulty).name, lead]) });
     }
     this.items.push({ id: 'new', label: tl('새로 시작') }, { id: 'settings', label: tl('설정') }, { id: 'lang', label: tl('언어 · Language'), sub: langLabel(LANG) }, { id: 'codex', label: tl('도감') }, { id: 'credits', label: tl('크레딧') }, { id: 'quit', label: tl('종료') });
     const x = 84;
@@ -183,14 +187,9 @@ export class TitleScene extends Phaser.Scene {
     const it = this.items[this.sel];
     switch (it.id) {
       case 'continue':
-        // 옛 저장(주전 없음)은 이어하기 때 주전 선택 1회
-        if (!currentLead(this.gd)) return this.go('lead', { next: 'menu' });
-        return this.go('menu');
+        return this.slots('continue');
       case 'new':
-        if (hasProgress())
-          openConfirm(this, tl('새로 시작'), tl('지금까지의 진행(별·병장기·도감·장비)을 지우고\n탁현에서 다시 시작합니다.'), tl('새로 시작'), () => this.pickDifficulty(), { tone: 'verm' });
-        else this.pickDifficulty();
-        return;
+        return this.slots('new');
       case 'settings':
         openSettings(this, this.gd, { onChange: () => this.scene.restart(), onReset: () => this.scene.restart() });
         return;
@@ -212,10 +211,29 @@ export class TitleScene extends Phaser.Scene {
     }
   }
 
-  private pickDifficulty() {
+  /** 저장 슬롯 고르기 → 이어하기 / 새로 시작(난이도) */
+  private slots(mode: 'continue' | 'new') {
+    let changed = false;
+    openSlots(this, this.gd, {
+      mode,
+      onContinue: (n) => {
+        selectSlot(n);
+        // 옛 저장(주전 없음)은 이어하기 때 주전 선택 1회
+        if (!currentLead(this.gd)) return this.go('lead', { next: 'menu' });
+        this.go('menu');
+      },
+      onNew: (n) => this.pickDifficulty(n),
+      onChanged: () => (changed = true),
+      // 삭제·가져오기로 슬롯이 바뀌었으면 돌아갈 때 메뉴(이어하기 요약) 다시 그림
+      onBack: () => changed && this.scene.restart(),
+    });
+  }
+
+  private pickDifficulty(n: number) {
     openDifficulty(this, this.gd, {
       mode: 'new',
       onPick: (d) => {
+        selectSlot(n);
         newGame(d);
         this.go('lead', { next: 'menu', nextData: { intro: true } });
       },
