@@ -3,3 +3,4 @@ dist
 *.log
 # Local secrets written by `elevenlabs onboard`
 /.env
+__pycache__/
