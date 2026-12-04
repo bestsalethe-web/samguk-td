@@ -201,6 +201,8 @@ export interface StageDef {
   terrain?: string;
   /** 출진 준비에서 고를 수 있는 영웅(2명 선택). 없으면 heroes 고정 */
   heroPool?: string[];
+  /** 스테이지 난이도 보정: 일반 적 체력 배율(적장·보스 제외) */
+  enemyHpMult?: number;
   /** 실측용 스테이지(보상·도감 카드 없음) */
   test?: boolean;
 }

@@ -830,7 +830,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const path = this.paths[Math.min(pathIdx, this.paths.length - 1)];
-    const hpMult = def.kind === '일반' ? 1 + this.gd.rules.hpGrowthPerWave * this.waveIdx : 1;
+    const hpMult = def.kind === '일반' ? (1 + this.gd.rules.hpGrowthPerWave * this.waveIdx) * (this.stage.enemyHpMult ?? 1) : 1;
     const e = new Enemy(this, key, def, path, this.waveIdx, hpMult, this.now);
     this.enemies.push(e);
     this.tele.type(key, def.name).spawned++;
@@ -859,7 +859,7 @@ export class GameScene extends Phaser.Scene {
   private summonAt(key: string, boss: Enemy): Enemy | null {
     const def = this.gd.enemies[key];
     if (!def) return null;
-    const hpMult = def.kind === '일반' ? 1 + this.gd.rules.hpGrowthPerWave * boss.wave : 1;
+    const hpMult = def.kind === '일반' ? (1 + this.gd.rules.hpGrowthPerWave * boss.wave) * (this.stage.enemyHpMult ?? 1) : 1;
     const e = new Enemy(this, key, def, boss.path, boss.wave, hpMult, this.now);
     e.d = boss.d;
     e.pos = boss.path.pointAt(e.d);
