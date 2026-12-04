@@ -488,23 +488,23 @@ export class HeroSystem {
     spots: Pt[],
     level: number,
     reinf: ReinforcementDef[],
-    opts?: { mult?: Record<string, { atk?: number; hp?: number }>; lead?: string | null; late?: { ids: string[]; wave: number; earlyWave?: number; duelLeader?: string } | null },
+    opts?: { mult?: Record<string, { atk?: number; hp?: number }>; levels?: Record<string, number>; lead?: string | null; late?: { ids: string[]; wave: number; earlyWave?: number; duelLeader?: string } | null },
   ) {
     ids.forEach((id, i) => {
       if (!this.ctx.gd.heroes[id]) return;
-      const h = new Hero(this.ctx.scene, this.ctx.gd, id, level, spots[i] ?? spots[0], null, opts?.mult?.[id]);
+      const h = new Hero(this.ctx.scene, this.ctx.gd, id, opts?.levels?.[id] ?? level, spots[i] ?? spots[0], null, opts?.mult?.[id]);
       h.isLead = !!opts?.lead && i === 0 && id === opts.lead;
       this.heroes.push(h);
     });
     for (const r of reinf) {
       if (!this.ctx.gd.heroes[r.hero]) continue;
-      this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, r.hero, r.level ?? level, spots[0], r, opts?.mult?.[r.hero]));
+      this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, r.hero, opts?.levels?.[r.hero] ?? r.level ?? level, spots[0], r, opts?.mult?.[r.hero]));
     }
     const late = opts?.late;
     if (late) {
       late.ids.forEach((id, k) => {
         if (!this.ctx.gd.heroes[id]) return;
-        const h = new Hero(this.ctx.scene, this.ctx.gd, id, level, spots[(ids.length + k) % spots.length] ?? spots[0], null, opts?.mult?.[id]);
+        const h = new Hero(this.ctx.scene, this.ctx.gd, id, opts?.levels?.[id] ?? level, spots[(ids.length + k) % spots.length] ?? spots[0], null, opts?.mult?.[id]);
         h.lateJoin = { wave: late.wave, earlyWave: late.earlyWave, duelLeader: late.duelLeader };
         h.present = false;
         h.gfx.setVisible(false);
