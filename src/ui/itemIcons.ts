@@ -51,7 +51,8 @@ export function itemIcon(sc: Phaser.Scene, x: number, y: number, id: string, siz
   const img = sc.add.image(x, y, key(id));
   const s = (size * (o.frame === false ? 1 : 0.86)) / Math.max(img.width, img.height);
   img.setScale(s);
-  if (o.dim) img.setTint(0x2a241d).setAlpha(0.85);
+  // 잠김·미보유: 형태는 보이게 회갈색으로 흐리게(먹 실루엣은 어두운 바탕에서 안 보임)
+  if (o.dim) img.setTint(0xc2b8a2).setAlpha(0.72);
   out.push(img);
   // 모달 안에서는 depth를 주지 않음(Modal이 생성 순서대로 층을 올림)
   if (o.depth != null) for (const g of out) (g as unknown as Phaser.GameObjects.Components.Depth).setDepth(o.depth);
