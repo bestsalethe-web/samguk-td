@@ -121,22 +121,7 @@ for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {
           if (near >= 5) td.useRecruit();
         }
       }
-      // 설계 체류: 최종 건설 상태에서 잡병(70px/s)이 죽지 않고 지나갈 때 타워 사거리(병영은 집결 반경) 안에 머무는 시간
-      const potential = td.paths.map((L, k) => {
-        let inside = 0;
-        for (let d = 0; d < L.length; d += 7) {
-          const q = L.pointAt(d);
-          if (q.x < 0 || q.x > 1280) continue;
-          const hit = td.towers.some((tw) => {
-            if (!tw) return false;
-            if (tw.def.family === 'barracks') return !td.airPaths.has(k) && Math.hypot(q.x - (tw.rally?.x ?? tw.pos.x), q.y - (tw.rally?.y ?? tw.pos.y)) <= 60;
-            if (td.airPaths.has(k) && tw.def.family === 'siege') return false;
-            return Math.hypot(q.x - tw.pos.x, q.y - tw.pos.y) <= tw.def.range;
-          });
-          if (hit) inside += 0.1;
-        }
-        return Math.round(inside * 10) / 10;
-      });
+      const potential = td.killZonePass();
       const s = td.getSummary();
       return {
         result: s.result,

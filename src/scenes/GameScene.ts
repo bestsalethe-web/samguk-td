@@ -1394,6 +1394,7 @@ export class GameScene extends Phaser.Scene {
       routGold: m.routGold,
     }));
     this.tele.objects = this.recruits.map((r) => ({ name: r.def.name, uses: r.uses, damage: Math.round(r.log.damage), kills: r.log.kills }));
+    this.tele.killZonePass = this.killZonePass();
     this.tele.livesLeft = this.lives;
     this.tele.goldLeft = this.gold;
     for (const e of this.enemies) {
@@ -1402,6 +1403,26 @@ export class GameScene extends Phaser.Scene {
         e.log.dwell = e.dwell;
       }
     }
+  }
+
+  /** 킬존 체류(설계 기준): 현재 타워 배치에서 잡병(70px/s)이 죽지 않고 지나갈 때 사거리(병영은 집결지 60px) 안에 머무는 시간, 경로별(초) */
+  killZonePass(speed = 70): number[] {
+    return this.paths.map((L, k) => {
+      const air = this.airPaths.has(k);
+      let inside = 0;
+      for (let d = 0; d < L.length; d += 7) {
+        const q = L.pointAt(d);
+        if (q.x < 0 || q.x > W) continue;
+        const hit = this.towers.some((t) => {
+          if (!t) return false;
+          if (t.def.family === 'barracks') return !air && dist(q, t.rally ?? t.pos) <= 60;
+          if (air && t.def.family === 'siege') return false;
+          return dist(q, t.pos) <= (t.def.range ?? 0);
+        });
+        if (hit) inside += 7 / speed;
+      }
+      return Math.round(inside * 10) / 10;
+    });
   }
 
   getSummary() {
