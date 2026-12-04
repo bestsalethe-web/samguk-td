@@ -2,6 +2,9 @@ import Phaser from 'phaser';
 import { bgm } from '../game/audio';
 import type { GameData, Loadout, StageDef } from '../types';
 import { FAMILY_STYLE, FONT } from '../game/entities';
+import { heroLoot, lootBonus, ownedLoot } from '../game/loot';
+import { openLoot } from '../ui/lootDialog';
+import { isModalOpen } from '../ui/modal';
 import { defaultLoadout, forge, forgeCost, gearUnlocked, loadSave, resetForge, writeSave } from '../game/save';
 import { enemyIcon, ensureUnitAnims, preloadUnitSheets } from '../game/report';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures } from '../ui/theme';
@@ -58,8 +61,9 @@ export class PrepScene extends Phaser.Scene {
     if (this.textures.exists(bgKey)) this.add.image(W / 2, H / 2, bgKey).setDisplaySize(W, H).setAlpha(0.22);
     this.add.rectangle(W / 2, H / 2, W, H, 0x1b1713, this.textures.exists(bgKey) ? 0.86 : 1);
     this.render();
-    this.input.keyboard?.on('keydown-ENTER', () => this.go());
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start('menu'));
+    // 전리품 창 등 모달이 떠 있으면 장면 키 무시(모달이 Esc·Enter 처리)
+    this.input.keyboard?.on('keydown-ENTER', () => !isModalOpen(this) && this.go());
+    this.input.keyboard?.on('keydown-ESC', () => !isModalOpen(this) && this.scene.start('menu'));
   }
 
   // ───────── 그리기 도우미 (모두 this.root 컨테이너 또는 this.btns 에 모아 다시 그릴 때 정리) ─────────
@@ -137,19 +141,20 @@ export class PrepScene extends Phaser.Scene {
     const wl = (sv.forge[id] ?? 0) > 0 && st.gear ? gd.gear.weapons[id]?.levels[(sv.forge[id] ?? 1) - 1] : null;
     const armorId = this.lo.armor[id];
     const armor = armorId && st.gear ? gd.gear.armors[armorId] : null;
+    const lb = lootBonus(gd, id); // 일기토 전리품(모든 스테이지)
     // 주장 제도: 단독 출전 보정(공격·HP), 장비 주장기 HP +10%
     const ld = leadDeploy(gd, st);
     const lr = gd.heroRules.lead;
     const solo = ld && ld.d.count === 1 && id === ld.lead && lr ? { atk: lr.soloAtk[id] ?? 1, hp: lr.soloHp } : { atk: 1, hp: 1 };
     const bhp = ld && id === ld.lead ? lr?.banners[id]?.hpMult ?? 1 : 1;
-    const atk = (1 + (wl?.atk ?? 0)) * g * solo.atk;
+    const atk = (1 + (wl?.atk ?? 0) + lb.atk) * g * solo.atk;
     return {
       lvl,
       bl,
-      hp: Math.round(h.hp * g * solo.hp * bhp),
+      hp: Math.round(h.hp * g * solo.hp * bhp * (1 + lb.hp)),
       atk: `${Math.round(h.dmgMin * atk)}~${Math.round(h.dmgMax * atk)}`,
       aspd: h.attackSpeed,
-      armor: Math.round((h.armor + (armor?.armorAdd ?? 0)) * 100),
+      armor: Math.round((h.armor + (armor?.armorAdd ?? 0) + lb.armor) * 100),
       speed: Math.round(h.speed * (armor?.speedMult ?? 1)),
       wl,
       armorName: armor?.name ?? null,
@@ -390,6 +395,13 @@ export class PrepScene extends Phaser.Scene {
       const skill = pts > 0 ? ` · 스킬P ${pts}${Number(st.id.split('-')[0]) <= 1 ? '(2장 개방)' : ''}` : '';
       this.T(x + 146, y + 103, `경험치 ${sp ? `${xp - sp[0]}/${sp[1] - sp[0]}` : '최대'}${tag}${skill}`, 11, s.bl.floored ? CSS.jade : CSS.mute);
     }
+    // 일기토 전리품 장착 창
+    const lootN = ownedLoot(gd).length;
+    const lootOn = Object.keys(heroLoot(gd, id)).length;
+    this.B(x + w - 16 - 128, y + 44, 128, 30, `戰利品 ${lootOn}/${lootN}`, () => {
+      const aId = this.lo.armor[id];
+      openLoot(this, gd, id, { armorTaken: aId ? gd.gear.armors[aId]?.name ?? null : null, onChange: () => this.render() });
+    }, { tone: lootOn ? 'gold' : 'ink', size: 13, on: lootN > 0 });
     // 능력치 2×2
     const stats: [string, string, string?][] = [
       ['HP', `${s.hp}`],
@@ -579,6 +591,12 @@ export class PrepScene extends Phaser.Scene {
   }
 
   private toggleArmor(id: string, a: string) {
+    const lootArmor = heroLoot(this.gd, id).armor;
+    if (this.lo.armor[id] !== a && lootArmor) {
+      this.msg = `${this.gd.heroes[id].name}은(는) 전리품 「${lootArmor.item.name}」을 입고 있습니다. 전리품 창에서 해제 후 장착하세요`;
+      this.render();
+      return;
+    }
     if (this.lo.armor[id] === a) delete this.lo.armor[id];
     else this.lo.armor[id] = a;
     this.render();

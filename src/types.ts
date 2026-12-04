@@ -305,6 +305,25 @@ export interface GearData {
 }
 
 /** 출진 준비 결과(전투 씬 입력) */
+/** 일기토 전리품(loot.json) */
+export type LootSlot = 'weapon' | 'armor' | 'treasure';
+export interface LootItem {
+  leader: string;
+  slot: LootSlot;
+  name: string;
+  hanja: string;
+  atk?: number;
+  hp?: number;
+  armor?: number;
+  cd?: number;
+  desc: string;
+  lore: string;
+}
+export interface LootData {
+  slots: Record<LootSlot, string>;
+  items: Record<string, LootItem>;
+}
+
 export interface Loadout {
   heroes: string[];
   stratagems: string[];
@@ -443,4 +462,5 @@ export interface GameData {
   stratagems: Record<string, StratagemDef>;
   stratagemSlots: number;
   gear: GearData;
+  loot: LootData;
 }

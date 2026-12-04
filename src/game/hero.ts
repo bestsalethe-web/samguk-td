@@ -51,7 +51,7 @@ export class Hero implements Blocker, DamageSource {
   readonly id: string;
   readonly def: HeroDef;
   readonly level: number;
-  readonly maxHp: number;
+  maxHp: number;
   readonly atkMult: number;
   readonly reinforcement: ReinforcementDef | null;
   /** 전투 중 합류 대기(1-3 셋째 형제). 합류 전에는 present=false */
@@ -84,6 +84,8 @@ export class Hero implements Blocker, DamageSource {
   bleedSecsAdd = 0;
   slowSecsAdd = 0;
   gearNames: string[] = [];
+  /** 스킬 재사용 대기 배율(전리품 보물) */
+  cdMult = 1;
   gfx: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Rectangle;
   private ring: Phaser.GameObjects.Ellipse;
@@ -196,6 +198,19 @@ export class Hero implements Blocker, DamageSource {
       this.speedMult = armor.speedMult;
       this.gearNames.push(armor.name);
     }
+  }
+
+  /** 일기토 전리품 효과(모든 스테이지): 공격·최대 HP·물리 방어·스킬 재사용 */
+  applyLoot(b: { atk: number; hp: number; armor: number; cd: number; names: string[] }) {
+    if (!b.names.length) return;
+    this.gearAtk += b.atk;
+    if (b.hp) {
+      this.maxHp = Math.round(this.maxHp * (1 + b.hp));
+      this.hp = this.maxHp;
+    }
+    this.armorAdd += b.armor;
+    this.cdMult *= 1 - b.cd;
+    this.gearNames.push(...b.names);
   }
 
   /** 취권 반영 공격 간격 */
@@ -866,7 +881,7 @@ export class HeroSystem {
     if (why) return why;
     const d = s.def;
     const bonus = h.attackBonus(this.rules);
-    s.cd = Number(d.cooldown ?? 0);
+    s.cd = Number(d.cooldown ?? 0) * h.cdMult;
     h.log.casts[d.name] = (h.log.casts[d.name] ?? 0) + 1;
     h.playAnim(d.kind === 'flurry' || d.kind === 'sweep' ? 'attack' : 'skill');
     this.fx.callout(h.pos, d.name, colorNum(h.def.color), h.spriteObj);

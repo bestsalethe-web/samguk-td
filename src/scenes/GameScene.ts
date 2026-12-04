@@ -16,6 +16,7 @@ import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
 import { defaultLoadout, grantFirst, loadSave, settleWin, starsFor, writeSave } from '../game/save';
+import { grantLoot, lootBonus } from '../game/loot';
 import { bannerOf, isSolo, leadDeploy, restBrothers } from '../game/deploy';
 import { battleLevel, settleXp } from '../game/growth';
 import type { LeadBanner } from '../types';
@@ -568,6 +569,8 @@ export class GameScene extends Phaser.Scene {
       this.tele.lead = { lead: ld.lead, solo: isSolo(this.stage, this.loadout), heroes: [...heroes], rest };
     } else this.heroSys.setup(this.loadout.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
     if (this.stage.gear) this.applyGear();
+    // 일기토 전리품: 모든 스테이지(봇은 기존 밸런스 유지를 위해 제외)
+    if (!this.botMode) for (const h of this.heroSys.heroes) h.applyLoot(lootBonus(this.gd, h.id));
     this.tele.heroes = this.heroSys.heroes.map((h) => h.log);
     for (const h of this.heroSys.heroes) {
       h.gfx.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
@@ -1532,6 +1535,12 @@ export class GameScene extends Phaser.Scene {
     if (r.outcome === 'perfect') this.reward(`duelPerfect:${e.key}`, this.gd.gear.rewards.duelPerfect, `${e.def.name} 일기토 첫 대승`);
     const gr = this.gd.heroRules.growth;
     if (gr) this.duelXp[r.hero.id] = (this.duelXp[r.hero.id] ?? 0) + (r.outcome === 'perfect' ? gr.duelPerfect : gr.duelWin);
+    // 일기토 전리품: 적장 고유 장비 1회 획득 → 출진 준비에서 장착
+    const loot = this.stage.test || this.botMode ? null : grantLoot(this.gd, e.key);
+    if (loot) {
+      this.rewardLines.push(`전리품 「${loot.item.name}」(${this.gd.loot.slots[loot.item.slot]} · ${loot.item.desc}) 획득 → 출진 준비에서 장착`);
+      this.lootBanner(loot.item.name, loot.item.hanja, this.gd.loot.slots[loot.item.slot], loot.item.desc);
+    }
     const loss = r.auto ? mr.duelAutoWin : r.outcome === 'perfect' ? mr.duelPerfect : mr.duelWin;
     this.morale.change(e.wave, -loss, r.outcome === 'perfect' ? '일기토 대승' : '일기토 승리');
     this.burst(e.pos, 0xffe066, 60);
@@ -1600,6 +1609,20 @@ export class GameScene extends Phaser.Scene {
     if (!got) return;
     this.rewardLines.push(`${why} 병장기 +${got}`);
     this.floatText({ x: W / 2, y: HUD_H + 60 }, `병장기 +${got} (${why})`, '#ffe066');
+  }
+
+  /** 전리품 획득 알림: 화면 위쪽 인장 + 이름 */
+  private lootBanner(name: string, hanja: string, slot: string, desc: string) {
+    const y = H - 130; // 사기 단계 문구(화면 위쪽)와 겹치지 않게 아래쪽
+    const band = this.add.rectangle(W / 2 + 60, y, 640, 78, C.ink, 0.88).setStrokeStyle(1.5, C.gold, 0.9).setDepth(159);
+    const seal = this.add.rectangle(W / 2 - 190, y, 54, 54, C.verm).setStrokeStyle(2, C.goldHi).setAngle(-6).setDepth(160);
+    const sh = this.add.text(W / 2 - 190, y, hanja, { fontFamily: FONT_TITLE, fontSize: '34px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(161).setAngle(-6);
+    const t1 = this.add.text(W / 2 - 150, y - 14, `전리품 획득 · ${slot}`, { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setOrigin(0, 0.5).setDepth(161);
+    const t2 = this.add.text(W / 2 - 150, y + 12, `「${name}」  ${desc}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.paper, fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0, 0.5).setDepth(161);
+    const all = [band, seal, sh, t1, t2];
+    this.tweens.add({ targets: [seal, sh], scale: { from: 2.4, to: 1 }, duration: 260, ease: 'Back.Out' });
+    this.tweens.add({ targets: [t1, t2], alpha: { from: 0, to: 1 }, x: '+=20', duration: 300, delay: 120 });
+    this.tweens.add({ targets: all, alpha: 0, delay: 3600, duration: 500, onComplete: () => all.forEach((o) => o.destroy()) });
   }
 
   /** 자동 실측 봇: 저장 진행(병장기·도감)을 건드리지 않음 */

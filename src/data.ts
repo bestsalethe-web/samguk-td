@@ -1,4 +1,4 @@
-import type { GameData, GearData, HeroDef, HeroRules, SpriteMeta, StageDef, StratagemDef } from './types';
+import type { GameData, GearData, LootData, HeroDef, HeroRules, SpriteMeta, StageDef, StratagemDef } from './types';
 
 // 모든 밸런스 데이터는 public/data/*.json 에서 런타임 로드 → 코드 수정 없이 조정 가능
 async function getJson<T>(path: string): Promise<T> {
@@ -13,7 +13,7 @@ function strip<T extends object>(o: T): T {
 }
 
 export async function loadGameData(): Promise<GameData> {
-  const [towers, enemies, rules, index, heroFile, stratFile, gear] = await Promise.all([
+  const [towers, enemies, rules, index, heroFile, stratFile, gear, loot] = await Promise.all([
     getJson<GameData['towers']>('towers.json'),
     getJson<GameData['enemies']>('enemies.json'),
     getJson<GameData['rules']>('rules.json'),
@@ -21,6 +21,7 @@ export async function loadGameData(): Promise<GameData> {
     getJson<{ rules: HeroRules; heroes: Record<string, HeroDef> }>('heroes.json'),
     getJson<Record<string, unknown>>('stratagems.json'),
     getJson<GearData>('gear.json'),
+    getJson<LootData>('loot.json'),
   ]);
   const stratAll = strip(stratFile);
   const stratagemSlots = Number(stratAll.slots ?? 3);
@@ -66,6 +67,7 @@ export async function loadGameData(): Promise<GameData> {
     stratagems: stratAll as unknown as Record<string, StratagemDef>,
     stratagemSlots,
     gear: strip(gear),
+    loot: strip(loot),
     unitSprites,
     towerImages,
   };
