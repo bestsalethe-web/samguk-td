@@ -260,7 +260,7 @@ export function openCredits(sc: Phaser.Scene) {
       ['기획 · 디렉션', '캐로트'],
       ['개발 · 밸런스 · UI', 'Claude (Anthropic)'],
       ['아트', 'Gemini 생성 원화 → 수묵 담채 보정'],
-      ['음악 · 효과음', 'ElevenLabs Music · Sound Effects'],
+      ['음악 · 효과음', 'AI로 생성한 배경음악 및 효과음'],
       ['엔진', 'Phaser 3 · TypeScript · Vite'],
       ['글꼴', 'Gowun Batang · Noto Sans KR (OFL)'],
       ['원전', '정사 삼국지 · 삼국지연의 (재해석)'],
