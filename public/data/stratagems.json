@@ -38,7 +38,7 @@
     "unlock": "4-1",
     "implemented": false,
     "cooldown": 120,
-    "desc": "모든 공성 타워 10초간 공격 속도 2배"
+    "desc": "모든 공성 망루 10초간 공격 속도 2배"
   },
   "flood": {
     "name": "수공",

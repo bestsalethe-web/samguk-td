@@ -247,7 +247,7 @@ export class GameScene extends Phaser.Scene {
         const t = this.rallyTower;
         this.rallyTower = null;
         if (t.moveRally({ x: p.worldX, y: p.worldY })) this.floatText(t.rally!, tl('집결'), '#7fd0ff');
-        else this.toast(tl('집결지는 타워 반경 {0}px 안의 길만 가능합니다', [t.def.rallyRange ?? 150]), 2);
+        else this.toast(tl('집결지는 망루 반경 {0}px 안의 길만 가능합니다', [t.def.rallyRange ?? 150]), 2);
         this.rangeCircle.setVisible(false);
         return;
       }
@@ -263,8 +263,8 @@ export class GameScene extends Phaser.Scene {
     this.ready = true;
     if (!this.tut) this.toast(
       this.heroSys.heroes.length
-        ? tl('{0} {1} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 척후 패의 「출진」으로 시작', [this.stage.id, this.stage.name])
-        : tl('{0} {1} · 부지를 눌러 타워를 짓고, 척후 패의 「출진」을 눌러 시작', [this.stage.id, this.stage.name]),
+        ? tl('{0} {1} · 영웅을 눌러 위치 지정, 부지를 눌러 망루 건설, 척후 패의 「출진」으로 시작', [this.stage.id, this.stage.name])
+        : tl('{0} {1} · 부지를 눌러 망루를 짓고, 척후 패의 「출진」을 눌러 시작', [this.stage.id, this.stage.name]),
     );
   }
 
@@ -463,7 +463,7 @@ export class GameScene extends Phaser.Scene {
         lines.push(`${head}${list || (grade >= 2 ? tl('일반 병력 없음') : tl('병력 정보 불명'))}`);
       }
     }
-    if (grade < 2) lines.push(grade === 0 ? tl('※ 책사 타워를 지으면 종류·수량 공개') : tl('※ 군사부(책사 3단계)면 적장·사기 저항 공개'));
+    if (grade < 2) lines.push(grade === 0 ? tl('※ 책사 망루를 지으면 종류·수량 공개') : tl('※ 군사부(책사 3단계)면 적장·사기 저항 공개'));
     if (grade >= 2) {
       const dist = new Map<string, number>();
       for (const o of order) {
@@ -1759,7 +1759,7 @@ export class GameScene extends Phaser.Scene {
         kind: 'info',
         title: tl('생명 · 군자금 · 웨이브'),
         target: () => ({ x: 6, y: 4, w: 324, h: 40 }),
-        text: () => tl('命 = 남은 생명, 金 = 군자금, 波 = 웨이브 진행입니다.\n금으로 망루(타워)를 짓고 강화합니다. 적을 쓰러뜨리면 금이 들어옵니다.'),
+        text: () => tl('命 = 남은 생명, 金 = 군자금, 波 = 웨이브 진행입니다.\n금으로 망루를 짓고 강화합니다. 적을 쓰러뜨리면 금이 들어옵니다.'),
       },
       {
         id: 'build',

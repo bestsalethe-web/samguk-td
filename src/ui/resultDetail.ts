@@ -136,8 +136,8 @@ export function openResultDetail(sc: Phaser.Scene, s: S) {
           tl('{0}초', [t.avgLife]),
         ])),
       ) + 10;
-      card(sc, colX[2], y, CW, '樓', tl('타워별'), (x, yy) =>
-        table(sc, x, yy, [{ h: tl('부지'), w: 34, a: 'l' }, { h: tl('타워'), w: 120, a: 'l' }, { h: tl('가동'), w: 48 }, { h: tl('피해'), w: 58 }, { h: tl('처치'), w: 40 }, { h: 'DPS', w: 68 }], (s.towers ?? []).map((t: S) => [
+      card(sc, colX[2], y, CW, '樓', tl('망루별'), (x, yy) =>
+        table(sc, x, yy, [{ h: tl('부지'), w: 34, a: 'l' }, { h: tl('망루'), w: 120, a: 'l' }, { h: tl('가동'), w: 48 }, { h: tl('피해'), w: 58 }, { h: tl('처치'), w: 40 }, { h: 'DPS', w: 68 }], (s.towers ?? []).map((t: S) => [
           `${t.slot}`,
           `${t.name}${t.mastery ? tl(' 숙{0}', [t.mastery]) : ''}`,
           pctCell(t.utilization, 65),
@@ -156,7 +156,7 @@ export function openResultDetail(sc: Phaser.Scene, s: S) {
         a.download = `samguk_td_log_${s.stageId}.json`;
         a.click();
       }, { origin: 'right', size: 14, depth: 5, tone: 'gold' });
-      sc.add.text(px + PW - 18, py + PH - 12, tl('Esc 닫기 · 붉은 값 = 손실·기준 미달 · 가동률 기준선: 타워 65%, 영웅 50%'), { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(1, 1).setDepth(4);
+      sc.add.text(px + PW - 18, py + PH - 12, tl('Esc 닫기 · 붉은 값 = 손실·기준 미달 · 가동률 기준선: 망루 65%, 영웅 50%'), { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(1, 1).setDepth(4);
     },
     { dim: 0.6 },
   );
