@@ -7,6 +7,8 @@ const FOOT = 8;
 export const UNIT_META: Record<string, SpriteMeta> = {};
 /** 타워 기단 바닥: 부지 중심에서 아래로(px). 부지 사각형(44px) 하단 근처 */
 const TOWER_FOOT = 18;
+/** 건물 표시 배율(2배 해상도 원본 기준): 단계가 오를수록 크게 */
+const TOWER_TIER_SCALE = [0.5, 0.46, 0.5, 0.53];
 import { PathLine, dist, rand } from './path';
 import { TowerFx, fxPower } from './towerFx';
 import type { TowerLog, UnitLog } from './telemetry';
@@ -579,7 +581,9 @@ export class Tower implements DamageSource {
     this.imgShadow.setVisible(has);
     this.baseRect.setVisible(!has);
     if (has) {
-      this.img.setTexture(tex);
+      const sc = TOWER_TIER_SCALE[this.def.tier] ?? 0.5;
+      this.scene.tweens.killTweensOf(this.img);
+      this.img.setTexture(tex).setScale(sc).setY(TOWER_FOOT).setData('baseScale', sc);
       this.imgShadow.setSize(Math.min(80, this.img.displayWidth * 0.8), 20);
     }
     this.refreshLabel();
@@ -592,12 +596,12 @@ export class Tower implements DamageSource {
     this.auraImg = this.fx.aura(this.gfx, this.def.family, TOWER_FOOT, this.def.tier, this.masteryLevel, this.auraImg);
   }
 
-  /** 숙련 3레벨 불티(실제 시간 기준) */
+  /** 3단계 상시 불티(실제 시간 기준): 숙련이 오를수록 촘촘 */
   fxTick(dtMs: number) {
-    if (!this.fx || this.def.tier < 3 || this.masteryLevel < 3) return;
+    if (!this.fx || this.def.tier < 3) return;
     this.emberT -= dtMs;
     if (this.emberT <= 0) {
-      this.emberT = 260;
+      this.emberT = [760, 560, 400, 240][this.masteryLevel] ?? 240;
       this.fx.ember(this.base, this.def.family);
     }
   }
@@ -788,10 +792,11 @@ export class Shell {
     this.damage = damage;
     // 단계별 투석: 1단 돌 → 2단 큰 돌(금 간 무늬) → 3단 불붙은 바위
     const tier = tower.def.tier;
-    const r = [0, 6, 8, 10][tier] ?? 7;
+    const r = [0, 6, 9, 12][tier] ?? 7;
     this.shadow = scene.add.ellipse(to.x, to.y, 10 + r, 4 + r * 0.4, 0x000000, 0.35).setDepth(6);
     const parts: Phaser.GameObjects.GameObject[] = [];
-    if (tier >= 3) parts.push(scene.add.image(0, 0, 'tfx_glow').setTint(0xff9a3c).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75));
+    if (tier >= 3) parts.push(scene.add.image(0, 0, 'tfx_glow').setTint(0xff9a3c).setBlendMode(Phaser.BlendModes.ADD).setScale(1.0));
+    else if (tier >= 2) parts.push(scene.add.image(0, 0, 'tfx_glow').setTint(0xe8b070).setBlendMode(Phaser.BlendModes.ADD).setScale(0.55).setAlpha(0.6));
     parts.push(scene.add.circle(0, 0, r, tier >= 3 ? 0x4a2e1c : tier >= 2 ? 0x5a4a3a : 0x7a6a58).setStrokeStyle(2, 0x2a2018));
     if (tier >= 2) {
       const g = scene.add.graphics();
