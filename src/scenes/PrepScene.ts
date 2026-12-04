@@ -2,10 +2,14 @@ import Phaser from 'phaser';
 import { bgm } from '../game/audio';
 import type { GameData, Loadout, StageDef } from '../types';
 import { FAMILY_STYLE, FONT } from '../game/entities';
+import { heroLoot, lootBonus, ownedLoot } from '../game/loot';
+import { openLoot } from '../ui/lootDialog';
+import { isModalOpen } from '../ui/modal';
 import { defaultLoadout, forge, forgeCost, gearUnlocked, loadSave, resetForge, writeSave } from '../game/save';
 import { enemyIcon, ensureUnitAnims, preloadUnitSheets } from '../game/report';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures } from '../ui/theme';
 import { currentDiff, diffDef } from '../game/difficulty';
+import { deployPool, leadDeploy, restBrothers } from '../game/deploy';
 
 const W = 1280;
 const H = 720;
@@ -56,8 +60,9 @@ export class PrepScene extends Phaser.Scene {
     if (this.textures.exists(bgKey)) this.add.image(W / 2, H / 2, bgKey).setDisplaySize(W, H).setAlpha(0.22);
     this.add.rectangle(W / 2, H / 2, W, H, 0x1b1713, this.textures.exists(bgKey) ? 0.86 : 1);
     this.render();
-    this.input.keyboard?.on('keydown-ENTER', () => this.go());
-    this.input.keyboard?.on('keydown-ESC', () => this.scene.start('menu'));
+    // 전리품 창 등 모달이 떠 있으면 장면 키 무시(모달이 Esc·Enter 처리)
+    this.input.keyboard?.on('keydown-ENTER', () => !isModalOpen(this) && this.go());
+    this.input.keyboard?.on('keydown-ESC', () => !isModalOpen(this) && this.scene.start('menu'));
   }
 
   // ───────── 그리기 도우미 (모두 this.root 컨테이너 또는 this.btns 에 모아 다시 그릴 때 정리) ─────────
@@ -134,13 +139,19 @@ export class PrepScene extends Phaser.Scene {
     const wl = (sv.forge[id] ?? 0) > 0 && st.gear ? gd.gear.weapons[id]?.levels[(sv.forge[id] ?? 1) - 1] : null;
     const armorId = this.lo.armor[id];
     const armor = armorId && st.gear ? gd.gear.armors[armorId] : null;
-    const atk = (1 + (wl?.atk ?? 0)) * g;
+    const lb = lootBonus(gd, id); // 일기토 전리품(모든 스테이지)
+    // 주장 제도: 단독 출전 보정(공격·HP), 장비 주장기 HP +10%
+    const ld = leadDeploy(gd, st);
+    const lr = gd.heroRules.lead;
+    const solo = ld && ld.d.count === 1 && id === ld.lead && lr ? { atk: lr.soloAtk[id] ?? 1, hp: lr.soloHp } : { atk: 1, hp: 1 };
+    const bhp = ld && id === ld.lead ? lr?.banners[id]?.hpMult ?? 1 : 1;
+    const atk = (1 + (wl?.atk ?? 0) + lb.atk) * g * solo.atk;
     return {
       lvl,
-      hp: Math.round(h.hp * g),
+      hp: Math.round(h.hp * g * solo.hp * bhp * (1 + lb.hp)),
       atk: `${Math.round(h.dmgMin * atk)}~${Math.round(h.dmgMax * atk)}`,
       aspd: h.attackSpeed,
-      armor: Math.round((h.armor + (armor?.armorAdd ?? 0)) * 100),
+      armor: Math.round((h.armor + (armor?.armorAdd ?? 0) + lb.armor) * 100),
       speed: Math.round(h.speed * (armor?.speedMult ?? 1)),
       wl,
       armorName: armor?.name ?? null,
@@ -148,8 +159,17 @@ export class PrepScene extends Phaser.Scene {
   }
 
   /** 영웅의 이 스테이지 출전 상태 */
-  private heroState(id: string): 'picked' | 'fixed' | 'pickable' | 'reinf' | 'out' {
+  private heroState(id: string): 'picked' | 'fixed' | 'pickable' | 'reinf' | 'out' | 'lead' | 'late' {
     const st = this.stage;
+    const ld = leadDeploy(this.gd, st);
+    if (ld) {
+      // 주장 제도: 주장 고정, 남은 형제는 원군·조건부 합류(편성이 다 찼을 때)
+      if (id === ld.lead) return 'lead';
+      if (this.lo.heroes.includes(id)) return 'picked';
+      if (ld.d.count === 1 || !deployPool(this.gd, ld.d).includes(id)) return 'out';
+      if (this.lo.heroes.length >= ld.d.count && restBrothers(this.gd, this.lo.heroes).includes(id)) return ld.d.reinforce ? 'reinf' : ld.d.lateJoin ? 'late' : 'pickable';
+      return 'pickable';
+    }
     const pool = st.heroPool ?? null;
     if ((st.reinforcements ?? []).some((r) => r.hero === id)) return 'reinf';
     if (pool?.includes(id)) return this.lo.heroes.includes(id) ? 'picked' : 'pickable';
@@ -168,7 +188,8 @@ export class PrepScene extends Phaser.Scene {
     const st = this.stage;
     const sv = loadSave();
     const unlocked = gearUnlocked(gd);
-    const need = st.heroes?.length ?? 2;
+    const ld = leadDeploy(gd, st);
+    const need = ld ? ld.d.count : st.heroes?.length ?? 2;
     const roster = Object.keys(gd.heroes);
     if (!this.focus || !gd.heroes[this.focus]) this.focus = this.lo.heroes[0] ?? roster[0];
 
@@ -183,18 +204,27 @@ export class PrepScene extends Phaser.Scene {
     // ───── ① 출전 편성(무엇을 들고 가는지 한 줄) ─────
     const fy = 72;
     this.panel(20, fy, W - 40, 150, '陣', '출전 편성');
-    this.T(170, fy + 17, st.heroPool ? `장수 ${need}명 · 계책 최대 ${gd.stratagemSlots}장  —  아래 명부에서 장수를 눌러 출전시키세요` : `장수 ${need}명(이 스테이지 고정) · 계책 최대 ${gd.stratagemSlots}장`, 13, CSS.dim);
+    const leadName = ld ? gd.heroes[ld.lead].name : '';
+    const lr = gd.heroRules.lead;
+    const rec = ld ? (ld.d.recommend ?? []).find((h) => h !== ld.lead) : undefined;
+    if (ld) this.T(170, fy + 17, ld.d.count === 1 ? `주장 ${leadName} 단독 출전 — 단기 보정 공격 ×${lr?.soloAtk[ld.lead] ?? 1} · HP ×${lr?.soloHp ?? 1} · 시작 금 +${lr?.soloGold ?? 0}` : `주장 ${leadName} 고정 + 장수 ${need - 1}명 선택${rec ? ` · 추천 ${gd.heroes[rec].name}` : ''} · 계책 최대 ${gd.stratagemSlots}장  —  명부에서 눌러 교체`, 13, CSS.dim);
+    else this.T(170, fy + 17, st.heroPool ? `장수 ${need}명 · 계책 최대 ${gd.stratagemSlots}장  —  아래 명부에서 장수를 눌러 출전시키세요` : `장수 ${need}명(이 스테이지 고정) · 계책 최대 ${gd.stratagemSlots}장`, 13, CSS.dim);
     // 장수 칸
     const slotW = 236;
-    const reinf = (st.reinforcements ?? []).map((r) => r.hero).filter((id) => gd.heroes[id]);
-    const slots: { id: string | null; reinf?: boolean }[] = [];
-    for (let i = 0; i < need; i++) slots.push({ id: this.lo.heroes[i] ?? null });
+    const rest = ld && this.lo.heroes.length >= need ? restBrothers(gd, this.lo.heroes) : [];
+    const reinf = ld ? (ld.d.reinforce ? rest : []) : (st.reinforcements ?? []).map((r) => r.hero).filter((id) => gd.heroes[id]);
+    const late = ld?.d.lateJoin ? rest : [];
+    const slots: { id: string | null; reinf?: boolean; late?: boolean; lead?: boolean }[] = [];
+    for (let i = 0; i < need; i++) slots.push({ id: this.lo.heroes[i] ?? null, lead: !!ld && i === 0 });
     for (const r of reinf) slots.push({ id: r, reinf: true });
+    for (const r of late) slots.push({ id: r, late: true });
+    const lj = ld?.d.lateJoin;
+    const lateLabel = lj ? (lj.earlyWave && lj.duelLeader ? `W${lj.wave} 합류 · ${gd.enemies[lj.duelLeader]?.name ?? '적장'} 일기토 승리 시 W${lj.earlyWave}` : `W${lj.wave} 합류`) : '';
     slots.forEach((sl, i) => {
       const x = 36 + i * (slotW + 10);
       const y = fy + 46;
       const focused = sl.id && sl.id === this.focus;
-      const box = this.R(x, y, slotW, 92, sl.id ? 0x2a231c : 0x17130f, 0.95).setStrokeStyle(focused ? 2.5 : 1, focused ? C.goldHi : sl.reinf ? C.jadeHi : 0x5a4a32);
+      const box = this.R(x, y, slotW, 92, sl.id ? (sl.late ? 0x1f2a20 : 0x2a231c) : 0x17130f, 0.95).setStrokeStyle(focused ? 2.5 : sl.lead ? 2 : 1, focused ? C.goldHi : sl.lead ? C.gold : sl.reinf || sl.late ? C.jadeHi : 0x5a4a32);
       if (!sl.id) {
         box.setStrokeStyle(1, 0x5a4a32, 0.9);
         this.T(x + slotW / 2, y + 46, `＋ 장수 ${i + 1}`, 15, CSS.mute, true).setOrigin(0.5);
@@ -204,8 +234,15 @@ export class PrepScene extends Phaser.Scene {
       const s = this.heroStats(sl.id);
       this.portrait(sl.id, x + 4, y + 4, 72, 84, 0.5);
       this.T(x + 86, y + 8, h.name, 20, '#fff4d0', true, undefined, FONT_TITLE);
-      this.T(x + 86 + this.measure(h.name, 20) + 8, y + 14, sl.reinf ? '원군 · 30초 소환' : `Lv${s.lvl} · ${h.role}`, 12, sl.reinf ? CSS.jade : CSS.dim);
-      this.T(x + 86, y + 40, `HP ${s.hp}  ·  공격 ${s.atk}`, 13, CSS.paper);
+      if (sl.lead) {
+        // 주장 인장 「主」
+        this.R(x + 4, y + 4, 24, 24, C.verm).setStrokeStyle(1, 0xf3e9d2, 0.7);
+        this.T(x + 16, y + 16, '主', 14, '#f8eedb', true, undefined, FONT_TITLE).setOrigin(0.5);
+      }
+      const sub = sl.reinf ? `원군 · ${ld?.d.reinforce?.duration ?? 30}초 소환` : sl.late ? lateLabel : `Lv${s.lvl} · ${sl.lead ? '주장' : h.role}`;
+      this.T(x + 86 + this.measure(h.name, 20) + 8, y + 14, sl.late ? '' : sub, 12, sl.reinf ? CSS.jade : sl.lead ? CSS.gold : CSS.dim);
+      if (sl.late) this.T(x + 86, y + 30, sub, 11, CSS.jade, false, slotW - 92);
+      if (!sl.late) this.T(x + 86, y + 40, `HP ${s.hp}  ·  공격 ${s.atk}`, 13, CSS.paper);
       const fl = sv.forge[sl.id] ?? 0;
       const chips: [string, boolean][] = [[`무기 ${fl}/${gd.gear.weapons[sl.id]?.levels.length ?? 0}`, fl > 0 && !!st.gear], [s.armorName ?? '갑옷 없음', !!s.armorName]];
       let cx = x + 86;
@@ -276,7 +313,7 @@ export class PrepScene extends Phaser.Scene {
       const bar = this.R(x, y + TH - 22, TW, 22, 0x1b1713, 0.95);
       bar.setStrokeStyle(0);
       this.T(x + TW / 2, y + TH - 11, h.name, 14, out ? CSS.mute : '#fff4d0', true).setOrigin(0.5);
-      const tag: Record<typeof state, [string, number] | null> = { picked: ['출전', C.verm], fixed: ['출전', C.verm], reinf: ['원군', C.jade], pickable: null, out: ['미출전', 0x3a3026] };
+      const tag: Record<typeof state, [string, number] | null> = { picked: ['출전', C.verm], fixed: ['출전', C.verm], reinf: ['원군', C.jade], late: ['합류', C.jade], lead: ['주장', 0x8a6a28], pickable: null, out: ['미출전', 0x3a3026] };
       const tg = tag[state];
       if (tg) {
         const tw = this.measure(tg[0], 11) + 10;
@@ -346,6 +383,13 @@ export class PrepScene extends Phaser.Scene {
     this.T(x + 146, y + 46, hd.name, 30, '#fff4d0', true, undefined, FONT_TITLE);
     this.T(x + 146 + this.measure(hd.name, 30) + 10, y + 60, hd.title, 15, CSS.dim, false, undefined, FONT_TITLE);
     this.T(x + 146, y + 90, `${hd.role}  ·  무력 ${hd.might}  ·  Lv${s.lvl}`, 13, CSS.dim);
+    // 일기토 전리품 장착 창
+    const lootN = ownedLoot(gd).length;
+    const lootOn = Object.keys(heroLoot(gd, id)).length;
+    this.B(x + w - 16 - 128, y + 44, 128, 30, `戰利品 ${lootOn}/${lootN}`, () => {
+      const aId = this.lo.armor[id];
+      openLoot(this, gd, id, { armorTaken: aId ? gd.gear.armors[aId]?.name ?? null : null, onChange: () => this.render() });
+    }, { tone: lootOn ? 'gold' : 'ink', size: 13, on: lootN > 0 });
     // 능력치 2×2
     const stats: [string, string, string?][] = [
       ['HP', `${s.hp}`],
@@ -390,8 +434,18 @@ export class PrepScene extends Phaser.Scene {
     this.T(x + 26, ay + 25, aNote, 11, wearing ? CSS.jade : CSS.dim, false, 250);
     this.B(x + w - 16 - 104, ay + 8, 96, 30, wearing ? '해제' : '장착', () => this.toggleArmor(id, a0), { tone: wearing ? 'jade' : 'ink', size: 12, on: canWear });
     // 출전 버튼
-    const label: Record<typeof state, string> = { picked: '출전 해제', pickable: '出戰  출전시키기', fixed: '이 스테이지 고정 출전', reinf: '원군 (전투 중 30초 소환)', out: '이 스테이지 미출전' };
-    this.B(x + 16, y + h - 52, w - 32, 40, label[state], () => this.toggleHero(id), { tone: state === 'picked' ? 'ink' : 'verm', size: 16, on: state === 'picked' || state === 'pickable' });
+    const ld = leadDeploy(gd, st);
+    const label: Record<typeof state, string> = {
+      picked: ld ? '출전 해제' : '출전 해제',
+      pickable: '出戰  출전시키기',
+      fixed: '이 스테이지 고정 출전',
+      reinf: ld ? '원군 → 출전으로 교체' : '원군 (전투 중 30초 소환)',
+      late: '합류 → 처음부터 출전으로 교체',
+      lead: '주장 · 모든 전투 필수 출전',
+      out: ld && ld.d.count === 1 ? '이 전투는 주장 단독 출전' : '이 스테이지 미출전',
+    };
+    const on = state === 'picked' || state === 'pickable' || (!!ld && (state === 'reinf' || state === 'late'));
+    this.B(x + 16, y + h - 52, w - 32, 40, label[state], () => this.toggleHero(id), { tone: state === 'picked' ? 'ink' : 'verm', size: 16, on });
   }
 
   private sideTabs(x: number, y: number, w: number, h: number, sv: ReturnType<typeof loadSave>) {
@@ -490,6 +544,25 @@ export class PrepScene extends Phaser.Scene {
 
   private toggleHero(id: string) {
     const st = this.stage;
+    const ld = leadDeploy(this.gd, st);
+    if (ld) {
+      // 주장 제도: 주장은 빼지 못함. 자리가 차 있으면 마지막 자유 슬롯과 교체
+      const hs = this.lo.heroes;
+      if (id === ld.lead) this.msg = '주장은 모든 전투에 반드시 출전합니다';
+      else if (hs.includes(id)) {
+        this.lo.heroes = hs.filter((h) => h !== id);
+        delete this.lo.armor[id];
+      } else if (ld.d.count > 1) {
+        if (hs.length >= ld.d.count) {
+          const outId = hs[hs.length - 1];
+          hs.splice(hs.length - 1, 1, id);
+          delete this.lo.armor[outId];
+          this.msg = `${this.gd.heroes[outId].name} ↔ ${this.gd.heroes[id].name} 교체`;
+        } else hs.push(id);
+      }
+      this.render();
+      return;
+    }
     const need = st.heroes?.length ?? 2;
     const hs = this.lo.heroes;
     if (hs.includes(id)) {
@@ -506,6 +579,12 @@ export class PrepScene extends Phaser.Scene {
   }
 
   private toggleArmor(id: string, a: string) {
+    const lootArmor = heroLoot(this.gd, id).armor;
+    if (this.lo.armor[id] !== a && lootArmor) {
+      this.msg = `${this.gd.heroes[id].name}은(는) 전리품 「${lootArmor.item.name}」을 입고 있습니다. 전리품 창에서 해제 후 장착하세요`;
+      this.render();
+      return;
+    }
     if (this.lo.armor[id] === a) delete this.lo.armor[id];
     else this.lo.armor[id] = a;
     this.render();
@@ -525,9 +604,10 @@ export class PrepScene extends Phaser.Scene {
 
   private go() {
     const st = this.stage;
-    if (this.lo.heroes.length !== (st.heroes?.length ?? 0) || !this.lo.stratagems.length) return;
-    // 영웅 순서: 스테이지 기본 순서 유지(시작 위치 대응)
-    if (st.heroPool) this.lo.heroes.sort((a, b) => st.heroPool!.indexOf(a) - st.heroPool!.indexOf(b));
+    const ld = leadDeploy(this.gd, st);
+    if (this.lo.heroes.length !== (ld ? ld.d.count : st.heroes?.length ?? 0) || !this.lo.stratagems.length) return;
+    // 영웅 순서: 스테이지 기본 순서 유지(시작 위치 대응). 주장 제도는 주장이 1번
+    if (st.heroPool && !ld) this.lo.heroes.sort((a, b) => st.heroPool!.indexOf(a) - st.heroPool!.indexOf(b));
     const sv = loadSave();
     sv.loadouts[st.id] = this.lo;
     writeSave();

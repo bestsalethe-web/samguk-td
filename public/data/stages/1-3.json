@@ -1,671 +1,679 @@
 {
- "id": "1-3",
- "name": "광종 결전",
- "note": "경로 2 + 공중 1. 영웅 3명 중 2명 선택(기본 관우+장비) Lv3, 4계열 3단계, 일기토 2회. 적장 장보(W7), 보스 장각(W10)",
- "heroes": [
-  "guan_yu",
-  "zhang_fei"
- ],
- "heroSpots": [
-  {
-   "x": 700,
-   "y": 340
-  },
-  {
-   "x": 800,
-   "y": 400
-  }
- ],
- "heroLevel": 3,
- "_heroes": "기획안 7-1: 1-3부터 3명 중 2명 선택(출진 준비). 기본값은 밸런스 모델대로 관우+장비",
- "startGold": 250,
- "lives": 20,
- "towerTierCap": 3,
- "families": [
-  "archer",
-  "barracks",
-  "mage",
-  "siege"
- ],
- "duels": 2,
- "airPaths": [
-  2
- ],
- "_airPaths": "paths[2]는 부적 망령 전용 공중 경로(길 없음, 점선 표시). 서문 고리 안 제단(335,380)을 한 바퀴 돈 뒤 합류점 상공을 지나 본진으로",
- "paths": [
-  [
-   {
-    "x": -30,
-    "y": 200
-   },
-   {
-    "x": 200,
-    "y": 200
-   },
-   {
-    "x": 200,
-    "y": 560
-   },
-   {
-    "x": 470,
-    "y": 560
-   },
-   {
-    "x": 470,
-    "y": 400
-   },
-   {
-    "x": 700,
-    "y": 400
-   },
-   {
-    "x": 940,
-    "y": 400
-   },
-   {
-    "x": 940,
-    "y": 520
-   },
-   {
-    "x": 1120,
-    "y": 520
-   },
-   {
-    "x": 1120,
-    "y": 420
-   },
-   {
-    "x": 1310,
-    "y": 420
-   }
+  "id": "1-3",
+  "name": "광종 결전",
+  "note": "경로 2 + 공중 1. 주장 + 형제 1명 Lv3, 셋째는 장보 일기토 승리 시 W8·그 외 W10 합류. 4계열 3단계, 일기토 2회. 적장 장보(W7), 보스 장각(W10)",
+  "heroes": [
+    "guan_yu",
+    "zhang_fei"
   ],
-  [
-   {
-    "x": 900,
-    "y": -30
-   },
-   {
-    "x": 900,
-    "y": 120
-   },
-   {
-    "x": 470,
-    "y": 120
-   },
-   {
-    "x": 470,
-    "y": 280
-   },
-   {
-    "x": 700,
-    "y": 280
-   },
-   {
-    "x": 700,
-    "y": 400
-   },
-   {
-    "x": 940,
-    "y": 400
-   },
-   {
-    "x": 940,
-    "y": 520
-   },
-   {
-    "x": 1120,
-    "y": 520
-   },
-   {
-    "x": 1120,
-    "y": 420
-   },
-   {
-    "x": 1310,
-    "y": 420
-   }
+  "heroSpots": [
+    {
+      "x": 700,
+      "y": 340
+    },
+    {
+      "x": 800,
+      "y": 400
+    }
   ],
-  [
-   {
-    "x": -30,
-    "y": 380
-   },
-   {
-    "x": 255,
-    "y": 380
-   },
-   {
-    "x": 266,
-    "y": 352
-   },
-   {
-    "x": 295,
-    "y": 332
-   },
-   {
-    "x": 335,
-    "y": 324
-   },
-   {
-    "x": 375,
-    "y": 332
-   },
-   {
-    "x": 404,
-    "y": 352
-   },
-   {
-    "x": 415,
-    "y": 380
-   },
-   {
-    "x": 404,
-    "y": 408
-   },
-   {
-    "x": 375,
-    "y": 428
-   },
-   {
-    "x": 335,
-    "y": 436
-   },
-   {
-    "x": 295,
-    "y": 428
-   },
-   {
-    "x": 266,
-    "y": 408
-   },
-   {
-    "x": 255,
-    "y": 380
-   },
-   {
-    "x": 700,
-    "y": 400
-   },
-   {
-    "x": 940,
-    "y": 400
-   },
-   {
-    "x": 1030,
-    "y": 500
-   },
-   {
-    "x": 1310,
-    "y": 420
-   }
-  ]
- ],
- "slots": [
-  {
-   "x": 820,
-   "y": 320
-  },
-  {
-   "x": 820,
-   "y": 490
-  },
-  {
-   "x": 600,
-   "y": 490
-  },
-  {
-   "x": 330,
-   "y": 250
-  },
-  {
-   "x": 90,
-   "y": 640
-  },
-  {
-   "x": 100,
-   "y": 330
-  },
-  {
-   "x": 615,
-   "y": 200
-  },
-  {
-   "x": 1040,
-   "y": 190
-  },
-  {
-   "x": 330,
-   "y": 660
-  },
-  {
-   "x": 880,
-   "y": 620
-  },
-  {
-   "x": 1210,
-   "y": 520
-  },
-  {
-   "x": 1030,
-   "y": 300
-  }
- ],
- "_slots": "부지 12. 합류점(700,400) 185px 안 부지 3곳(1·2·3번)=규칙 상한. 서문 갈래 고리 안 2곳·진입 1곳·아래 1곳, 북문 갈래 굽이 2곳, 본진 쪽 굽이 3곳",
- "waves": [
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 12,
-     "interval": 1.2,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yellow_turban",
-     "count": 8,
-     "interval": 1.4,
-     "delay": 2.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 10,
-     "interval": 1.2,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_shield",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_slinger",
-     "count": 4,
-     "interval": 2.0,
-     "delay": 4.0,
-     "path": 0
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 12,
-     "interval": 1.1,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "talisman_ghost",
-     "count": 5,
-     "interval": 2.0,
-     "delay": 3.0,
-     "path": 2
-    },
-    {
-     "enemy": "yt_raider",
-     "count": 4,
-     "interval": 2.0,
-     "delay": 2.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 14,
-     "interval": 1.4,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 3,
-     "interval": 4.0,
-     "delay": 3.0,
-     "path": 0
-    },
-    {
-     "enemy": "taoist",
-     "count": 3,
-     "interval": 3.5,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_slinger",
-     "count": 5,
-     "interval": 2.0,
-     "delay": 3.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 16,
-     "interval": 1.4,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_shield",
-     "count": 2,
-     "interval": 3.0,
-     "delay": 4.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_raider",
-     "count": 4,
-     "interval": 2.0,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "talisman_ghost",
-     "count": 4,
-     "interval": 2.0,
-     "delay": 6.0,
-     "path": 2
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 18,
-     "interval": 1.25,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_drummer",
-     "count": 2,
-     "interval": 5.0,
-     "delay": 4.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 4,
-     "interval": 3.0,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "taoist",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 6.0,
-     "path": 1
-    },
-    {
-     "enemy": "talisman_ghost",
-     "count": 5,
-     "interval": 2.0,
-     "delay": 5.0,
-     "path": 2
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 18,
-     "interval": 1.2,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "zhang_bao",
-     "count": 1,
-     "interval": 0.0,
-     "delay": 12.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 3,
-     "interval": 3.0,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_drummer",
-     "count": 2,
-     "interval": 5.0,
-     "delay": 4.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_slinger",
-     "count": 4,
-     "interval": 2.0,
-     "delay": 6.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 14,
-     "interval": 1.4,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_shield",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 3.0,
-     "path": 0
-    },
-    {
-     "enemy": "taoist",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_raider",
-     "count": 4,
-     "interval": 1.6,
-     "delay": 4.0,
-     "path": 1
-    },
-    {
-     "enemy": "talisman_ghost",
-     "count": 5,
-     "interval": 2.0,
-     "delay": 4.0,
-     "path": 2
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 16,
-     "interval": 1.5,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 2,
-     "interval": 5.0,
-     "delay": 4.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_shield",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 8.0,
-     "path": 0
-    },
-    {
-     "enemy": "yellow_turban",
-     "count": 10,
-     "interval": 1.6,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "taoist",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 6.0,
-     "path": 1
-    },
-    {
-     "enemy": "talisman_ghost",
-     "count": 4,
-     "interval": 2.0,
-     "delay": 5.0,
-     "path": 2
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "zhang_jiao",
-     "count": 1,
-     "interval": 0.0,
-     "delay": 15.0,
-     "path": 0
-    },
-    {
-     "enemy": "yellow_turban",
-     "count": 18,
-     "interval": 1.3,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 3,
-     "interval": 4.0,
-     "delay": 4.0,
-     "path": 0
-    },
-    {
-     "enemy": "taoist",
-     "count": 2,
-     "interval": 5.0,
-     "delay": 6.0,
-     "path": 0
-    },
-    {
-     "enemy": "yellow_turban",
-     "count": 10,
-     "interval": 1.6,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_shield",
-     "count": 1,
-     "interval": 0.0,
-     "delay": 6.0,
-     "path": 1
-    },
-    {
-     "enemy": "talisman_ghost",
-     "count": 3,
-     "interval": 2.5,
-     "delay": 8.0,
-     "path": 2
-    }
-   ],
-   "earlyCallMax": 40
-  }
- ],
- "background": "maps/1-3.png",
- "baseLabel": {
-  "x": 1225,
-  "y": 340
- },
- "stratagems": [
-  "reinforce",
-  "fire"
- ],
- "_stratagems": "쓸 수 있는 계책(stratagems.json 키, 기획안 7-1: 1-1 원군, 1-2부터 원군·화공). 출진 준비에서 최대 3장 장착",
- "gear": true,
- "_gear": "영웅 장비(무기 단련·찰갑) 효과 적용 스테이지(기획안 v1.1 4-3: 1-3만)",
- "terrain": "서문·북문 2갈래(합류 후 본진까지 굽은 외길) + 공중 1 · 황건 본진 목책",
- "heroPool": [
-  "liu_bei",
-  "guan_yu",
-  "zhang_fei"
- ],
- "_heroPool": "출진 준비에서 2명 선택(기획안 3-1: 1-3부터). 기본 선택은 heroes(밸런스 모델 관우+장비)",
- "villagers": [
-  {
-   "kind": "smith",
-   "x": 450,
-   "y": 655
-  },
-  {
-   "kind": "woodcutter",
-   "x": 200,
-   "y": 655
-  },
-  {
-   "kind": "chickens",
-   "x": 45,
-   "y": 288
-  }
- ],
- "_villagers": "맵 주민 생활 연출(장식, 전투 무관). 좌표는 발밑. src/game/villagers.ts",
- "walkers": [
-  {
-   "kind": "porter",
-   "path": [
+  "heroLevel": 3,
+  "_heroes": "기획안 7-1: 1-3부터 3명 중 2명 선택(출진 준비). 기본값은 밸런스 모델대로 관우+장비",
+  "startGold": 250,
+  "lives": 20,
+  "towerTierCap": 3,
+  "families": [
+    "archer",
+    "barracks",
+    "mage",
+    "siege"
+  ],
+  "duels": 2,
+  "airPaths": [
+    2
+  ],
+  "_airPaths": "paths[2]는 부적 망령 전용 공중 경로(길 없음, 점선 표시). 서문 고리 안 제단(335,380)을 한 바퀴 돈 뒤 합류점 상공을 지나 본진으로",
+  "paths": [
     [
-     860,
-     600
+      {
+        "x": -30,
+        "y": 200
+      },
+      {
+        "x": 200,
+        "y": 200
+      },
+      {
+        "x": 200,
+        "y": 560
+      },
+      {
+        "x": 470,
+        "y": 560
+      },
+      {
+        "x": 470,
+        "y": 400
+      },
+      {
+        "x": 700,
+        "y": 400
+      },
+      {
+        "x": 940,
+        "y": 400
+      },
+      {
+        "x": 940,
+        "y": 520
+      },
+      {
+        "x": 1120,
+        "y": 520
+      },
+      {
+        "x": 1120,
+        "y": 420
+      },
+      {
+        "x": 1310,
+        "y": 420
+      }
     ],
     [
-     930,
-     592
+      {
+        "x": 900,
+        "y": -30
+      },
+      {
+        "x": 900,
+        "y": 120
+      },
+      {
+        "x": 470,
+        "y": 120
+      },
+      {
+        "x": 470,
+        "y": 280
+      },
+      {
+        "x": 700,
+        "y": 280
+      },
+      {
+        "x": 700,
+        "y": 400
+      },
+      {
+        "x": 940,
+        "y": 400
+      },
+      {
+        "x": 940,
+        "y": 520
+      },
+      {
+        "x": 1120,
+        "y": 520
+      },
+      {
+        "x": 1120,
+        "y": 420
+      },
+      {
+        "x": 1310,
+        "y": 420
+      }
     ],
     [
-     1000,
-     598
+      {
+        "x": -30,
+        "y": 380
+      },
+      {
+        "x": 255,
+        "y": 380
+      },
+      {
+        "x": 266,
+        "y": 352
+      },
+      {
+        "x": 295,
+        "y": 332
+      },
+      {
+        "x": 335,
+        "y": 324
+      },
+      {
+        "x": 375,
+        "y": 332
+      },
+      {
+        "x": 404,
+        "y": 352
+      },
+      {
+        "x": 415,
+        "y": 380
+      },
+      {
+        "x": 404,
+        "y": 408
+      },
+      {
+        "x": 375,
+        "y": 428
+      },
+      {
+        "x": 335,
+        "y": 436
+      },
+      {
+        "x": 295,
+        "y": 428
+      },
+      {
+        "x": 266,
+        "y": 408
+      },
+      {
+        "x": 255,
+        "y": 380
+      },
+      {
+        "x": 700,
+        "y": 400
+      },
+      {
+        "x": 940,
+        "y": 400
+      },
+      {
+        "x": 1030,
+        "y": 500
+      },
+      {
+        "x": 1310,
+        "y": 420
+      }
     ]
-   ],
-   "speed": 17
-  }
- ]
+  ],
+  "slots": [
+    {
+      "x": 820,
+      "y": 320
+    },
+    {
+      "x": 820,
+      "y": 490
+    },
+    {
+      "x": 600,
+      "y": 490
+    },
+    {
+      "x": 330,
+      "y": 250
+    },
+    {
+      "x": 90,
+      "y": 640
+    },
+    {
+      "x": 100,
+      "y": 330
+    },
+    {
+      "x": 615,
+      "y": 200
+    },
+    {
+      "x": 1040,
+      "y": 190
+    },
+    {
+      "x": 330,
+      "y": 660
+    },
+    {
+      "x": 880,
+      "y": 620
+    },
+    {
+      "x": 1210,
+      "y": 520
+    },
+    {
+      "x": 1030,
+      "y": 300
+    }
+  ],
+  "_slots": "부지 12. 합류점(700,400) 185px 안 부지 3곳(1·2·3번)=규칙 상한. 서문 갈래 고리 안 2곳·진입 1곳·아래 1곳, 북문 갈래 굽이 2곳, 본진 쪽 굽이 3곳",
+  "waves": [
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 12,
+          "interval": 1.2,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 8,
+          "interval": 1.4,
+          "delay": 2.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 10,
+          "interval": 1.2,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_shield",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_slinger",
+          "count": 4,
+          "interval": 2.0,
+          "delay": 4.0,
+          "path": 0
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 12,
+          "interval": 1.1,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "talisman_ghost",
+          "count": 5,
+          "interval": 2.0,
+          "delay": 3.0,
+          "path": 2
+        },
+        {
+          "enemy": "yt_raider",
+          "count": 4,
+          "interval": 2.0,
+          "delay": 2.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 14,
+          "interval": 1.4,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 3,
+          "interval": 4.0,
+          "delay": 3.0,
+          "path": 0
+        },
+        {
+          "enemy": "taoist",
+          "count": 3,
+          "interval": 3.5,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_slinger",
+          "count": 5,
+          "interval": 2.0,
+          "delay": 3.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 16,
+          "interval": 1.4,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_shield",
+          "count": 2,
+          "interval": 3.0,
+          "delay": 4.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_raider",
+          "count": 4,
+          "interval": 2.0,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "talisman_ghost",
+          "count": 4,
+          "interval": 2.0,
+          "delay": 6.0,
+          "path": 2
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 18,
+          "interval": 1.25,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_drummer",
+          "count": 2,
+          "interval": 5.0,
+          "delay": 4.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 4,
+          "interval": 3.0,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "taoist",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 6.0,
+          "path": 1
+        },
+        {
+          "enemy": "talisman_ghost",
+          "count": 5,
+          "interval": 2.0,
+          "delay": 5.0,
+          "path": 2
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 18,
+          "interval": 1.2,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "zhang_bao",
+          "count": 1,
+          "interval": 0.0,
+          "delay": 12.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 3,
+          "interval": 3.0,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_drummer",
+          "count": 2,
+          "interval": 5.0,
+          "delay": 4.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_slinger",
+          "count": 4,
+          "interval": 2.0,
+          "delay": 6.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 14,
+          "interval": 1.4,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_shield",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 3.0,
+          "path": 0
+        },
+        {
+          "enemy": "taoist",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_raider",
+          "count": 4,
+          "interval": 1.6,
+          "delay": 4.0,
+          "path": 1
+        },
+        {
+          "enemy": "talisman_ghost",
+          "count": 5,
+          "interval": 2.0,
+          "delay": 4.0,
+          "path": 2
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 16,
+          "interval": 1.5,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 2,
+          "interval": 5.0,
+          "delay": 4.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_shield",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 8.0,
+          "path": 0
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 10,
+          "interval": 1.6,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "taoist",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 6.0,
+          "path": 1
+        },
+        {
+          "enemy": "talisman_ghost",
+          "count": 4,
+          "interval": 2.0,
+          "delay": 5.0,
+          "path": 2
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "zhang_jiao",
+          "count": 1,
+          "interval": 0.0,
+          "delay": 15.0,
+          "path": 0
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 18,
+          "interval": 1.3,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 3,
+          "interval": 4.0,
+          "delay": 4.0,
+          "path": 0
+        },
+        {
+          "enemy": "taoist",
+          "count": 2,
+          "interval": 5.0,
+          "delay": 6.0,
+          "path": 0
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 10,
+          "interval": 1.6,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_shield",
+          "count": 1,
+          "interval": 0.0,
+          "delay": 6.0,
+          "path": 1
+        },
+        {
+          "enemy": "talisman_ghost",
+          "count": 3,
+          "interval": 2.5,
+          "delay": 8.0,
+          "path": 2
+        }
+      ],
+      "earlyCallMax": 40
+    }
+  ],
+  "background": "maps/1-3.png",
+  "baseLabel": {
+    "x": 1225,
+    "y": 340
+  },
+  "stratagems": [
+    "reinforce",
+    "fire"
+  ],
+  "_stratagems": "쓸 수 있는 계책(stratagems.json 키, 기획안 7-1: 1-1 원군, 1-2부터 원군·화공). 출진 준비에서 최대 3장 장착",
+  "gear": true,
+  "_gear": "영웅 장비(무기 단련·찰갑) 효과 적용 스테이지(기획안 v1.1 4-3: 1-3만)",
+  "terrain": "서문·북문 2갈래(합류 후 본진까지 굽은 외길) + 공중 1 · 황건 본진 목책",
+  "deploy": {
+    "count": 2,
+    "recommend": [
+      "zhang_fei",
+      "guan_yu",
+      "liu_bei"
+    ],
+    "lateJoin": {
+      "wave": 10,
+      "earlyWave": 8,
+      "duelLeader": "zhang_bao"
+    }
+  },
+  "_deploy": "주장 + 자유 1. 남은 형제는 W10(장보를 일기토로 이기면 W8) 시작 때 합류 → 장각전 3형제 결속. 추천 파트너 장비 → 관우(봇 실측: 장비 동행 시 누수 감소)",
+  "villagers": [
+    {
+      "kind": "smith",
+      "x": 450,
+      "y": 655
+    },
+    {
+      "kind": "woodcutter",
+      "x": 200,
+      "y": 655
+    },
+    {
+      "kind": "chickens",
+      "x": 45,
+      "y": 288
+    }
+  ],
+  "_villagers": "맵 주민 생활 연출(장식, 전투 무관). 좌표는 발밑. src/game/villagers.ts",
+  "walkers": [
+    {
+      "kind": "porter",
+      "path": [
+        [
+          860,
+          600
+        ],
+        [
+          930,
+          592
+        ],
+        [
+          1000,
+          598
+        ]
+      ],
+      "speed": 17
+    }
+  ]
 }

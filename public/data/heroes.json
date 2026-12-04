@@ -15,8 +15,55 @@
     "bond3Atk": 0.2,
     "bond3DamageTaken": 0.1,
     "_bond": "기획안 3-1 의형제 결속: 2명 공격 +10%, 3명 공격 +20%·받는 피해 -10%. 도원 게이지·합체기는 다음 작업",
-    "militia": { "hp": 120, "dmgMin": 8, "dmgMax": 12, "attackSpeed": 1.0, "armor": 0 },
-    "_militia": "유비 격문 의용병. HP·공격은 기획안 원군 호출(HP 120, 공격 8~12) 준용, 공격 간격 1.0초는 추정"
+    "militia": {
+      "hp": 120,
+      "dmgMin": 8,
+      "dmgMax": 12,
+      "attackSpeed": 1.0,
+      "armor": 0
+    },
+    "_militia": "유비 격문 의용병. HP·공격은 기획안 원군 호출(HP 120, 공격 8~12) 준용, 공격 간격 1.0초는 추정",
+    "lead": {
+      "brothers": [
+        "liu_bei",
+        "guan_yu",
+        "zhang_fei"
+      ],
+      "soloAtk": {
+        "liu_bei": 1.8,
+        "guan_yu": 1.3,
+        "zhang_fei": 1.7
+      },
+      "soloHp": 1.3,
+      "soloGold": 100,
+      "banners": {
+        "liu_bei": {
+          "name": "인의의 기치",
+          "role": "경제·지원형",
+          "stars": 3,
+          "desc": "처치 금 +5%, 원군 계책·모병소 의용병 +1명",
+          "goldMult": 1.05,
+          "militiaAdd": 1
+        },
+        "guan_yu": {
+          "name": "무성의 기치",
+          "role": "결전·일기토형",
+          "stars": 1,
+          "desc": "일기토 퍼펙트창 +10ms, 영웅의 적장·보스 피해 +10%",
+          "perfectMs": 10,
+          "leaderDmg": 0.1
+        },
+        "zhang_fei": {
+          "name": "호령의 기치",
+          "role": "붕괴·탱커형",
+          "stars": 2,
+          "desc": "적 사기 하락량 +10%, 장비 HP +10%",
+          "moraleMult": 1.1,
+          "hpMult": 1.1
+        }
+      }
+    },
+    "_lead": "주장 제도(기획안 v1.4 4-4). 새 캠페인 시작 시 3형제 중 주장 1명 선택, 전 스테이지 1번 슬롯 고정. soloAtk·soloHp·soloGold = 단독 출전(1-1) 보정: 공격 배율은 관우 Lv1 유효 DPS×1.3(=20.0)에 맞춘 값. banners = 주장기 패시브(주장으로 출전 시)"
   },
   "heroes": {
     "liu_bei": {
@@ -33,9 +80,55 @@
       "might": 75,
       "color": "#3f8f4f",
       "skills": [
-        { "id": "flurry", "name": "쌍고검 연격", "kind": "flurry", "active": true, "cooldown": 12, "desc": "단일 대상 3연타", "total": [90, 125, 160], "hits": 3, "range": 60 },
-        { "id": "rally", "name": "격문", "kind": "rally", "active": true, "cooldown": 40, "desc": "의용병 소환 + 주변 타워 공속 증가", "militia": [2, 3, 4], "duration": 20, "towerHaste": [0.1, 0.15, 0.2], "radius": 200, "_radius": "추정(인덕 반경 준용)" },
-        { "id": "virtue", "name": "인덕", "kind": "heal_aura", "active": false, "desc": "주변 아군 HP 초당 회복", "radius": 200, "pctPerSec": [0.01, 0.015, 0.02] }
+        {
+          "id": "flurry",
+          "name": "쌍고검 연격",
+          "kind": "flurry",
+          "active": true,
+          "cooldown": 12,
+          "desc": "단일 대상 3연타",
+          "total": [
+            90,
+            125,
+            160
+          ],
+          "hits": 3,
+          "range": 60
+        },
+        {
+          "id": "rally",
+          "name": "격문",
+          "kind": "rally",
+          "active": true,
+          "cooldown": 40,
+          "desc": "의용병 소환 + 주변 타워 공속 증가",
+          "militia": [
+            2,
+            3,
+            4
+          ],
+          "duration": 20,
+          "towerHaste": [
+            0.1,
+            0.15,
+            0.2
+          ],
+          "radius": 200,
+          "_radius": "추정(인덕 반경 준용)"
+        },
+        {
+          "id": "virtue",
+          "name": "인덕",
+          "kind": "heal_aura",
+          "active": false,
+          "desc": "주변 아군 HP 초당 회복",
+          "radius": 200,
+          "pctPerSec": [
+            0.01,
+            0.015,
+            0.02
+          ]
+        }
       ]
     },
     "guan_yu": {
@@ -52,9 +145,48 @@
       "might": 97,
       "color": "#a83a32",
       "skills": [
-        { "id": "cleave", "name": "청룡언월", "kind": "cleave", "active": true, "cooldown": 10, "desc": "전방 부채꼴 광역 피해 + 출혈", "damage": [120, 170, 220], "radius": 110, "arc": 120, "bleed": [30, 45, 60], "bleedSecs": 3, "_추정": "radius·arc·출혈 피해(3초 합계)는 추정" },
-        { "id": "war_god", "name": "무신", "kind": "war_god", "active": false, "desc": "처치 시 공격력 누적 증가", "perKill": 0.02, "max": [0.2, 0.25, 0.3] },
-        { "id": "loyalty", "name": "의리", "kind": "loyalty", "active": false, "desc": "전향·혼란 면역(조조 구현령 무효)" }
+        {
+          "id": "cleave",
+          "name": "청룡언월",
+          "kind": "cleave",
+          "active": true,
+          "cooldown": 10,
+          "desc": "전방 부채꼴 광역 피해 + 출혈",
+          "damage": [
+            120,
+            170,
+            220
+          ],
+          "radius": 110,
+          "arc": 120,
+          "bleed": [
+            30,
+            45,
+            60
+          ],
+          "bleedSecs": 3,
+          "_추정": "radius·arc·출혈 피해(3초 합계)는 추정"
+        },
+        {
+          "id": "war_god",
+          "name": "무신",
+          "kind": "war_god",
+          "active": false,
+          "desc": "처치 시 공격력 누적 증가",
+          "perKill": 0.02,
+          "max": [
+            0.2,
+            0.25,
+            0.3
+          ]
+        },
+        {
+          "id": "loyalty",
+          "name": "의리",
+          "kind": "loyalty",
+          "active": false,
+          "desc": "전향·혼란 면역(조조 구현령 무효)"
+        }
       ]
     },
     "zhang_fei": {
@@ -71,9 +203,60 @@
       "might": 96,
       "color": "#3a3f63",
       "skills": [
-        { "id": "roar", "name": "장판교 일갈", "kind": "roar", "active": true, "cooldown": 18, "desc": "주변 적 공포(후퇴)", "radius": 180, "fear": [2, 2.5, 3], "bossFear": 1 },
-        { "id": "sweep", "name": "장팔사모 휩쓸기", "kind": "sweep", "active": true, "cooldown": 9, "desc": "주변 광역 피해 + 감속", "damage": [80, 110, 140], "slow": [0.3, 0.4, 0.5], "slowSecs": 2, "radius": 100, "_추정": "radius·감속 시간은 추정" },
-        { "id": "drunken", "name": "취권", "kind": "drunken", "active": false, "desc": "HP 50% 이하 시 공속·회피 증가", "threshold": 0.5, "haste": [0.25, 0.325, 0.4], "dodge": [0.15, 0.2, 0.25] }
+        {
+          "id": "roar",
+          "name": "장판교 일갈",
+          "kind": "roar",
+          "active": true,
+          "cooldown": 18,
+          "desc": "주변 적 공포(후퇴)",
+          "radius": 180,
+          "fear": [
+            2,
+            2.5,
+            3
+          ],
+          "bossFear": 1
+        },
+        {
+          "id": "sweep",
+          "name": "장팔사모 휩쓸기",
+          "kind": "sweep",
+          "active": true,
+          "cooldown": 9,
+          "desc": "주변 광역 피해 + 감속",
+          "damage": [
+            80,
+            110,
+            140
+          ],
+          "slow": [
+            0.3,
+            0.4,
+            0.5
+          ],
+          "slowSecs": 2,
+          "radius": 100,
+          "_추정": "radius·감속 시간은 추정"
+        },
+        {
+          "id": "drunken",
+          "name": "취권",
+          "kind": "drunken",
+          "active": false,
+          "desc": "HP 50% 이하 시 공속·회피 증가",
+          "threshold": 0.5,
+          "haste": [
+            0.25,
+            0.325,
+            0.4
+          ],
+          "dodge": [
+            0.15,
+            0.2,
+            0.25
+          ]
+        }
       ]
     }
   }

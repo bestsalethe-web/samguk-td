@@ -5,6 +5,7 @@ import { C, CSS, FONT, FONT_TITLE, ensureUiTextures, frame } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
 import { openConfirm, openCredits, openDifficulty, openSettings } from '../ui/dialogs';
 import { hasProgress, loadSave, newGame } from '../game/save';
+import { currentLead } from '../game/deploy';
 import { diffDef, currentDiff } from '../game/difficulty';
 
 const W = 1280;
@@ -44,6 +45,7 @@ export class TitleScene extends Phaser.Scene {
     this.drawTitle();
     this.buildMenu();
     this.petals();
+    this.replayLink();
     this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => {
       if (isModalOpen(this)) return;
       if (ev.key === 'ArrowUp') this.move(-1);
@@ -112,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     if (hasProgress()) {
       const cleared = Object.keys(sv.stars).filter((k) => k !== 'boss').length;
-      this.items.push({ id: 'continue', label: '이어하기', sub: `${cleared}/3 전투 승리 · ${diffDef(this.gd, currentDiff()).name}` });
+      this.items.push({ id: 'continue', label: '이어하기', sub: `${cleared}/3 전투 승리 · ${diffDef(this.gd, currentDiff()).name}${currentLead(this.gd) ? ` · 주장 ${this.gd.heroes[currentLead(this.gd)!].name}` : ''}` });
     }
     this.items.push({ id: 'new', label: '새로 시작' }, { id: 'settings', label: '설정' }, { id: 'lang', label: '언어 · Language', sub: '한국어' }, { id: 'codex', label: '도감' }, { id: 'credits', label: '크레딧' }, { id: 'quit', label: '종료' });
     const x = 84;
@@ -176,6 +178,8 @@ export class TitleScene extends Phaser.Scene {
     const it = this.items[this.sel];
     switch (it.id) {
       case 'continue':
+        // 옛 저장(주장 없음)은 이어하기 때 주장 선택 1회
+        if (!currentLead(this.gd)) return this.go('lead', { next: 'menu' });
         return this.go('menu');
       case 'new':
         if (hasProgress())
@@ -208,7 +212,7 @@ export class TitleScene extends Phaser.Scene {
       mode: 'new',
       onPick: (d) => {
         newGame(d);
-        this.go('menu', { intro: true });
+        this.go('lead', { next: 'menu', nextData: { intro: true } });
       },
     });
   }
@@ -216,6 +220,21 @@ export class TitleScene extends Phaser.Scene {
   private go(key: string, data?: object) {
     this.cameras.main.fadeOut(280, 10, 8, 6);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(key, data));
+  }
+
+  /** 오른쪽 아래 「오프닝 다시 보기」 */
+  private replayLink() {
+    const t = this.add
+      .text(W - 34, H - 34, '▶  오프닝 다시 보기', { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } })
+      .setOrigin(1, 1)
+      .setDepth(3)
+      .setInteractive({ useHandCursor: true });
+    t.on('pointerover', () => t.setColor(CSS.gold));
+    t.on('pointerout', () => t.setColor(CSS.dim));
+    t.on('pointerdown', () => {
+      if (isModalOpen(this)) return;
+      this.go('intro');
+    });
   }
 
   /** 복사꽃 잎 흩날림 */

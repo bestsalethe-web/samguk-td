@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import { preloadSfx } from '../game/audio';
+import { loadSave } from '../game/save';
 
 const W = 1280;
 const H = 720;
 
-/** 게임 실행 직후 제작사 로고(약 3초) → 타이틀. 클릭·아무 키로 건너뛰기 */
+/** 게임 실행 직후 제작사 로고(약 3초) → 오프닝(최초 1회) → 타이틀. 클릭·아무 키로 건너뛰기 */
 export class SplashScene extends Phaser.Scene {
   private done = false;
 
@@ -38,6 +39,6 @@ export class SplashScene extends Phaser.Scene {
     if (this.done) return;
     this.done = true;
     this.cameras.main.fadeOut(500, 5, 4, 7);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('title'));
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(loadSave().introSeen ? 'title' : 'intro'));
   }
 }

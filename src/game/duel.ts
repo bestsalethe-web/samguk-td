@@ -48,6 +48,8 @@ export interface DuelCtx {
   heroRange(): number;
   /** 다른 창(적 정보 카드 등)이 없어 신청 창을 띄울 수 있는지 */
   canOpen(): boolean;
+  /** 영웅별 퍼펙트창 추가(ms). 주장기 「무성의 기치」 */
+  perfectBonus?(h: Hero): number;
 }
 
 const W = 1280;
@@ -199,7 +201,7 @@ export class DuelSystem {
     ui.add(sc.add.text(W / 2, py + 26, `⚔ 一騎討 · 적장 ${e.def.name}${subjJosa(e.def.name)} ${near ? near.name + '의 ' : '영웅 '}공격 범위에 들어왔습니다`, { fontFamily: FONT_TITLE, fontSize: '21px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5));
     ui.add(sc.add.text(W / 2, py + 64, `일기토 남은 횟수 ${this.left} · 거절하면 이 적장은 일반 전투로 상대합니다`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5));
     heroes.forEach((h, i) => {
-      const p = duelParams(h.def.might, e.def.power ?? 0, this.r);
+      const p = duelParams(h.def.might, e.def.power ?? 0, this.r, this.ctx.perfectBonus?.(h) ?? 0);
       const y = py + 84 + i * 74;
       ui.add(sc.add.rectangle(px + 14, y, pw - 28, 64, h === near ? 0x3a2a14 : C.ink2, 0.9).setOrigin(0).setStrokeStyle(h === near ? 2 : 1, C.gold, h === near ? 0.9 : 0.35));
       ui.add(sc.add.text(px + 28, y + 8, `${h.name}  무력 ${h.def.might}${h === near ? '   ◀ 공격 범위 안' : ''}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: h === near ? CSS.gold : CSS.paper, fontStyle: 'bold' }));
@@ -269,7 +271,7 @@ export class DuelSystem {
     this.dropOffer(s.offer);
     this.left--;
     s.ui.destroy();
-    const p = duelParams(h.def.might, e.def.power ?? 0, this.r);
+    const p = duelParams(h.def.might, e.def.power ?? 0, this.r, this.ctx.perfectBonus?.(h) ?? 0);
     const screen = new DuelScreen(this.ctx.scene, h, e, p, auto, () => this.tap());
     s.screen = screen;
     s.ui = screen.ui;
@@ -385,7 +387,7 @@ export class DuelSystem {
     if (this.s?.offer === o) this.close(); // 자동 표시된 신청 창 닫고 즉시 판정
     this.dropOffer(o);
     this.left--;
-    const p = duelParams(hero.def.might, e.def.power ?? 0, this.r);
+    const p = duelParams(hero.def.might, e.def.power ?? 0, this.r, this.ctx.perfectBonus?.(hero) ?? 0);
     let outcome: DuelOutcome;
     let score: number | null = null;
     if (mode === 'auto') outcome = Math.random() < p.autoWin ? 'win' : 'lose';

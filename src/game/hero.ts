@@ -51,9 +51,13 @@ export class Hero implements Blocker, DamageSource {
   readonly id: string;
   readonly def: HeroDef;
   readonly level: number;
-  readonly maxHp: number;
+  maxHp: number;
   readonly atkMult: number;
   readonly reinforcement: ReinforcementDef | null;
+  /** 전투 중 합류 대기(1-3 셋째 형제). 합류 전에는 present=false */
+  lateJoin: { wave: number; earlyWave?: number; duelLeader?: string } | null = null;
+  /** 주장(1번 슬롯) */
+  isLead = false;
   hp: number;
   pos: Pt;
   post: Pt;
@@ -80,6 +84,8 @@ export class Hero implements Blocker, DamageSource {
   bleedSecsAdd = 0;
   slowSecsAdd = 0;
   gearNames: string[] = [];
+  /** 스킬 재사용 대기 배율(전리품 보물) */
+  cdMult = 1;
   gfx: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Rectangle;
   private ring: Phaser.GameObjects.Ellipse;
@@ -91,15 +97,16 @@ export class Hero implements Blocker, DamageSource {
   private body: Phaser.GameObjects.Shape | null = null;
   private scene: Phaser.Scene;
 
-  constructor(scene: Phaser.Scene, gd: GameData, id: string, level: number, spot: Pt, reinforcement: ReinforcementDef | null) {
+  constructor(scene: Phaser.Scene, gd: GameData, id: string, level: number, spot: Pt, reinforcement: ReinforcementDef | null, mult?: { atk?: number; hp?: number }) {
     this.scene = scene;
     this.id = id;
     this.def = gd.heroes[id];
     this.level = level;
     this.reinforcement = reinforcement;
     const g = 1 + gd.heroRules.levelGrowth * (level - 1);
-    this.maxHp = Math.round(this.def.hp * g);
-    this.atkMult = g;
+    // mult: 단독 출전 보정(공격·HP), 장비 주장기(HP) — 기획안 v1.4 4-4
+    this.maxHp = Math.round(this.def.hp * g * (mult?.hp ?? 1));
+    this.atkMult = g * (mult?.atk ?? 1);
     this.hp = this.maxHp;
     this.pos = { ...spot };
     this.post = { ...spot };
@@ -191,6 +198,19 @@ export class Hero implements Blocker, DamageSource {
       this.speedMult = armor.speedMult;
       this.gearNames.push(armor.name);
     }
+  }
+
+  /** 일기토 전리품 효과(모든 스테이지): 공격·최대 HP·물리 방어·스킬 재사용 */
+  applyLoot(b: { atk: number; hp: number; armor: number; cd: number; names: string[] }) {
+    if (!b.names.length) return;
+    this.gearAtk += b.atk;
+    if (b.hp) {
+      this.maxHp = Math.round(this.maxHp * (1 + b.hp));
+      this.hp = this.maxHp;
+    }
+    this.armorAdd += b.armor;
+    this.cdMult *= 1 - b.cd;
+    this.gearNames.push(...b.names);
   }
 
   /** 취권 반영 공격 간격 */
@@ -462,16 +482,50 @@ export class HeroSystem {
     return this.ctx.gd.heroRules;
   }
 
-  /** 스테이지 정의로 영웅 배치 */
-  setup(ids: string[], spots: Pt[], level: number, reinf: ReinforcementDef[]) {
+  /** 스테이지 정의로 영웅 배치. mult = 영웅별 공격·HP 배율(단독 보정·주장기), late = 전투 중 합류 형제 */
+  setup(
+    ids: string[],
+    spots: Pt[],
+    level: number,
+    reinf: ReinforcementDef[],
+    opts?: { mult?: Record<string, { atk?: number; hp?: number }>; lead?: string | null; late?: { ids: string[]; wave: number; earlyWave?: number; duelLeader?: string } | null },
+  ) {
     ids.forEach((id, i) => {
       if (!this.ctx.gd.heroes[id]) return;
-      this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, id, level, spots[i] ?? spots[0], null));
+      const h = new Hero(this.ctx.scene, this.ctx.gd, id, level, spots[i] ?? spots[0], null, opts?.mult?.[id]);
+      h.isLead = !!opts?.lead && i === 0 && id === opts.lead;
+      this.heroes.push(h);
     });
     for (const r of reinf) {
       if (!this.ctx.gd.heroes[r.hero]) continue;
-      this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, r.hero, r.level ?? level, spots[0], r));
+      this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, r.hero, r.level ?? level, spots[0], r, opts?.mult?.[r.hero]));
     }
+    const late = opts?.late;
+    if (late) {
+      late.ids.forEach((id, k) => {
+        if (!this.ctx.gd.heroes[id]) return;
+        const h = new Hero(this.ctx.scene, this.ctx.gd, id, level, spots[(ids.length + k) % spots.length] ?? spots[0], null, opts?.mult?.[id]);
+        h.lateJoin = { wave: late.wave, earlyWave: late.earlyWave, duelLeader: late.duelLeader };
+        h.present = false;
+        h.gfx.setVisible(false);
+        this.heroes.push(h);
+      });
+    }
+  }
+
+  /** 합류 대기 형제를 전장에 투입(웨이브 시작 시 호출) */
+  joinLate(h: Hero, at: Pt) {
+    if (!h.lateJoin || h.present) return;
+    h.lateJoin = null;
+    h.present = true;
+    h.alive = true;
+    h.hp = h.maxHp;
+    h.pos = { ...at };
+    h.post = { ...at };
+    h.updateBar();
+    h.gfx.setVisible(true).setAlpha(1).setScale(1.6);
+    this.ctx.scene.tweens.add({ targets: h.gfx, scale: 1, duration: 300 });
+    h.sync();
   }
 
   /** 맵 오브젝트(모병소) 의용병: 집결지 둘레에 n명 배치 */
@@ -827,7 +881,7 @@ export class HeroSystem {
     if (why) return why;
     const d = s.def;
     const bonus = h.attackBonus(this.rules);
-    s.cd = Number(d.cooldown ?? 0);
+    s.cd = Number(d.cooldown ?? 0) * h.cdMult;
     h.log.casts[d.name] = (h.log.casts[d.name] ?? 0) + 1;
     h.playAnim(d.kind === 'flurry' || d.kind === 'sweep' ? 'attack' : 'skill');
     this.fx.callout(h.pos, d.name, colorNum(h.def.color), h.spriteObj);
