@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { GameData, Pt, StageDef, TowerDef } from '../types';
+import type { GameData, Loadout, Pt, StageDef, TowerDef } from '../types';
 import { PathLine, dist, rand } from '../game/path';
 import { Blocker, DamageSource, Enemy, FONT, Projectile, Shell, Soldier, Tower } from '../game/entities';
 import { Telemetry } from '../game/telemetry';
@@ -8,6 +8,11 @@ import { MoraleSystem, gradeOf } from '../game/morale';
 import { DuelOffer, DuelResult, DuelSystem } from '../game/duel';
 import { simulateManual } from '../game/duelRules';
 import { RecruitPost } from '../game/mapObjects';
+import { StratagemSystem } from '../game/stratagems';
+import { BossSystem } from '../game/boss';
+import { ReportSystem } from '../game/report';
+import { ScoutSystem } from '../game/scout';
+import { defaultLoadout, grantFirst, loadSave, settleWin, writeSave } from '../game/save';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
 
@@ -55,7 +60,6 @@ export class GameScene extends Phaser.Scene {
   private towers: (Tower | null)[] = [];
   private projectiles: Projectile[] = [];
   private shells: Shell[] = [];
-  private intelText!: Phaser.GameObjects.Text;
   private tele!: Telemetry;
   private dmgMult = 1;
   private heroSys!: HeroSystem;
@@ -69,13 +73,22 @@ export class GameScene extends Phaser.Scene {
   private airPaths = new Set<number>();
   private rallyTower: Tower | null = null; // 집결지 이동 대기
   private recruits: RecruitPost[] = [];
+  loadout!: Loadout;
+  strat!: StratagemSystem;
+  boss!: BossSystem;
+  reports!: ReportSystem;
+  scout!: ScoutSystem;
+  /** create 완료(씬 객체가 재사용되므로 자동 실측은 이 값을 기다림) */
+  ready = false;
+  /** 적정 보고 카드 등 전투 정지 화면 */
+  private modal = false;
+  /** 이번 판 병장기 획득 기록 */
+  private rewardLines: string[] = [];
 
   // UI
   private hudText!: Phaser.GameObjects.Text;
   private speedBtn!: Phaser.GameObjects.Text;
   private pauseBtn!: Phaser.GameObjects.Text;
-  private flags: Phaser.GameObjects.Container[] = [];
-  private flagTexts: Phaser.GameObjects.Text[] = [];
   private panel: Phaser.GameObjects.Container | null = null;
   private rangeCircle!: Phaser.GameObjects.Arc;
   private toastText!: Phaser.GameObjects.Text;
@@ -85,9 +98,13 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
-  init(params: { stageId: string }) {
+  init(params: { stageId: string; loadout?: Loadout }) {
     this.gd = this.registry.get('gameData') as GameData;
     this.stage = this.gd.stages.find((s) => s.id === params.stageId)!;
+    this.loadout = params.loadout ?? defaultLoadout(this.gd, this.stage);
+    this.ready = false;
+    this.modal = false;
+    this.rewardLines = [];
     this.paths = this.stage.paths.map((p) => new PathLine(p));
     this.gold = this.stage.startGold;
     this.lives = this.stage.lives;
@@ -103,8 +120,6 @@ export class GameScene extends Phaser.Scene {
     this.towers = this.stage.slots.map(() => null);
     this.projectiles = [];
     this.shells = [];
-    this.flags = [];
-    this.flagTexts = [];
     this.slotGfx = [];
     this.panel = null;
     this.tele = new Telemetry(this.stage.id);
@@ -139,18 +154,15 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(100)
       .setVisible(false);
-    this.intelText = this.add
-      .text(W / 2, H - 8, '', { fontFamily: FONT, fontSize: '14px', color: '#f2efe6', backgroundColor: '#15171ad0', padding: { x: 10, y: 6 }, align: 'left' })
-      .setOrigin(0.5, 1)
-      .setDepth(85)
-      .setVisible(false);
     this.setupMoraleDuel();
     this.setupObjects();
-    this.input.keyboard?.on('keydown-SPACE', () => (this.duel.busy ? this.duel.tap() : this.togglePause()));
+    this.setupSupport();
+    this.input.keyboard?.on('keydown-SPACE', () => (this.reports.busy ? this.reports.close() : this.duel.busy ? this.duel.tap() : this.togglePause()));
     this.input.keyboard?.on('keydown-D', () => {
-      if (!this.paused && this.phase !== 'over') this.duel.openFirst();
+      if (!this.paused && !this.modal && this.phase !== 'over') this.duel.openFirst();
     });
     this.input.keyboard?.on('keydown-ESC', () => {
+      this.strat.cancel();
       this.rallyTower = null;
       this.closePanel();
       this.selectHero(null);
@@ -160,6 +172,10 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length > 0) return;
       const pt = { x: Phaser.Math.Clamp(p.worldX, 20, W - 20), y: Phaser.Math.Clamp(p.worldY, HUD_H + 20, H - 20) };
+      if (this.strat.click(pt)) {
+        this.closePanel();
+        return;
+      }
       if (this.rallyTower) {
         const t = this.rallyTower;
         this.rallyTower = null;
@@ -177,10 +193,11 @@ export class GameScene extends Phaser.Scene {
       }
       this.closePanel();
     });
+    this.ready = true;
     this.toast(
       this.heroSys.heroes.length
-        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 왼쪽 깃발로 출진`
-        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 깃발을 눌러 출진`,
+        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 왼쪽 척후 깃발(두 번 탭)로 출진`
+        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 척후 깃발을 두 번 눌러 출진`,
     );
   }
 
@@ -251,21 +268,7 @@ export class GameScene extends Phaser.Scene {
       this.add.text(s.x + (painted ? 30 : 18), s.y + (painted ? 22 : 18), `${i + 1}`, { fontFamily: FONT, fontSize: '10px', color: painted ? '#231f1c' : '#e8e2c8' }).setOrigin(1).setDepth(4);
       this.slotGfx.push(r as Phaser.GameObjects.Shape);
     });
-    // 진입로 깃발(웨이브 예고·조기 호출)
-    const starts = new Map<string, Pt>();
-    for (const p of this.stage.paths.filter((_, idx) => !this.airPaths.has(idx))) starts.set(`${p[0].y}`, p[1]);
-    for (const p of starts.values()) {
-      const fx = 46;
-      const bg = this.add.rectangle(0, 0, 84, 50, 0x7a1f1f).setStrokeStyle(2, 0xf2d27a);
-      const t = this.add.text(0, 0, '출진', { fontFamily: FONT, fontSize: '14px', color: '#fff', align: 'center' }).setOrigin(0.5);
-      const c = this.add.container(fx, p.y - 52, [bg, t]).setDepth(50).setSize(84, 50).setInteractive({ useHandCursor: true });
-      c.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-        ev.stopPropagation();
-        this.callWave();
-      });
-      this.flags.push(c);
-      this.flagTexts.push(t);
-    }
+    // 진입로 척후 깃발은 ScoutSystem(setupSupport)
   }
 
   // ───────────────────────── HUD ─────────────────────────
@@ -293,6 +296,7 @@ export class GameScene extends Phaser.Scene {
 
   private toggleAutoSkill() {
     this.heroSys.autoSkill = !this.heroSys.autoSkill;
+    if (this.strat) this.strat.auto = this.heroSys.autoSkill;
     this.autoBtn.setText(this.heroSys.autoSkill ? '스킬 자동' : '스킬 수동');
   }
 
@@ -304,18 +308,32 @@ export class GameScene extends Phaser.Scene {
     this.hudText.setText(
       `생명 ${this.lives}    금 ${this.gold}    웨이브 ${wave}/${total}    ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}    ${this.stage.id} ${this.stage.name}`,
     );
-    let label = '';
-    if (this.phase === 'prep') label = '출진\n(웨이브 1)';
-    else if (this.phase === 'waiting') {
-      const bonus = this.earlyBonus();
-      label = `다음 웨이브\n${Math.ceil(this.countdown)}초${bonus > 0 ? ` +${bonus}금` : ''}`;
-    }
-    for (let i = 0; i < this.flags.length; i++) {
-      this.flags[i].setVisible(label !== '');
-      this.flagTexts[i].setText(label);
-    }
-    const intel = label !== '' ? this.intelReport() : '';
-    this.intelText.setVisible(intel !== '').setText(intel);
+    this.scout.update();
+    this.strat.refresh();
+  }
+
+  /** 척후 깃발 아래 문구 */
+  private scoutLabel(): string {
+    if (this.phase === 'prep') return 'W1 출진 대기';
+    const bonus = this.earlyBonus();
+    return `W${this.waveIdx + 2} · ${Math.ceil(this.countdown)}초${bonus > 0 ? ` · +${bonus}금` : ''}`;
+  }
+
+  /** 다음 웨이브에 적이 지나갈 경로 */
+  nextPaths(): Set<number> {
+    const idx = this.phase === 'prep' ? 0 : this.waveIdx + 1;
+    const w = this.stage.waves[idx];
+    return new Set((w?.spawns ?? []).map((sp) => Math.min(sp.path, this.paths.length - 1)));
+  }
+
+  /** 진입로 계열 아이콘(첩보 0단계 정보 = 계열) */
+  private scoutIcons(paths: number[]): string {
+    const idx = this.phase === 'prep' ? 0 : this.waveIdx + 1;
+    const w = this.stage.waves[idx];
+    const cats = new Set<string>();
+    for (const sp of w?.spawns ?? []) if (paths.includes(Math.min(sp.path, this.paths.length - 1))) cats.add(this.enemyCategory(sp.enemy));
+    const ic: Record<string, string> = { 보병: '🛡보병', 기병: '🐎기병', 공중: '👻공중', 수군: '⛵수군' };
+    return [...cats].map((c) => ic[c] ?? c).join(' ');
   }
 
   // ───────────────────────── 첩보 예고(기획안 3-9) ─────────────────────────
@@ -326,20 +344,21 @@ export class GameScene extends Phaser.Scene {
     return has(c.grade2) ? 2 : has(c.grade1) ? 1 : 0;
   }
 
-  /** 다음 웨이브 예고 문구(대기 중에만). 등급별 공개 범위가 다름 */
-  intelReport(): string {
+  /** 다음 웨이브 예고 문구(대기 중에만). 등급별 공개 범위가 다름. only=진입로 경로만 */
+  intelReport(only?: number[]): string {
     const idx = this.phase === 'prep' ? 0 : this.waveIdx + 1;
     const wave = this.stage.waves[idx];
     if (!wave) return '';
     const grade = this.intelGrade();
     const multi = this.paths.length > 1;
-    const lines: string[] = [`첩보 ${grade}단계${grade === 0 ? ' (책사 타워 없음)' : ''} · 다음 웨이브 ${idx + 1}`];
+    const lines: string[] = [`척후 보고 · W${idx + 1} · 첩보 ${grade}단계${grade === 0 ? ' (책사 없음)' : grade === 1 ? ' (책사)' : ' (군사부)'}`];
     // 출현 순번 계산용 시간순 목록
     const order: { t: number; enemy: string; path: number }[] = [];
     for (const sp of wave.spawns) for (let k = 0; k < sp.count; k++) order.push({ t: sp.delay + k * sp.interval, enemy: sp.enemy, path: sp.path });
     order.sort((a, b) => a.t - b.t);
     const pathCount = Math.max(this.paths.length, ...order.map((o) => o.path + 1));
     for (let p = 0; p < Math.min(pathCount, this.paths.length); p++) {
+      if (only && !only.includes(p)) continue;
       const here = order.filter((o) => Math.min(o.path, this.paths.length - 1) === p);
       const head = multi ? `경로 ${p + 1}: ` : '';
       if (!here.length) {
@@ -356,9 +375,11 @@ export class GameScene extends Phaser.Scene {
         lines.push(`${head}${list || (grade >= 2 ? '일반 병력 없음' : '병력 정보 불명')}`);
       }
     }
+    if (grade < 2) lines.push(grade === 0 ? '※ 책사 타워를 지으면 종류·수량 공개' : '※ 군사부(책사 3단계)면 적장·사기 저항 공개');
     if (grade >= 2) {
       const dist = new Map<string, number>();
       for (const o of order) {
+        if (only && !only.includes(Math.min(o.path, this.paths.length - 1))) continue;
         const d = this.gd.enemies[o.enemy];
         if (!d || d.kind !== '일반') continue;
         const g = d.morale ?? '하';
@@ -366,7 +387,7 @@ export class GameScene extends Phaser.Scene {
       }
       const ordered = ['하', '중', '상', '면역'].filter((g) => dist.has(g)).map((g) => `${g} ${dist.get(g)}`);
       if (ordered.length) lines.push(`사기 저항: ${ordered.join(' · ')}`);
-      const leaders = order.map((o, i) => ({ ...o, i })).filter((o) => this.gd.enemies[o.enemy]?.kind !== '일반');
+      const leaders = order.map((o, i) => ({ ...o, i })).filter((o) => this.gd.enemies[o.enemy]?.kind !== '일반' && (!only || only.includes(Math.min(o.path, this.paths.length - 1))));
       lines.push(
         leaders.length
           ? `적장: ${leaders.map((o) => `${this.gd.enemies[o.enemy].name}(${multi ? `경로 ${o.path + 1}, ` : ''}${o.i + 1}번째 출현)`).join(', ')}`
@@ -433,7 +454,8 @@ export class GameScene extends Phaser.Scene {
     if (this.noHeroes || !this.stage.heroes?.length) return;
     const mid = this.paths[0].pointAt(this.paths[0].length * 0.55);
     const spots = this.stage.heroSpots?.length ? this.stage.heroSpots : [mid];
-    this.heroSys.setup(this.stage.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
+    this.heroSys.setup(this.loadout.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
+    if (this.stage.gear) this.applyGear();
     this.tele.heroes = this.heroSys.heroes.map((h) => h.log);
     for (const h of this.heroSys.heroes) {
       h.gfx.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
@@ -442,6 +464,19 @@ export class GameScene extends Phaser.Scene {
       });
     }
     this.buildCards();
+  }
+
+  /** 영웅 장비(기획안 v1.1 4-3): 저장된 무기 단련 단계 + 출진 준비에서 고른 갑옷. gear=true 스테이지만 */
+  private applyGear() {
+    const sv = loadSave();
+    for (const h of this.heroSys.heroes) {
+      const w = this.gd.gear.weapons[h.id];
+      const lvl = sv.forge[h.id] ?? 0;
+      const wl = w && lvl > 0 ? w.levels[lvl - 1] : null;
+      const armorId = this.loadout.armor[h.id];
+      const armor = armorId ? this.gd.gear.armors[armorId] ?? null : null;
+      h.equip(w?.name ?? null, wl, armor);
+    }
   }
 
   private selectHero(h: Hero | null) {
@@ -469,6 +504,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const k = ev.key.toLowerCase();
+    if ((k === 'z' || k === 'x' || k === 'c') && !this.modal && !this.duel.busy) {
+      this.selectHero(null);
+      this.strat.key(k);
+      return;
+    }
     if ((k === 'q' || k === 'w') && this.selHero) this.castSkill(this.selHero, k === 'q' ? 0 : 1);
   }
 
@@ -520,7 +560,7 @@ export class GameScene extends Phaser.Scene {
         void sk;
       });
       const passives = h.skills.filter((sk) => !sk.def.active).map((sk) => sk.def.name).join('·');
-      this.add.text(x0 + 8, y0 + 82, `패시브 ${passives}`, { fontFamily: FONT, fontSize: '10px', color: '#8f8a7c' }).setDepth(86);
+      this.add.text(x0 + 8, y0 + 82, h.gearNames.length ? `장비 ${h.gearNames.join('·')}` : `패시브 ${passives}`, { fontFamily: FONT, fontSize: '10px', color: '#8f8a7c' }).setDepth(86);
       let reinf: HeroCard['reinf'] = null;
       if (h.reinforcement) {
         const rb = this.add.rectangle(x0 + 6, y0 + 52, CARD_W - 12, 24, 0x5a3a1a).setOrigin(0).setDepth(88).setInteractive({ useHandCursor: true });
@@ -731,6 +771,7 @@ export class GameScene extends Phaser.Scene {
     this.gold += refund;
     this.tele.goldSpent -= refund;
     t.log.removedT = this.now;
+    this.boss.dropTower(t);
     t.destroy();
     this.towers[i] = null;
     this.slotGfx[i].setFillStyle(0x000000, 0.18);
@@ -748,6 +789,7 @@ export class GameScene extends Phaser.Scene {
     else if (this.phase === 'waiting') {
       const bonus = this.earlyBonus();
       this.gold += bonus;
+      this.strat.reduceCooldowns(Math.floor(this.countdown));
       this.startWave(this.waveIdx + 1, bonus);
       if (bonus > 0) this.toast(`조기 출진 +${bonus}금`, 2);
     }
@@ -764,6 +806,7 @@ export class GameScene extends Phaser.Scene {
       for (let k = 0; k < sp.count; k++) this.queue.push({ t: sp.delay + k * sp.interval, enemy: sp.enemy, path: sp.path });
     }
     this.queue.sort((a, b) => a.t - b.t);
+    this.reports.onWave(this.stage.waves[idx].spawns);
     this.tele.waves.push({
       wave: idx + 1,
       startT: this.now,
@@ -787,29 +830,57 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const path = this.paths[Math.min(pathIdx, this.paths.length - 1)];
-    const hpMult = def.kind === '일반' ? 1 + this.gd.rules.hpGrowthPerWave * this.waveIdx : 1;
+    const hpMult = def.kind === '일반' ? (1 + this.gd.rules.hpGrowthPerWave * this.waveIdx) * (this.stage.enemyHpMult ?? 1) : 1;
     const e = new Enemy(this, key, def, path, this.waveIdx, hpMult, this.now);
     this.enemies.push(e);
     this.tele.type(key, def.name).spawned++;
     this.tele.waves[this.waveIdx].spawned++;
+    const intro = this.reports.onSpawn(e);
     if (def.kind !== '일반') {
       e.log = { key, name: def.name, kind: def.kind, hp: e.maxHp, wave: this.waveIdx + 1, spawnT: this.now, firstHitT: null, endT: null, result: 'alive', dwell: 0 };
       this.tele.units.push(e.log);
-      if (this.duel.canOffer(e)) this.duel.offer(e);
-      else this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
+      if (def.bossSkills) this.boss.add(e);
+      if (this.duel.canOffer(e)) {
+        this.duel.offer(e);
+        // 적장 첫 등장: 적정 보고 + 일기토 신청을 한 화면으로(기획안 9장)
+        if (intro) {
+          const o = this.duel.offers.find((x) => x.enemy === e);
+          if (o) this.duel.open(o, intro);
+          if (!this.duel.busy) this.reports.show(intro.key, intro.def, intro.extra, '출전 영웅이 없어 지금은 일기토를 신청할 수 없습니다');
+        }
+      } else {
+        if (intro) this.reports.show(intro.key, intro.def, intro.extra, def.kind === '보스' ? '일기토 불가: 술사(장각)는 일기토를 받지 않습니다' : '이번 스테이지 일기토 횟수를 모두 썼습니다');
+        this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
+      }
     }
+  }
+
+  /** 장각 소환: 보스 위치에서 같은 경로를 따라 이동 */
+  private summonAt(key: string, boss: Enemy): Enemy | null {
+    const def = this.gd.enemies[key];
+    if (!def) return null;
+    const hpMult = def.kind === '일반' ? (1 + this.gd.rules.hpGrowthPerWave * boss.wave) * (this.stage.enemyHpMult ?? 1) : 1;
+    const e = new Enemy(this, key, def, boss.path, boss.wave, hpMult, this.now);
+    e.d = boss.d;
+    e.pos = boss.path.pointAt(e.d);
+    e.sync();
+    this.enemies.push(e);
+    this.tele.type(key, def.name).spawned++;
+    const w = this.tele.waves[boss.wave];
+    if (w) w.spawned++;
+    return e;
   }
 
   // ───────────────────────── 루프 ─────────────────────────
   update(_time: number, deltaMs: number) {
     if (this.duel.busy) this.duel.update(deltaMs); // 일기토 중: 본 전투 정지
-    else if (this.phase !== 'over' && !this.paused) {
+    else if (this.phase !== 'over' && !this.paused && !this.modal) {
       let simDt = Math.min(deltaMs / 1000, 0.1) * this.speed;
       while (simDt > 1e-6) {
         const dt = Math.min(STEP, simDt);
         this.tick(dt);
         simDt -= dt;
-        if ((this.phase as Phase) === 'over' || this.duel.busy) break;
+        if ((this.phase as Phase) === 'over' || this.duel.busy || this.modal) break;
       }
     }
     this.updateHud();
@@ -851,6 +922,8 @@ export class GameScene extends Phaser.Scene {
     this.tickShells(dt);
     this.morale.tick(dt);
     this.duel.tick(dt);
+    this.strat.tick(dt);
+    this.boss.tick(dt);
     for (const r of this.recruits) r.update(dt, this.gold);
     this.cleanup();
 
@@ -952,6 +1025,11 @@ export class GameScene extends Phaser.Scene {
       if (!t) continue;
       if (combat) t.log.activeTime += dt;
       if (t.hasteT > 0) t.hasteT -= dt;
+      if (t.stunT > 0 && t.def.family !== 'barracks') {
+        // 장각 낙뢰: 기능 정지(병영은 아래 병사 공격만 정지)
+        t.target = null;
+        continue;
+      }
       if (t.def.family === 'siege') {
         this.tickSiege(t, dt, combat, covered);
       } else if (t.def.family !== 'barracks') {
@@ -1092,7 +1170,7 @@ export class GameScene extends Phaser.Scene {
       else {
         s.inContact = true;
         s.atkCd -= dt;
-        if (s.atkCd <= 0) {
+        if (s.atkCd <= 0 && t.stunT <= 0) {
           s.atkCd = t.interval;
           let dmg = t.rollDamage() * this.dmgMult * (1 - s.target.def.armor);
           if (s.target.def.cavalry && t.def.cavalryBonus) dmg *= 1 + t.def.cavalryBonus;
@@ -1198,6 +1276,7 @@ export class GameScene extends Phaser.Scene {
       e.log.firstHitT = e.firstHitT;
       e.log.dwell = e.dwell;
       if (!e.duelKilled) this.toast(`${e.def.name} 처치 (+${e.def.gold}금, 첫 피격부터 ${(this.now - (e.firstHitT ?? this.now)).toFixed(1)}초)`, 3);
+      if (e.def.kind === '적장' && !escaped) this.reward(`leaderKill:${e.key}`, this.gd.gear.rewards.leaderKill, `적장 ${e.def.name} 첫 격파`);
     }
     this.floatText(e.pos, `+${gold}`, wasFleeing ? '#cfc9b8' : '#f2d27a');
   }
@@ -1272,6 +1351,7 @@ export class GameScene extends Phaser.Scene {
     if (e.log) e.log.result = 'killed';
     r.hero.log.kills++;
     this.kill(e);
+    if (r.outcome === 'perfect') this.reward(`duelPerfect:${e.key}`, this.gd.gear.rewards.duelPerfect, `${e.def.name} 일기토 첫 대승`);
     const loss = r.auto ? mr.duelAutoWin : r.outcome === 'perfect' ? mr.duelPerfect : mr.duelWin;
     this.morale.change(e.wave, -loss, r.outcome === 'perfect' ? '일기토 대승' : '일기토 승리');
     this.burst(e.pos, 0xffe066, 60);
@@ -1331,6 +1411,67 @@ export class GameScene extends Phaser.Scene {
     if (!heroes.length) return null;
     const r = this.duel.resolveInstant(o, heroes[0], mode, (p, sg, bs) => simulateManual(p, sg, bs));
     return { leader: r.enemy.def.name, hero: r.hero.name, outcome: r.outcome, score: r.score };
+  }
+
+  /** 병장기 첫 회 보상(기획안 8-5). 실측 스테이지는 없음 */
+  private reward(key: string, amount: number, why: string) {
+    if (this.stage.test || this.botMode) return;
+    const got = grantFirst(key, amount);
+    if (!got) return;
+    this.rewardLines.push(`${why} 병장기 +${got}`);
+    this.floatText({ x: W / 2, y: HUD_H + 60 }, `병장기 +${got} (${why})`, '#ffe066');
+  }
+
+  /** 자동 실측 봇: 저장 진행(병장기·도감)을 건드리지 않음 */
+  botMode = false;
+
+  // ───────────────────────── 보조 시스템(MVP 5번) ─────────────────────────
+  private setupSupport() {
+    this.strat = new StratagemSystem(
+      {
+        scene: this,
+        gd: this.gd,
+        groundPaths: this.paths.filter((_, k) => !this.airPaths.has(k)),
+        enemies: () => this.enemies,
+        heroSys: this.heroSys,
+        deal: (src, e, amount) => {
+          this.dealDamage(src, e, amount);
+        },
+        moraleChange: (w, d, why) => this.morale.change(w, d, why),
+        toast: (m, secs) => this.toast(m, secs),
+        float: (p, t, c) => this.floatText(p, t, c),
+        canAct: () => this.phase !== 'over' && !this.duel.busy && !this.modal,
+      },
+      this.loadout.stratagems.filter((id) => (this.stage.stratagems ?? []).includes(id)),
+    );
+    if (this.heroSys.autoSkill) this.strat.auto = true;
+    this.boss = new BossSystem({
+      scene: this,
+      enemies: () => this.enemies,
+      towers: () => this.towers,
+      summonAt: (k, b) => this.summonAt(k, b),
+      float: (p, t, c) => this.floatText(p, t, c),
+      toast: (m, secs) => this.toast(m, secs),
+    });
+    this.reports = new ReportSystem({
+      scene: this,
+      gd: this.gd,
+      stage: this.stage,
+      setModal: (on) => (this.modal = on),
+      toast: (m, secs) => this.toast(m, secs),
+    });
+    this.scout = new ScoutSystem({
+      scene: this,
+      paths: this.paths,
+      airPaths: this.airPaths,
+      active: () => this.phase === 'prep' || this.phase === 'waiting',
+      label: () => this.scoutLabel(),
+      intel: (ps) => this.intelReport(ps).split('\n'),
+      nextPaths: () => this.nextPaths(),
+      icons: (ps) => this.scoutIcons(ps),
+      callWave: () => this.callWave(),
+      blocked: () => this.duel.busy || this.modal || this.paused,
+    });
   }
 
   private leak(e: Enemy) {
@@ -1395,6 +1536,15 @@ export class GameScene extends Phaser.Scene {
     }));
     this.tele.objects = this.recruits.map((r) => ({ name: r.def.name, uses: r.uses, damage: Math.round(r.log.damage), kills: r.log.kills }));
     this.tele.killZonePass = this.killZonePass();
+    this.tele.extra = {
+      ...this.tele.extra,
+      loadout: { heroes: this.loadout.heroes, stratagems: this.strat.slots.map((x) => x.id), armor: this.loadout.armor, gear: this.heroSys.heroes.map((h) => ({ id: h.id, gear: h.gearNames })) },
+      stratagems: this.strat.logs.map((l) => ({ ...l, damage: Math.round(l.damage) })),
+      boss: this.boss.logs,
+      reports: { cards: this.reports.shown, registered: this.reports.registered },
+      scout: { peeks: this.scout.peeks, flagCalls: this.scout.flagCalls },
+      rewards: this.rewardLines,
+    };
     this.tele.livesLeft = this.lives;
     this.tele.goldLeft = this.gold;
     for (const e of this.enemies) {
@@ -1457,12 +1607,23 @@ export class GameScene extends Phaser.Scene {
     this.phase = 'over';
     this.tele.result = result;
     this.closePanel();
+    this.strat.cancel();
+    this.scout.closeTip();
+    if (result === 'win' && !this.botMode) {
+      const st = settleWin(this.gd, this.stage, this.lives);
+      this.rewardLines.push(...st.lines);
+      this.tele.extra.stars = st.stars;
+    }
+    if (!this.botMode && !this.stage.test) {
+      loadSave().loadouts[this.stage.id] = this.loadout;
+      writeSave();
+    }
     const s = this.getSummary();
     this.saveLocal(s);
     if (result === 'quit') {
       this.scene.start('menu');
       return;
     }
-    this.scene.launch('result', { summary: s, stageId: this.stage.id });
+    this.scene.launch('result', { summary: s, stageId: this.stage.id, loadout: this.loadout, rewards: this.rewardLines });
   }
 }

@@ -5,6 +5,7 @@ import type { Enemy } from './entities';
 import { FONT } from './entities';
 import type { Hero } from './hero';
 import { DuelOutcome, DuelParams, duelParams, judgeTap, outcomeOf } from './duelRules';
+import { LeaderIntro, reportBody } from './report';
 
 /** 목적격 조사(을/를) */
 function objJosa(word: string): string {
@@ -153,7 +154,8 @@ export class DuelSystem {
   }
 
   // ───────── 영웅 지목 ─────────
-  open(o: DuelOffer) {
+  /** intro가 있으면 적정 보고(적장 카드)와 한 화면: 정보 + 영웅 지목, 자동 지목 타이머 없음 */
+  open(o: DuelOffer, intro?: LeaderIntro) {
     if (this.s) return;
     const heroes = this.candidates();
     if (!heroes.length) {
@@ -166,15 +168,24 @@ export class DuelSystem {
     const dim = sc.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive();
     dim.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     ui.add(dim);
-    const pw = 700;
-    const ph = 130 + heroes.length * 74;
+    const pw = intro ? 780 : 700;
+    const body = intro ? reportBody(sc, intro.key, intro.def, 0, 0, pw, intro.extra) : null;
+    const top = body ? 52 + body.h : 0;
+    const ph = 130 + top + heroes.length * 74;
     const px = W / 2 - pw / 2;
-    const py = H / 2 - ph / 2;
+    const py = Math.max(8, H / 2 - ph / 2);
     ui.add(sc.add.rectangle(px, py, pw, ph, 0x15171a, 0.97).setOrigin(0).setStrokeStyle(3, 0xffe066));
-    ui.add(sc.add.text(W / 2, py + 26, `일기토 · 적장 ${e.def.name} (무력 ${e.def.power})`, { fontFamily: FONT, fontSize: '24px', color: '#ffe066', fontStyle: 'bold' }).setOrigin(0.5));
+    if (body) {
+      ui.add(sc.add.rectangle(px, py, pw, 44, 0x5a1410).setOrigin(0));
+      ui.add(sc.add.text(px + 18, py + 22, '敵情報告 · 적정 보고 — 적장 출현', { fontFamily: FONT, fontSize: '19px', color: '#ffe9a8', fontStyle: 'bold' }).setOrigin(0, 0.5));
+      ui.add(sc.add.text(px + pw - 18, py + 22, '도감 등록됨', { fontFamily: FONT, fontSize: '13px', color: '#cfc2a0' }).setOrigin(1, 0.5));
+      ui.add(sc.add.container(px + 10, py + 52, body.objs));
+      ui.add(sc.add.rectangle(px + 20, py + top + 4, pw - 40, 2, 0xffe066, 0.5).setOrigin(0));
+    }
+    ui.add(sc.add.text(W / 2, py + top + 26, `⚔ 일기토 신청 · 적장 ${e.def.name} (무력 ${e.def.power}) · 남은 횟수 ${this.left}`, { fontFamily: FONT, fontSize: '22px', color: '#ffe066', fontStyle: 'bold' }).setOrigin(0.5));
     heroes.forEach((h, i) => {
       const p = duelParams(h.def.might, e.def.power ?? 0, this.r);
-      const y = py + 64 + i * 74;
+      const y = py + top + 56 + i * 74;
       ui.add(sc.add.rectangle(px + 14, y, pw - 28, 64, 0x23272d).setOrigin(0));
       ui.add(sc.add.text(px + 28, y + 8, `${h.name}  무력 ${h.def.might}`, { fontFamily: FONT, fontSize: '19px', color: '#f2efe6', fontStyle: 'bold' }));
       ui.add(
@@ -198,7 +209,7 @@ export class DuelSystem {
     });
     const timer = sc.add.text(px + 20, py + ph - 30, '', { fontFamily: FONT, fontSize: '13px', color: '#8f8a7c' });
     ui.add(timer);
-    const cancel = sc.add.text(px + pw - 20, py + ph - 22, '취소(일반 전투)', { fontFamily: FONT, fontSize: '14px', color: '#f2efe6', backgroundColor: '#2c3036', padding: { x: 10, y: 5 } }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
+    const cancel = sc.add.text(px + pw - 20, py + ph - 22, intro ? `나중에 (깃발·D키로 신청, 영웅과 마주친 뒤 ${this.r.offerSecs}초)` : '취소(일반 전투)', { fontFamily: FONT, fontSize: '14px', color: '#f2efe6', backgroundColor: '#2c3036', padding: { x: 10, y: 5 } }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
     cancel.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       this.close();
@@ -215,7 +226,7 @@ export class DuelSystem {
       score: 0,
       judges: [],
       ringStart: 0,
-      pickLeft: this.r.pickSecs * 1000,
+      pickLeft: intro ? Infinity : this.r.pickSecs * 1000,
       outcome: null,
       ui,
       dyn: null,
@@ -353,7 +364,7 @@ export class DuelSystem {
     s.phaseT += dtMs;
     if (s.phase === 'pick') {
       s.pickLeft -= dtMs;
-      s.timerText?.setText(`${Math.ceil(s.pickLeft / 1000)}초 안에 고르지 않으면 무력이 가장 높은 영웅이 결투에 나섭니다`);
+      s.timerText?.setText(Number.isFinite(s.pickLeft) ? `${Math.ceil(s.pickLeft / 1000)}초 안에 고르지 않으면 무력이 가장 높은 영웅이 결투에 나섭니다` : '전투 일시정지 중 · 결투 또는 나중에를 고르세요');
       if (s.pickLeft <= 0) {
         const best = this.candidates().sort((a, b) => b.def.might - a.def.might)[0];
         if (best) this.begin(best, false);

@@ -3,6 +3,8 @@ import { loadGameData } from './data';
 import { MenuScene } from './scenes/MenuScene';
 import { GameScene } from './scenes/GameScene';
 import { ResultScene } from './scenes/ResultScene';
+import { PrepScene } from './scenes/PrepScene';
+import { CodexScene } from './scenes/CodexScene';
 
 async function boot() {
   const el = document.getElementById('game')!;
@@ -20,7 +22,7 @@ async function boot() {
     height: 720,
     backgroundColor: '#1d1f22',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [MenuScene, GameScene, ResultScene],
+    scene: [MenuScene, PrepScene, GameScene, ResultScene, CodexScene],
     callbacks: {
       preBoot: (g) => g.registry.set('gameData', data),
     },

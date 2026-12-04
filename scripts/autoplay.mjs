@@ -24,6 +24,9 @@ const RUNS = runsIdx >= 0 ? Number(args[runsIdx + 1]) : 4;
 const stages = args.filter((a, i) => !a.startsWith('--') && (runsIdx < 0 || i !== runsIdx + 1));
 const PORT = 4179;
 const VERBOSE = args.includes('--verbose');
+// --gear: 1-3에 장비 적용(관우·장비 단련 1 + 장비에게 찰갑, 기획안 v1.1 4-3 모델). --nostrat: 계책 없이
+const GEAR = args.includes('--gear');
+const NOSTRAT = args.includes('--nostrat');
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 2500));
@@ -37,16 +40,28 @@ const results = {};
 for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {
   results[id] = [];
   for (let run = 0; run < RUNS; run++) {
-    const r = await page.evaluate(async ([stageId, VERBOSE]) => {
+    const r = await page.evaluate(async ([stageId, VERBOSE, GEAR, NOSTRAT]) => {
       const game = window.__game;
       for (const k of ['game', 'result']) if (game.scene.isActive(k)) game.scene.stop(k);
       window.__td = null;
-      game.scene.start('game', { stageId });
-      while (!window.__td || window.__td.stage?.id !== stageId || !window.__td.heroSys) await new Promise((res) => setTimeout(res, 50));
+      const gdata = game.registry.get('gameData');
+      const st = gdata.stages.find((x) => x.id === stageId);
+      // 장비: 저장 데이터에 단련 단계를 넣고(봇 전용 브라우저) 편성으로 찰갑 지정
+      const save = JSON.parse(localStorage.getItem('samguk_td_save') || '{}');
+      save.forge = GEAR ? { guan_yu: 1, zhang_fei: 1 } : {};
+      save.stars = { ...(save.stars || {}), '1-2': 1 };
+      save.settings = { reportCards: false };
+      localStorage.setItem('samguk_td_save', JSON.stringify(save));
+      const loadout = { heroes: [...(st.heroes || [])], stratagems: NOSTRAT ? [] : [...(st.stratagems || [])], armor: GEAR && st.gear ? { zhang_fei: 'chalgap' } : {} };
+      game.scene.start('game', { stageId, loadout });
+      while (!window.__td || window.__td.stage?.id !== stageId || !window.__td.ready) await new Promise((res) => setTimeout(res, 50));
       await new Promise((res) => setTimeout(res, 100));
       const td = window.__td;
       td.paused = true; // 렌더 루프의 시뮬레이션 진행을 끄고 직접 tick
+      td.botMode = true;
+      td.reports.enabled = false;
       td.heroSys.autoSkill = true;
+      td.strat.auto = true;
       const gd = td.gd;
       const stage = td.stage;
       const ground = td.paths.filter((_, k) => !td.airPaths.has(k));
@@ -134,17 +149,21 @@ for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {
         towers: td.towers.map((x, i) => (x ? `${i + 1}:${x.def.family[0]}${x.def.tier}` : '')).filter(Boolean).join(' '),
         duels: duels.filter(Boolean).map((d) => `${d.hero}vs${d.leader}:${d.outcome}`).join(','),
         recruits: td.recruitUses ?? 0,
+        collapsed: s.morale.collapsedWaves.join('·'),
+        strat: (s.stratagems || []).map((x) => `${x.name}${x.uses}회/${x.damage}/사기${x.moraleHits}`).join(' '),
+        boss: (s.boss || []).map((b) => `소환${b.summons}·낙뢰${b.lightnings}·회복${b.rallyHealed}`).join(' '),
+        bossKill: (s.leadersAndBoss || []).filter((u) => u.kind === '보스').map((u) => u.timeToKill ?? u.result).join(','),
         types: VERBOSE ? s.enemyTypes.map((x) => `${x.name} ${x.spawned}기 체류${x.avgDwell}s 생존${x.avgLife}s 누수${x.leaked}`).join(' / ') : undefined,
       };
-    }, [id, VERBOSE]);
+    }, [id, VERBOSE, GEAR, NOSTRAT]);
     results[id].push(r);
     console.log(id, `#${run + 1}`, JSON.stringify(r));
   }
 }
-console.log('\n스테이지 | 승리 | 평균 생명 | 실측 킬존 체류(초) | 설계 체류(경로별, 초) | 평균 누수');
+console.log('\n스테이지 | 승리 | 평균 생명 | 실측 킬존 체류(초) | 설계 체류(경로별, 초) | 평균 누수 | 붕괴 웨이브(판당)');
 for (const [id, rs] of Object.entries(results)) {
   const avg = (f) => (rs.reduce((s, r) => s + (Number(f(r)) || 0), 0) / rs.length).toFixed(1);
-  console.log(`${id} | ${rs.filter((r) => r.result === 'win').length}/${rs.length} | ${avg((r) => r.lives)} | ${avg((r) => r.dwell)} | ${rs[0].potential} | ${avg((r) => r.leaked)}`);
+  console.log(`${id} | ${rs.filter((r) => r.result === 'win').length}/${rs.length} | ${avg((r) => r.lives)} | ${avg((r) => r.dwell)} | ${rs[0].potential} | ${avg((r) => r.leaked)} | ${avg((r) => (r.collapsed ? r.collapsed.split('·').length : 0))}`);
 }
 await browser.close();
 server.kill();

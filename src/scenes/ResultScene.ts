@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { FONT } from '../game/entities';
 import type { Telemetry } from '../game/telemetry';
+import type { Loadout } from '../types';
+import { loadSave } from '../game/save';
 
 type Summary = ReturnType<Telemetry['summary']>;
 
@@ -9,12 +11,17 @@ export class ResultScene extends Phaser.Scene {
     super('result');
   }
 
-  create(params: { summary: Summary; stageId: string }) {
-    const s = params.summary;
+  create(params: { summary: Summary; stageId: string; loadout?: Loadout; rewards?: string[] }) {
+    const s = params.summary as Summary & Record<string, any>;
     const W = 1280;
     this.add.rectangle(W / 2, 360, W, 720, 0x000000, 0.75).setInteractive();
     this.add.rectangle(W / 2, 372, 1180, 640, 0x15171a, 0.97).setStrokeStyle(2, 0xb8a27a);
-    const title = s.result === 'win' ? `승리 · 생명 ${s.livesLeft}` : '패배';
+    const stars = typeof s.stars === 'number' ? s.stars : 0;
+    const title = s.result === 'win' ? `승리 · 생명 ${s.livesLeft}${stars ? `  ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : ''}` : '패배';
+    const rw = params.rewards ?? [];
+    this.add
+      .text(W / 2, 108, rw.length ? `${rw.join(' · ')}  (보유 병장기 ${loadSave().armament})` : `보유 병장기 ${loadSave().armament}`, { fontFamily: FONT, fontSize: '14px', color: '#ffe066' })
+      .setOrigin(0.5);
     this.add.text(W / 2, 80, `${s.stageId} ${title}`, { fontFamily: FONT, fontSize: '30px', color: s.result === 'win' ? '#f2d27a' : '#e07a6a' }).setOrigin(0.5);
 
     const util = (v: number | null) => (v == null ? '-' : `${v}%`);
@@ -55,12 +62,18 @@ export class ResultScene extends Phaser.Scene {
         ? s.duels.map((d) => `W${d.wave} ${d.hero} vs ${d.leader}: ${d.outcome === 'perfect' ? '대승' : d.outcome === 'win' ? '승리' : '패배'}${d.auto ? ' (자동)' : ` ${d.score}점`} · 무력차 +${d.diff} · 퍼펙트창 ${d.perfectMs}ms`)
         : ['신청 없음']),
       '',
+      '[계책]  사용 · 피해 · 처치 · 화공 사기 하락',
+      ...((s.stratagems ?? []) as { name: string; uses: number; damage: number; kills: number; moraleHits: number }[]).map((x) => `${x.name}  ${x.uses}회 · ${x.damage} · ${x.kills} · ${x.moraleHits}회`),
+      ...((s.boss ?? []) as { name: string; summons: number; summoned: number; lightnings: number; rallyUsed: boolean; rallyHealed: number }[]).map(
+        (b) => `[보스 스킬] ${b.name}: 망령 소환 ${b.summons}회(${b.summoned}기) · 낙뢰 ${b.lightnings}회 · 황천당립 ${b.rallyUsed ? `회복 ${b.rallyHealed}` : '미발동'}`,
+      ),
+      '',
       '[타워별]  가동률 · 피해 · 처치 · 가동 중 DPS',
       ...s.towers.map((t) => `부지${t.slot} ${t.name}${t.mastery ? ` 숙련${t.mastery}` : ''}  ${t.utilization}% · ${t.damage} · ${t.kills} · ${t.dpsWhileBusy}`),
     ];
     const style = { fontFamily: FONT, fontSize: '13px', color: '#e8e4d8', lineSpacing: 3 };
-    this.add.text(70, 120, left.join('\n'), style);
-    this.add.text(660, 120, right.slice(0, 34).join('\n'), style);
+    this.add.text(70, 128, left.join('\n'), style);
+    this.add.text(660, 128, right.slice(0, 34).join('\n'), style);
 
     const btn = (x: number, label: string, cb: () => void) => {
       const t = this.add
@@ -69,18 +82,22 @@ export class ResultScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
       t.on('pointerdown', cb);
     };
-    btn(W / 2 - 220, '기록 저장(JSON)', () => {
+    btn(W / 2 - 330, '기록 저장(JSON)', () => {
       const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `samguk_td_log_${s.stageId}.json`;
       a.click();
     });
-    btn(W / 2, '다시 하기', () => {
+    btn(W / 2 - 110, '다시 하기', () => {
       this.scene.stop('game');
-      this.scene.start('game', { stageId: params.stageId });
+      this.scene.start('game', { stageId: params.stageId, loadout: params.loadout });
     });
-    btn(W / 2 + 220, '스테이지 선택', () => {
+    btn(W / 2 + 90, '출진 준비', () => {
+      this.scene.stop('game');
+      this.scene.start('prep', { stageId: params.stageId, loadout: params.loadout });
+    });
+    btn(W / 2 + 290, '스테이지 선택', () => {
       this.scene.stop('game');
       this.scene.start('menu');
     });
