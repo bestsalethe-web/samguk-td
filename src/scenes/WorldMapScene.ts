@@ -38,6 +38,16 @@ export class WorldMapScene extends Phaser.Scene {
   private army!: Phaser.GameObjects.Container;
   private fromId: string | null = null;
   private intro = false;
+  /** 3형제 군이 서 있는(또는 마지막으로 지난) 노드 */
+  private armyAt!: CampaignNode;
+  /** 행군 중 남은 경로 점(노드 좌표 기준) · 도착 노드 · 도착 후 출진 여부 */
+  private marchPts: Phaser.Math.Vector2[] = [];
+  private marchTo: CampaignNode | null = null;
+  private marchHeading: CampaignNode | null = null;
+  private sortieOnArrive = false;
+  /** 군의 길 위 위치(노드 좌표계)와 노드 옆 대기 자리 오프셋 비율(행군 중 0 = 길 위를 달림, 도착 후 1) */
+  private routePos = new Phaser.Math.Vector2();
+  private off = { k: 1 };
 
   constructor() {
     super('menu');
@@ -46,6 +56,10 @@ export class WorldMapScene extends Phaser.Scene {
   init(d: { from?: string; intro?: boolean } = {}) {
     this.fromId = d.from ?? null;
     this.intro = !!d.intro;
+    this.marchPts = [];
+    this.marchTo = null;
+    this.marchHeading = null;
+    this.sortieOnArrive = false;
   }
 
   preload() {
@@ -120,11 +134,23 @@ export class WorldMapScene extends Phaser.Scene {
   }
 
   /** 붓 점선(gap 0 = 실선) */
-  private dashed(g: Phaser.GameObjects.Graphics, a: { x: number; y: number }, b: { x: number; y: number }, col: number, w: number, al: number, gap: number) {
-    // 살짝 휜 곡선
+  /** 두 노드 사이 길(살짝 휜 곡선). 점선 그리기와 3형제 행군이 같은 곡선을 쓴다 */
+  private routeCurve(a: { x: number; y: number }, b: { x: number; y: number }) {
     const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.12;
     const my = (a.y + b.y) / 2 - (b.x - a.x) * 0.12;
-    const curve = new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(a.x, a.y), new Phaser.Math.Vector2(mx, my), new Phaser.Math.Vector2(b.x, b.y));
+    return new Phaser.Curves.QuadraticBezier(new Phaser.Math.Vector2(a.x, a.y), new Phaser.Math.Vector2(mx, my), new Phaser.Math.Vector2(b.x, b.y));
+  }
+
+  /** 이웃한 두 노드 사이 길의 점들(그린 점선과 같은 곡선, 역방향이면 뒤집음) */
+  private segPts(from: CampaignNode, to: CampaignNode, n?: number) {
+    const fwd = ALL_NODES.indexOf(from) < ALL_NODES.indexOf(to);
+    const c = fwd ? this.routeCurve(from, to) : this.routeCurve(to, from);
+    const pts = c.getSpacedPoints(n ?? Math.max(8, Math.round(c.getLength() / 6)));
+    return fwd ? pts : pts.reverse();
+  }
+
+  private dashed(g: Phaser.GameObjects.Graphics, a: { x: number; y: number }, b: { x: number; y: number }, col: number, w: number, al: number, gap: number) {
+    const curve = this.routeCurve(a, b);
     const pts = curve.getSpacedPoints(Math.max(8, Math.round(curve.getLength() / 6)));
     g.lineStyle(w, col, al);
     for (let k = 1; k < pts.length; k++) {
@@ -182,6 +208,9 @@ export class WorldMapScene extends Phaser.Scene {
   // ───────────────────────── 3형제 군 ─────────────────────────
   private drawArmy() {
     const n = this.sel;
+    this.armyAt = n;
+    this.routePos.set(n.x, n.y);
+    this.off.k = 1;
     this.army = this.add.container(n.x + ARMY_DX, n.y + ARMY_DY).setDepth(8);
     // 깃대 + 劉 깃발
     const flag = this.add.container(-6, -6);
@@ -200,31 +229,129 @@ export class WorldMapScene extends Phaser.Scene {
     });
   }
 
-  /** 승리 후 복귀: 다음 노드로 행군 + 새 싸움터 열림 알림 */
+  /** 승리 후 복귀: 이긴 곳에서 다음 노드로 행군 + 새 싸움터 열림 알림 */
   private playAdvance(from: string) {
     const a = ALL_NODES.find((n) => n.id === from);
     const to = this.sel;
     if (!a || a === to || nodeState(this.gd, to) !== 'next') return;
-    this.army.setPosition(a.x + ARMY_DX, a.y + ARMY_DY);
+    this.armyAt = a;
+    this.routePos.set(a.x, a.y);
+    this.placeArmy();
+    this.time.delayedCall(500, () => this.marchTo_(to, () => this.banner('새 싸움터', `${to.name} — ${to.place}`)));
+  }
+
+  private arriveCb: (() => void) | null = null;
+
+  /** 3형제가 길을 따라 달려서 n 으로 이동(지나는 노드를 거쳐). 행군 중 다른 곳을 고르면 그 자리에서 방향을 바꾼다 */
+  private marchTo_(n: CampaignNode, onArrive?: () => void) {
+    this.arriveCb = onArrive ?? null;
+    const cur = this.routePos.clone();
+    const ia = ALL_NODES.indexOf(this.armyAt);
+    const ib = ALL_NODES.indexOf(n);
+    const pts: Phaser.Math.Vector2[] = [];
+    let start = ia;
+    if (this.marchHeading && this.marchHeading !== this.armyAt) {
+      // 행군 도중: 가던 노드 또는 출발 노드 중 목적지 쪽으로 먼저 돌아 들어간다
+      const ih = ALL_NODES.indexOf(this.marchHeading);
+      const back = Math.abs(ib - ia) < Math.abs(ib - ih) || ib === ia;
+      const pivot = back ? this.armyAt : this.marchHeading;
+      // 현재 위치에서 가까운 곡선 위 점부터 pivot 까지
+      const sp = back ? this.segPts(this.marchHeading, this.armyAt, 40) : this.segPts(this.armyAt, this.marchHeading, 40);
+      let k0 = 0;
+      let best = Infinity;
+      sp.forEach((p, k) => {
+        const d = Phaser.Math.Distance.BetweenPoints(p, cur);
+        if (d < best) {
+          best = d;
+          k0 = k;
+        }
+      });
+      pts.push(...sp.slice(k0 + 1));
+      start = ALL_NODES.indexOf(pivot);
+      if (pivot !== this.armyAt) this.armyAt = pivot;
+    }
+    const step = ib > start ? 1 : -1;
+    for (let i = start; i !== ib; i += step) {
+      pts.push(...this.segPts(ALL_NODES[i], ALL_NODES[i + step]).slice(1));
+    }
+    if (!pts.length) {
+      this.marchPts = [];
+      this.finishMarch(n);
+      return;
+    }
+    this.marchPts = pts;
+    this.marchTo = n;
+    this.marchHeading = ALL_NODES[start + step] ?? n;
+    this.armyAnim('run');
+    this.tweens.killTweensOf(this.off);
+    this.tweens.add({ targets: this.off, k: 0, duration: 220, ease: 'Sine.Out', onUpdate: () => this.placeArmy() });
+  }
+
+  private placeArmy() {
+    this.army.setPosition(this.routePos.x + ARMY_DX * this.off.k, this.routePos.y + ARMY_DY * this.off.k);
+  }
+
+  private armyAnim(kind: 'run' | 'idle') {
     for (const s of this.army.list) if (s instanceof Phaser.GameObjects.Sprite) {
       const id = s.texture.key.replace('hero_', '');
-      if (this.anims.exists(`${id}_run`)) s.play(`${id}_run`);
+      const key = `${id}_${kind}`;
+      if (this.anims.exists(key) && s.anims.currentAnim?.key !== key) s.play({ key, startFrame: Math.floor(Math.random() * 3) });
     }
-    this.tweens.add({
-      targets: this.army,
-      x: to.x + ARMY_DX,
-      y: to.y + ARMY_DY,
-      delay: 500,
-      duration: 1400,
-      ease: 'Sine.InOut',
-      onComplete: () => {
-        for (const s of this.army.list) if (s instanceof Phaser.GameObjects.Sprite) {
-          const id = s.texture.key.replace('hero_', '');
-          if (this.anims.exists(`${id}_idle`)) s.play(`${id}_idle`);
+  }
+
+  private finishMarch(n: CampaignNode) {
+    this.armyAt = n;
+    this.marchTo = null;
+    this.marchHeading = null;
+    this.armyAnim('idle');
+    for (const sp of this.army.list) if (sp instanceof Phaser.GameObjects.Sprite) sp.setFlipX(false);
+    this.tweens.killTweensOf(this.off);
+    this.tweens.add({ targets: this.off, k: 1, duration: 260, ease: 'Sine.InOut', onUpdate: () => this.placeArmy() });
+    const cb = this.arriveCb;
+    this.arriveCb = null;
+    cb?.();
+    if (this.sortieOnArrive) {
+      this.sortieOnArrive = false;
+      this.sortie();
+    }
+  }
+
+  /** 행군: 초당 약 160px, 달리는 방향으로 몸을 돌리고 살짝 들썩인다 */
+  update(_t: number, dtMs: number) {
+    if (!this.marchTo || !this.army) return;
+    let budget = (Math.min(dtMs, 50) / 1000) * 160;
+    let x = this.routePos.x;
+    let y = this.routePos.y;
+    let dxSum = 0;
+    while (budget > 0 && this.marchPts.length) {
+      const p = this.marchPts[0];
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d <= budget) {
+        dxSum += p.x - x;
+        x = p.x;
+        y = p.y;
+        budget -= d;
+        this.marchPts.shift();
+        // 거쳐 가는 노드에 닿으면 기준 노드 갱신
+        const hit = ALL_NODES.find((q) => Math.abs(q.x - x) < 0.5 && Math.abs(q.y - y) < 0.5);
+        if (hit && hit !== this.armyAt) {
+          this.armyAt = hit;
+          const i = ALL_NODES.indexOf(hit);
+          const ib = ALL_NODES.indexOf(this.marchTo);
+          this.marchHeading = i === ib ? hit : ALL_NODES[i + (ib > i ? 1 : -1)];
         }
-        this.banner('새 싸움터', `${to.name} — ${to.place}`);
-      },
-    });
+      } else {
+        const r = budget / d;
+        dxSum += (p.x - x) * r;
+        x += (p.x - x) * r;
+        y += (p.y - y) * r;
+        budget = 0;
+      }
+    }
+    this.routePos.set(x, y);
+    this.placeArmy();
+    if (Math.abs(dxSum) > 0.05) for (const s of this.army.list) if (s instanceof Phaser.GameObjects.Sprite) s.setFlipX(dxSum < 0);
+    if (!this.marchPts.length) this.finishMarch(this.marchTo);
   }
 
   private banner(title: string, sub: string) {
@@ -262,7 +389,11 @@ export class WorldMapScene extends Phaser.Scene {
   // ───────────────────────── 정보 패널 ─────────────────────────
   private select(n: CampaignNode) {
     this.sel = n;
+    this.sortieOnArrive = false;
     this.renderPanel();
+    // 갈 수 있는 곳(승리·다음 싸움터)을 고르면 3형제가 그곳까지 달려간다
+    const st = nodeState(this.gd, n);
+    if ((st === 'next' || st === 'cleared') && (n !== this.armyAt || this.marchTo)) this.marchTo_(n);
   }
 
   private cycle(d: number) {
@@ -363,6 +494,11 @@ export class WorldMapScene extends Phaser.Scene {
   private sortie() {
     const st = nodeState(this.gd, this.sel);
     if (st !== 'next' && st !== 'cleared') return;
+    // 아직 달려가는 중이면 도착한 뒤 출진
+    if (this.marchTo) {
+      this.sortieOnArrive = true;
+      return;
+    }
     this.go('prep', { stageId: this.sel.id });
   }
 
