@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from './audio';
 import type { Pt } from '../types';
 import { FONT } from './entities';
 
@@ -170,6 +171,7 @@ export class SkillFx {
   // ───────── 유비 ─────────
   /** 쌍고검 연격: 교차 검광 3연속 + 타격마다 불꽃·먹물, 마지막에 인주 원 */
   flurry(target: Pt) {
+    sfx(this.scene, 'hero_flurry');
     for (let k = 0; k < 3; k++) {
       const delay = k * 120;
       const a = (k * 55 + 25) * (Math.PI / 180);
@@ -199,6 +201,7 @@ export class SkillFx {
 
   /** 격문: 복숭아꽃 회오리 + 녹색 파동 2겹 + 「檄」 낙관 + 타워 위 빛기둥 */
   rally(origin: Pt, r: number, towers: Pt[]) {
+    sfx(this.scene, 'hero_rally');
     for (let k = 0; k < 2; k++) {
       const g = this.g(origin, GROUND);
       g.fillStyle(0x9fe07a, k ? 0 : 0.22).fillCircle(0, 0, r);
@@ -234,6 +237,7 @@ export class SkillFx {
   // ───────── 관우 ─────────
   /** 청룡언월: 3겹 초승달 검광(비취·금·백) + 날 끝 불꽃 + 출혈 인주 파편 */
   cleave(origin: Pt, r: number, dir: number, half: number, hits: Pt[]) {
+    sfx(this.scene, 'hero_cleave');
     const layers: [number, number, number, number][] = [
       // [반경 배율, 선 굵기, 색, 지연]
       [1.0, 22, C.jade, 0],
@@ -275,6 +279,7 @@ export class SkillFx {
   // ───────── 장비 ─────────
   /** 장판교 일갈: 금색 충격파 3겹 + 흙먼지·먹 파편 방사 + 「喝」 낙관 + 강한 흔들림·섬광, 공포 대상 「!」 */
   roar(origin: Pt, r: number, feared: Pt[]) {
+    sfx(this.scene, 'hero_roar');
     for (let k = 0; k < 3; k++) {
       const g = this.g(origin, GROUND);
       g.lineStyle(14 - k * 4, [C.gold, C.white, C.seal][k], 0.95).strokeCircle(0, 0, r);
@@ -301,6 +306,7 @@ export class SkillFx {
 
   /** 장팔사모 휩쓸기: 회전 창날 잔상 원 + 청색 불꽃 고리 분사 + 감속 대상 서리 고리 */
   sweep(origin: Pt, r: number, hits: Pt[]) {
+    sfx(this.scene, 'hero_sweep');
     const base = this.g(origin, GROUND);
     base.fillStyle(C.azure, 0.32).fillCircle(0, 0, r);
     base.lineStyle(3, C.gold, 0.9).strokeCircle(0, 0, r);

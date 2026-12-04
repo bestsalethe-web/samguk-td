@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { preloadSfx } from '../game/audio';
 
 const W = 1280;
 const H = 720;
@@ -15,6 +16,8 @@ export class SplashScene extends Phaser.Scene {
     this.load.image('studio_logo', 'ui/studio_logo.png');
     // 타이틀 배경도 여기서 미리 받아 둠(전환 끊김 방지)
     this.load.image('title_bg', 'ui/title_bg.jpg');
+    // 효과음은 작아서 여기서 한꺼번에 받음(BGM은 장면별 지연 로드)
+    preloadSfx(this);
   }
 
   create() {

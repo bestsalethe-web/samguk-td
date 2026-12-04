@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bgm } from '../game/audio';
 import type { GameData } from '../types';
 import { C, CSS, FONT, FONT_TITLE, ensureUiTextures, frame } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
@@ -37,6 +38,7 @@ export class TitleScene extends Phaser.Scene {
 
   create() {
     ensureUiTextures(this);
+    bgm(this, 'title');
     this.gd = this.registry.get('gameData') as GameData;
     this.drawBackground();
     this.drawTitle();

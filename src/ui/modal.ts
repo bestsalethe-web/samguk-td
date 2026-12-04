@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from '../game/audio';
 
 /**
  * 장면 위에 띄우는 모달(난이도·설정·크레딧·확인창).
@@ -48,6 +49,7 @@ export class Modal {
     const blocker = sc.add.rectangle(0, 0, W, H, 0x0a0806, o.dim ?? 0.72).setOrigin(0).setDepth(-1).setInteractive();
     this.rec = { frame: sc.game.loop.frame, objs: [], onKey: null, onClose: o.onClose ?? null };
     build(this);
+    sfx(sc, 'ui_open');
     this.rec.objs = sc.children.list.filter((ob) => !before.has(ob));
     for (const ob of this.rec.objs) {
       const d = ob as unknown as Phaser.GameObjects.Components.Depth;
