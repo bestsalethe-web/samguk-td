@@ -63,7 +63,7 @@ const BGM_KEYS = Object.keys(BGM) as BgmKey[];
 const SFX_KEYS = Object.keys(SFX) as SfxKey[];
 const STEPS = 10;
 
-let current: { key: BgmKey; snd: Phaser.Sound.BaseSound } | null = null;
+let current: { key: BgmKey; snd: Phaser.Sound.BaseSound; sc: Phaser.Scene } | null = null;
 let wanted: BgmKey | null = null;
 const lastAt = new Map<SfxKey, number>();
 const loading = new Set<string>();
@@ -161,7 +161,7 @@ function startBgm(sc: Phaser.Scene, key: BgmKey, fadeMs: number) {
   const def = BGM[key];
   const target = def.vol * gain('bgm');
   const snd = sc.sound.add(bgmId(key), { loop: def.loop, volume: fadeMs > 0 ? 0 : target });
-  current = { key, snd };
+  current = { key, snd, sc };
   const go = () => {
     snd.play();
     if (fadeMs > 0) sc.tweens.add({ targets: snd, volume: target, duration: fadeMs });
@@ -175,6 +175,8 @@ function startBgm(sc: Phaser.Scene, key: BgmKey, fadeMs: number) {
 function stopCurrent(sc: Phaser.Scene, fadeMs: number) {
   if (!current) return;
   const snd = current.snd;
+  // 페이드 인 트윈이 남아 있으면 먼저 끊음(파괴된 소리에 볼륨을 넣다 게임이 멈추는 문제)
+  current.sc.tweens?.killTweensOf(snd);
   current = null;
   if (!snd.isPlaying || fadeMs <= 0) {
     snd.destroy();
