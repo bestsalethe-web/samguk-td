@@ -7,6 +7,8 @@ const FOOT = 8;
 export const UNIT_META: Record<string, SpriteMeta> = {};
 /** 타워 기단 바닥: 부지 중심에서 아래로(px). 부지 사각형(44px) 하단 근처 */
 const TOWER_FOOT = 18;
+/** 건물 표시 배율(2배 해상도 원본 기준): 단계가 오를수록 크게 */
+const TOWER_TIER_SCALE = [0.5, 0.46, 0.5, 0.53];
 import { PathLine, dist, rand } from './path';
 import { TowerFx, fxPower } from './towerFx';
 import type { TowerLog, UnitLog } from './telemetry';
@@ -327,6 +329,8 @@ export class Soldier implements Blocker {
   sprite: Phaser.GameObjects.Sprite | null = null;
   faceLeft = false;
   private lastX = 0;
+  private shadow: Phaser.GameObjects.Ellipse | null = null;
+  private barBg: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene, tower: Tower, post: Pt) {
     this.tower = tower;
@@ -338,7 +342,8 @@ export class Soldier implements Blocker {
     const parts: Phaser.GameObjects.GameObject[] = [];
     if (meta && scene.textures.exists(tex)) {
       const h = meta.displayHeightPx ?? 44;
-      parts.push(scene.add.ellipse(0, FOOT, 20, 7, 0x000000, 0.3));
+      this.shadow = scene.add.ellipse(0, FOOT, 20, 7, 0x000000, 0.3);
+      parts.push(this.shadow);
       this.faceLeft = !!meta.faceLeft;
       this.sprite = scene.add.sprite(0, FOOT, tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(meta.displayScale ?? 0.3);
       parts.push(this.sprite);
@@ -346,9 +351,9 @@ export class Soldier implements Blocker {
     } else {
       parts.push(scene.add.rectangle(0, 0, 12, 12, 0x4a8fd9).setStrokeStyle(2, 0x1b2b44));
     }
-    const barBg = scene.add.rectangle(0, top, 18, 5, 0x14110d, 0.85).setStrokeStyle(1, 0x14110d, 0.6);
+    this.barBg = scene.add.rectangle(0, top, 18, 5, 0x14110d, 0.85).setStrokeStyle(1, 0x14110d, 0.6);
     this.hpBar = scene.add.rectangle(-8, top, 16, 3, 0x7fc8e8).setOrigin(0, 0.5);
-    parts.push(barBg, this.hpBar);
+    parts.push(this.barBg, this.hpBar);
     this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(19);
     this.applyStats();
     this.hp = this.maxHp;
@@ -361,6 +366,29 @@ export class Soldier implements Blocker {
     this.armor = def.soldierArmor ?? 0;
     this.hp = this.maxHp * ratio;
     this.updateBar();
+    this.refreshLook();
+  }
+
+  /** 단계별 병사 그림(towers.json soldierSprite) 교체 + 숙련 시 발밑 금테 */
+  private refreshLook() {
+    const spr = this.sprite;
+    const def = this.tower.def;
+    if (!spr) return;
+    const meta = def.soldierSprite ? UNIT_META[def.soldierSprite] : undefined;
+    const tex = meta ? `unit_${meta.key}` : '';
+    if (meta && spr.texture.key !== tex && spr.scene.textures.exists(tex)) {
+      spr.stop();
+      spr.setTexture(tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(meta.displayScale ?? 0.3);
+      this.faceLeft = !!meta.faceLeft;
+      const top = FOOT - (meta.displayHeightPx ?? 44) - 4;
+      this.barBg.y = top;
+      this.hpBar.y = top;
+    }
+    const m = this.tower.masteryLevel;
+    if (this.shadow) {
+      if (m > 0) this.shadow.setFillStyle(0xe8c872, 0.18 + m * 0.08).setStrokeStyle(1.5, 0xe8c872, 0.6 + m * 0.1).setSize(22 + m * 2, 8);
+      else this.shadow.setFillStyle(0x000000, 0.3).setStrokeStyle();
+    }
   }
 
   takeDamage(amount: number) {
@@ -553,7 +581,9 @@ export class Tower implements DamageSource {
     this.imgShadow.setVisible(has);
     this.baseRect.setVisible(!has);
     if (has) {
-      this.img.setTexture(tex);
+      const sc = TOWER_TIER_SCALE[this.def.tier] ?? 0.5;
+      this.scene.tweens.killTweensOf(this.img);
+      this.img.setTexture(tex).setScale(sc).setY(TOWER_FOOT).setData('baseScale', sc);
       this.imgShadow.setSize(Math.min(80, this.img.displayWidth * 0.8), 20);
     }
     this.refreshLabel();
@@ -566,12 +596,12 @@ export class Tower implements DamageSource {
     this.auraImg = this.fx.aura(this.gfx, this.def.family, TOWER_FOOT, this.def.tier, this.masteryLevel, this.auraImg);
   }
 
-  /** 숙련 3레벨 불티(실제 시간 기준) */
+  /** 3단계 상시 불티(실제 시간 기준): 숙련이 오를수록 촘촘 */
   fxTick(dtMs: number) {
-    if (!this.fx || this.def.tier < 3 || this.masteryLevel < 3) return;
+    if (!this.fx || this.def.tier < 3) return;
     this.emberT -= dtMs;
     if (this.emberT <= 0) {
-      this.emberT = 260;
+      this.emberT = [760, 560, 400, 240][this.masteryLevel] ?? 240;
       this.fx.ember(this.base, this.def.family);
     }
   }
@@ -762,10 +792,11 @@ export class Shell {
     this.damage = damage;
     // 단계별 투석: 1단 돌 → 2단 큰 돌(금 간 무늬) → 3단 불붙은 바위
     const tier = tower.def.tier;
-    const r = [0, 6, 8, 10][tier] ?? 7;
+    const r = [0, 6, 9, 12][tier] ?? 7;
     this.shadow = scene.add.ellipse(to.x, to.y, 10 + r, 4 + r * 0.4, 0x000000, 0.35).setDepth(6);
     const parts: Phaser.GameObjects.GameObject[] = [];
-    if (tier >= 3) parts.push(scene.add.image(0, 0, 'tfx_glow').setTint(0xff9a3c).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75));
+    if (tier >= 3) parts.push(scene.add.image(0, 0, 'tfx_glow').setTint(0xff9a3c).setBlendMode(Phaser.BlendModes.ADD).setScale(1.0));
+    else if (tier >= 2) parts.push(scene.add.image(0, 0, 'tfx_glow').setTint(0xe8b070).setBlendMode(Phaser.BlendModes.ADD).setScale(0.55).setAlpha(0.6));
     parts.push(scene.add.circle(0, 0, r, tier >= 3 ? 0x4a2e1c : tier >= 2 ? 0x5a4a3a : 0x7a6a58).setStrokeStyle(2, 0x2a2018));
     if (tier >= 2) {
       const g = scene.add.graphics();
