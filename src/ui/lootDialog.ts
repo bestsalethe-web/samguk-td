@@ -21,7 +21,7 @@ function withJosa(word: string): string {
  * heroId: 장착 대상 장수. armorTaken: 이 장수가 이번 편성에서 다른 갑옷(찰갑)을 입었는지 → 방어구 부위 잠금.
  * onChange: 장착이 바뀌면 호출(출진 준비 다시 그리기)
  */
-export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { armorTaken: string | null; onChange: () => void }) {
+export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { armorTaken: string | null; onChange: () => void; onCodex?: () => void }) {
   const PW = 820;
   const PH = 520;
   const px = W / 2 - PW / 2;
@@ -90,6 +90,11 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
       }
     });
     new UiButton(sc, W / 2, py + PH - 34, 160, 40, '닫기', () => m.close(), { size: 15, depth: 9 });
+    // 도감 장비 탭으로(획득 전 장비까지 한눈에)
+    if (o.onCodex) new UiButton(sc, px + 30, py + PH - 34, 150, 36, '圖鑑 장비 도감', () => {
+      m.close();
+      o.onCodex!();
+    }, { origin: 'left', size: 13, depth: 9 });
   };
   const rebuild = () => {
     m.close();
