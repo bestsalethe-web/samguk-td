@@ -230,8 +230,8 @@ export class GameScene extends Phaser.Scene {
     this.ready = true;
     this.toast(
       this.heroSys.heroes.length
-        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 왼쪽 척후 패의 「출진」으로 시작`
-        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 척후 패의 「출진」을 눌러 시작`,
+        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 척후 패의 「출진」으로 시작`
+        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 척후 패의 「출진」을 눌러 시작`,
     );
   }
 

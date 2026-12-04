@@ -78,7 +78,7 @@ export class ScoutSystem {
       const air = paths.every((i) => ctx.airPaths.has(i));
       this.entries.push(this.makeFlag(paths, { x: Math.max(64, p.x + 24), y: p.y }, air));
     }
-    // 패 배치: 진입로 입구 가까이, 길(입구 ±40px)·부지·맵 오브젝트·다른 패를 가리지 않는 자리(화면 왼쪽 띠 안에서 탐색)
+    // 패 배치: 진입로 입구 가까이, 길(입구 ±40px)·부지·맵 오브젝트·다른 패·HUD를 가리지 않는 자리(입구 좌우 330px 안에서 탐색)
     this.entries.sort((a, b) => a.at.y - b.at.y);
     const placed: { x: number; y: number }[] = [];
     const avoid = ctx.avoid ?? [];
@@ -90,7 +90,9 @@ export class ScoutSystem {
     });
     for (const e of this.entries) {
       let best = { x: CW / 2 + 10, y: e.at.y, s: Infinity };
-      for (let x = CW / 2 + 8; x <= 330; x += 12) {
+      // 입구 기준 좌우 330px 안(왼쪽 진입 = 화면 왼쪽 띠, 위쪽 진입 = 입구 아래)
+      const x0 = Math.max(CW / 2 + 8, e.at.x - 330), x1 = Math.min(1280 - CW / 2 - 8, e.at.x + 330);
+      for (let x = x0; x <= x1; x += 12) {
         for (let y = 52 + CH / 2; y <= 712 - CH / 2; y += 4) {
           let bad = 0;
           // 입구 길(가로 띠)을 덮지 않게
@@ -100,6 +102,9 @@ export class ScoutSystem {
             const dy = Math.max(0, Math.abs(q.y - y) - CH / 2);
             if (Math.hypot(dx, dy * 1.4) < 38) bad += 300;
           }
+          // 상단 안내 띠(가운데)·영웅 상태창(오른쪽 위)·계책 버튼(오른쪽 아래) 자리 피함
+          if (y - CH / 2 < 100 && x + CW / 2 > 270 && x - CW / 2 < 1010) bad += 400;
+          if (x + CW / 2 > 1090 && (y - CH / 2 < 380 || y + CH / 2 > 630)) bad += 1000;
           for (const p of placed) if (Math.abs(p.x - x) < CW + 8 && Math.abs(p.y - y) < CH + 8) bad += 1000;
           const sc = bad + Math.hypot(x - e.at.x, (y - e.at.y) * 1.2) * 0.5;
           if (sc < best.s) best = { x, y, s: sc };

@@ -777,7 +777,7 @@ def stage_1_3(st):
     p.blocked.append((70, 360, 70))  # 「공중 경로」 표기 자리
     # 중앙 제단(망령이 도는 곳)
     if p.air:
-        ax, ay = 390, 375
+        ax, ay = 335, 380
         p.altar(ax, ay + 18)
         p.blocked.append((ax, ay, 90))
     # 황건 본진 목책: 위·아래 가장자리 + 갈래 안쪽
