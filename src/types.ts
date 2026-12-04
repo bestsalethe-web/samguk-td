@@ -141,8 +141,6 @@ export interface MoraleRules {
 
 /** 일기토 규칙(기획안 3-6). rules.json duel */
 export interface DuelRules {
-  offerSecs: number;
-  armRange: number;
   pickSecs: number;
   mightDiffCap: number;
   rounds: number;

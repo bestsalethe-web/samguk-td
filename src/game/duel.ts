@@ -5,8 +5,13 @@ import type { Enemy } from './entities';
 import { C, CSS, FONT, FONT_TITLE, UiButton, drawFrame } from '../ui/theme';
 import type { Hero } from './hero';
 import { DuelOutcome, DuelParams, duelParams, judgeTap, outcomeOf } from './duelRules';
-import { LeaderIntro, reportBody } from './report';
 import { DuelScreen } from './duelScreen';
+
+/** 주격 조사(이/가) */
+function subjJosa(word: string): string {
+  const c = word.charCodeAt(word.length - 1);
+  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? '이' : '가';
+}
 
 /** 목적격 조사(을/를) */
 function objJosa(word: string): string {
@@ -16,11 +21,11 @@ function objJosa(word: string): string {
 
 export interface DuelOffer {
   enemy: Enemy;
-  left: number; // 남은 신청 시간(게임 초). 영웅과 마주친 뒤부터 줄어듦
-  armed: boolean; // 영웅 근처 도달 여부
+  armed: boolean; // 영웅 공격 범위 진입 여부
   label: Phaser.GameObjects.Text;
   flag: Phaser.GameObjects.Container;
-  bar: Phaser.GameObjects.Rectangle;
+  /** 적장을 공격 범위에 둔 영웅(발동 시점) */
+  near: Hero | null;
 }
 
 export interface DuelResult {
@@ -39,6 +44,10 @@ export interface DuelCtx {
   heroes(): Hero[];
   onResult(r: DuelResult): void;
   toast(msg: string, secs?: number): void;
+  /** 영웅 공격 범위(px): 집결 지점·현재 위치 기준 */
+  heroRange(): number;
+  /** 다른 창(적 정보 카드 등)이 없어 신청 창을 띄울 수 있는지 */
+  canOpen(): boolean;
 }
 
 const W = 1280;
@@ -62,13 +71,15 @@ interface Session {
   score: number;
   judges: number[];
   ringStart: number; // performance.now()
-  pickLeft: number; // ms
+  pickEnd: number; // performance.now() 기준 자동 결투 시각
   outcome: DuelOutcome | null;
   ui: Phaser.GameObjects.Container;
   screen: DuelScreen | null;
   autoWin: boolean | null;
   autoClashes: number;
   timerText: Phaser.GameObjects.Text | null;
+  /** 시간 초과 시 자동 결투에 나설 영웅(공격 범위 안 영웅 우선) */
+  autoHero: Hero | null;
 }
 
 export class DuelSystem {
@@ -106,18 +117,12 @@ export class DuelSystem {
     const sc = this.ctx.scene;
     const bg = sc.add.rectangle(0, 0, 112, 34, 0x6a231c).setStrokeStyle(2, C.goldHi);
     const pole = sc.add.rectangle(-58, 14, 4, 54, C.paper);
-    const t = sc.add.text(0, -2, '⚔ 일기토 가능', { fontFamily: FONT, fontSize: '15px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5);
-    const barBg = sc.add.rectangle(0, 14, 104, 4, 0x000000, 0.6);
-    const bar = sc.add.rectangle(-52, 14, 104, 4, C.goldHi).setOrigin(0, 0.5);
-    const flag = sc.add.container(Phaser.Math.Clamp(e.pos.x, 70, W - 260), Math.max(e.pos.y - 62, 70), [pole, bg, t, barBg, bar]).setDepth(70).setSize(112, 34).setInteractive({ useHandCursor: true });
+    const t = sc.add.text(0, -2, '⚔ 일기토 대기', { fontFamily: FONT, fontSize: '15px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5);
+    const flag = sc.add.container(Phaser.Math.Clamp(e.pos.x, 70, W - 260), Math.max(e.pos.y - 62, 70), [pole, bg, t]).setDepth(70).setSize(112, 34);
     sc.tweens.add({ targets: flag, scale: { from: 1, to: 1.12 }, duration: 380, yoyo: true, repeat: -1 });
-    const off: DuelOffer = { enemy: e, left: this.r.offerSecs, armed: false, label: t, flag, bar };
-    flag.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      ev.stopPropagation();
-      this.open(off);
-    });
+    const off: DuelOffer = { enemy: e, armed: false, label: t, flag, near: null };
     this.offers.push(off);
-    this.ctx.toast(`적장 ${e.def.name}(무력 ${e.def.power}) 등장 · 머리 위 깃발(또는 D키)로 일기토 신청. 영웅과 마주치면 ${this.r.offerSecs}초 안에 신청`, 4);
+    this.ctx.toast(`적장 ${e.def.name}(무력 ${e.def.power}) 등장 · 영웅 공격 범위에 들어오면 일기토 신청 창이 뜹니다`, 4);
   }
 
   private dropOffer(o: DuelOffer) {
@@ -125,40 +130,53 @@ export class DuelSystem {
     this.offers = this.offers.filter((x) => x !== o);
   }
 
-  /** 게임 시간 진행(본 전투 중에만) */
-  tick(dt: number) {
+  /** 적장을 공격 범위(집결 지점 또는 현재 위치 기준)에 둔 출전 영웅. 여럿이면 무력 높은 순 */
+  heroInRange(e: Enemy): Hero | null {
+    const R = this.ctx.heroRange();
+    const inR = this.candidates().filter((h) => Math.min(Math.hypot(h.post.x - e.pos.x, h.post.y - e.pos.y), Math.hypot(h.pos.x - e.pos.x, h.pos.y - e.pos.y)) <= R);
+    return inR.sort((a, b) => b.def.might - a.def.might)[0] ?? null;
+  }
+
+  /** 게임 시간 진행(본 전투 중에만): 적장이 영웅 공격 범위에 들어오면 신청 창 자동 표시 */
+  tick(_dt: number) {
     for (const o of [...this.offers]) {
       const e = o.enemy;
-      if (!o.armed) {
-        // 신청 마감 8초는 적장이 영웅 근처(armRange)에 들어온 순간부터 셈
-        const near = this.candidates().find((h) => Math.hypot(h.pos.x - e.pos.x, h.pos.y - e.pos.y) <= this.r.armRange);
-        if (near) {
-          o.armed = true;
-          o.label.setText('⚔ 일기토 신청');
-          this.ctx.toast(`적장 ${e.def.name}이(가) ${near.name}와(과) 마주쳤습니다 · 깃발(D키)로 일기토 ${this.r.offerSecs}초`, 4);
-        }
-      } else o.left -= dt;
-      if (o.left <= 0 || !e.alive || e.done || e.fleeing || this.left <= 0) {
+      if (!e.alive || e.done || e.fleeing || this.left <= 0) {
         this.dropOffer(o);
         continue;
       }
+      if (!o.armed) {
+        const near = this.heroInRange(e);
+        if (near) {
+          o.armed = true;
+          o.near = near;
+          o.label.setText('⚔ 일기토!');
+        }
+      }
+      // 발동했지만 다른 창이 떠 있으면 닫힐 때까지 대기
+      if (o.armed && !this.s && this.ctx.canOpen()) {
+        o.near = this.heroInRange(e) ?? o.near;
+        this.open(o);
+      }
       o.flag.setPosition(Phaser.Math.Clamp(e.pos.x, 70, W - 260), Math.max(e.pos.y - 62, 70));
-      o.bar.width = 104 * (o.left / this.r.offerSecs);
     }
   }
 
   /** D키: 가장 먼저 뜬 신청 열기 */
   openFirst() {
-    if (this.offers[0]) this.open(this.offers[0]);
+    const o = this.offers.find((x) => x.armed);
+    if (o) this.open(o);
   }
 
   // ───────── 영웅 지목 ─────────
-  /** intro가 있으면 적 정보 카드(적장 카드)와 한 화면: 정보 + 영웅 지목, 자동 지목 타이머 없음 */
-  open(o: DuelOffer, intro?: LeaderIntro) {
+  /** 적장이 영웅 공격 범위에 들어온 순간 자동 표시(전투 일시정지). 응답 없으면 pickSecs 뒤 범위 안 영웅이 자동 결투 */
+  open(o: DuelOffer) {
     if (this.s) return;
-    const heroes = this.candidates();
+    const near = o.near && this.candidates().includes(o.near) ? o.near : null;
+    const heroes = this.candidates().sort((a, b) => (a === near ? -1 : b === near ? 1 : b.def.might - a.def.might));
     if (!heroes.length) {
       this.ctx.toast('일기토에 나갈 영웅이 없습니다(전사·이탈)', 2);
+      this.dropOffer(o);
       return;
     }
     const sc = this.ctx.scene;
@@ -167,10 +185,8 @@ export class DuelSystem {
     const dim = sc.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive();
     dim.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     ui.add(dim);
-    const pw = intro ? 780 : 700;
-    const body = intro ? reportBody(sc, intro.key, intro.def, 0, 0, pw, intro.extra) : null;
-    const top = body ? 52 + body.h : 0;
-    const ph = 130 + top + heroes.length * 74;
+    const pw = 720;
+    const ph = 150 + heroes.length * 74;
     const px = W / 2 - pw / 2;
     const py = Math.max(8, H / 2 - ph / 2);
     // 공통 테마 액자(칠기 나무결 + 금 테두리 2겹)
@@ -179,19 +195,14 @@ export class DuelSystem {
     const fr = sc.add.graphics();
     drawFrame(fr, px, py, pw, ph, C.gold);
     ui.add(fr);
-    if (body) {
-      ui.add(sc.add.rectangle(px + 4, py + 4, pw - 8, 40, 0x6a231c, 0.9).setOrigin(0));
-      ui.add(sc.add.text(px + 18, py + 22, '敵情 · 적 정보 — 적장 출현', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
-      ui.add(sc.add.text(px + pw - 18, py + 22, '도감 등록됨', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
-      ui.add(sc.add.container(px + 10, py + 52, body.objs));
-      ui.add(sc.add.rectangle(px + 20, py + top + 4, pw - 40, 1.5, C.gold, 0.6).setOrigin(0));
-    }
-    ui.add(sc.add.text(W / 2, py + top + 26, `⚔ 일기토 신청 · 적장 ${e.def.name} (무력 ${e.def.power}) · 남은 횟수 ${this.left}`, { fontFamily: FONT_TITLE, fontSize: '23px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5));
+    ui.add(sc.add.rectangle(px + 4, py + 4, pw - 8, 44, 0x6a231c, 0.9).setOrigin(0));
+    ui.add(sc.add.text(W / 2, py + 26, `⚔ 一騎討 · 적장 ${e.def.name}${subjJosa(e.def.name)} ${near ? near.name + '의 ' : '영웅 '}공격 범위에 들어왔습니다`, { fontFamily: FONT_TITLE, fontSize: '21px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5));
+    ui.add(sc.add.text(W / 2, py + 64, `일기토 남은 횟수 ${this.left} · 거절하면 이 적장은 일반 전투로 상대합니다`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5));
     heroes.forEach((h, i) => {
       const p = duelParams(h.def.might, e.def.power ?? 0, this.r);
-      const y = py + top + 56 + i * 74;
-      ui.add(sc.add.rectangle(px + 14, y, pw - 28, 64, C.ink2, 0.85).setOrigin(0).setStrokeStyle(1, C.gold, 0.35));
-      ui.add(sc.add.text(px + 28, y + 8, `${h.name}  무력 ${h.def.might}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.paper, fontStyle: 'bold' }));
+      const y = py + 84 + i * 74;
+      ui.add(sc.add.rectangle(px + 14, y, pw - 28, 64, h === near ? 0x3a2a14 : C.ink2, 0.9).setOrigin(0).setStrokeStyle(h === near ? 2 : 1, C.gold, h === near ? 0.9 : 0.35));
+      ui.add(sc.add.text(px + 28, y + 8, `${h.name}  무력 ${h.def.might}${h === near ? '   ◀ 공격 범위 안' : ''}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: h === near ? CSS.gold : CSS.paper, fontStyle: 'bold' }));
       ui.add(
         sc.add.text(px + 28, y + 36, `무력차 ${p.rawDiff >= 0 ? '+' : ''}${p.rawDiff} → 보정 ${p.diff >= 0 ? '+' : ''}${p.diff} · ${p.rounds}합 목표 ${p.target}점 · 퍼펙트창 ${Math.round(p.perfectMs)}ms`, {
           fontFamily: FONT,
@@ -206,10 +217,21 @@ export class DuelSystem {
       btn(px + pw - 210, '결투\n(타이밍)', 'verm', () => this.begin(h, false));
       btn(px + pw - 86, `자동 결투\n승률 ${Math.round(p.autoWin * 100)}%`, 'ink', () => this.begin(h, true));
     });
-    const timer = sc.add.text(px + 20, py + ph - 30, '', { fontFamily: FONT, fontSize: '13px', color: CSS.mute });
+    const timer = sc.add.text(px + 20, py + ph - 26, '', { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5);
     ui.add(timer);
-    const cancelLabel = intro ? `나중에 (깃발·D키로 신청, 영웅과 마주친 뒤 ${this.r.offerSecs}초)` : '취소(일반 전투)';
-    const cancel = new UiButton(sc, px + pw - 20, py + ph - 24, intro ? 330 : 140, 32, cancelLabel, () => this.close(), { origin: 'right', size: 13 });
+    const cancel = new UiButton(
+      sc,
+      px + pw - 20,
+      py + ph - 26,
+      150,
+      32,
+      '거절 (일반 전투)',
+      () => {
+        this.dropOffer(o);
+        this.close();
+      },
+      { origin: 'right', size: 13 },
+    );
     ui.add([cancel.tile, cancel.bg, cancel.text].filter((o): o is NonNullable<typeof o> => o != null));
     this.s = {
       offer: o,
@@ -222,13 +244,14 @@ export class DuelSystem {
       score: 0,
       judges: [],
       ringStart: 0,
-      pickLeft: intro ? Infinity : this.r.pickSecs * 1000,
+      pickEnd: performance.now() + this.r.pickSecs * 1000,
       outcome: null,
       ui,
       screen: null,
       autoWin: null,
       autoClashes: 0,
       timerText: timer,
+      autoHero: heroes[0],
     };
   }
 
@@ -284,11 +307,11 @@ export class DuelSystem {
     if (!s) return;
     s.phaseT += dtMs;
     if (s.phase === 'pick') {
-      s.pickLeft -= dtMs;
-      s.timerText?.setText(Number.isFinite(s.pickLeft) ? `${Math.ceil(s.pickLeft / 1000)}초 안에 고르지 않으면 무력이 가장 높은 영웅이 결투에 나섭니다` : '전투 일시정지 중 · 결투 또는 나중에를 고르세요');
-      if (s.pickLeft <= 0) {
-        const best = this.candidates().sort((a, b) => b.def.might - a.def.might)[0];
-        if (best) this.begin(best, false);
+      const pickLeft = s.pickEnd - performance.now(); // 실제 시간(프레임 지연과 무관)
+      const h = s.autoHero && this.candidates().includes(s.autoHero) ? s.autoHero : this.candidates().sort((a, b) => b.def.might - a.def.might)[0];
+      s.timerText?.setText(h ? `${Math.max(0, Math.ceil(pickLeft / 1000))}초 안에 고르지 않으면 ${h.name}${subjJosa(h.name)} 자동 결투에 나섭니다` : '');
+      if (pickLeft <= 0) {
+        if (h) this.begin(h, true);
         else this.close();
       }
       return;
@@ -359,6 +382,7 @@ export class DuelSystem {
   /** 자동 실측용: 화면 없이 즉시 판정. mode auto | manual:시그마:편향(ms) */
   resolveInstant(o: DuelOffer, hero: Hero, mode: string, simulate: (p: DuelParams, sigma: number, bias: number) => number): DuelResult {
     const e = o.enemy;
+    if (this.s?.offer === o) this.close(); // 자동 표시된 신청 창 닫고 즉시 판정
     this.dropOffer(o);
     this.left--;
     const p = duelParams(hero.def.might, e.def.power ?? 0, this.r);

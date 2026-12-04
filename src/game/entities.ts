@@ -8,6 +8,7 @@ export const UNIT_META: Record<string, SpriteMeta> = {};
 /** 타워 기단 바닥: 부지 중심에서 아래로(px). 부지 사각형(44px) 하단 근처 */
 const TOWER_FOOT = 18;
 import { PathLine, dist, rand } from './path';
+import { TowerFx, fxPower } from './towerFx';
 import type { TowerLog, UnitLog } from './telemetry';
 
 let uidSeq = 1;
@@ -448,6 +449,10 @@ export class Tower implements DamageSource {
   private baseRect: Phaser.GameObjects.Rectangle;
   private img: Phaser.GameObjects.Image;
   private imgShadow: Phaser.GameObjects.Ellipse;
+  /** 공격 연출(GameScene이 건설 직후 연결). 없으면 기본 도형 */
+  fx: TowerFx | null = null;
+  private auraImg: Phaser.GameObjects.Container | null = null;
+  private emberT = 0;
 
   constructor(scene: Phaser.Scene, slot: number, pos: Pt, key: string, def: TowerDef, wavesStarted: number, now: number, paths: PathLine[]) {
     this.scene = scene;
@@ -552,6 +557,47 @@ export class Tower implements DamageSource {
       this.imgShadow.setSize(Math.min(80, this.img.displayWidth * 0.8), 20);
     }
     this.refreshLabel();
+    this.refreshAura();
+  }
+
+  /** 3단계 상시 기운 갱신(단계·숙련 변화 시) */
+  refreshAura() {
+    if (!this.fx) return;
+    this.auraImg = this.fx.aura(this.gfx, this.def.family, TOWER_FOOT, this.def.tier, this.masteryLevel, this.auraImg);
+  }
+
+  /** 숙련 3레벨 불티(실제 시간 기준) */
+  fxTick(dtMs: number) {
+    if (!this.fx || this.def.tier < 3 || this.masteryLevel < 3) return;
+    this.emberT -= dtMs;
+    if (this.emberT <= 0) {
+      this.emberT = 260;
+      this.fx.ember(this.base, this.def.family);
+    }
+  }
+
+  /** 연출 강도(단계 + 숙련/3) */
+  get power(): number {
+    return fxPower(this.def.tier, this.masteryLevel);
+  }
+
+  /** 발사 지점(건물 상단 부근, 월드 좌표) */
+  get muzzle(): Pt {
+    const h = this.img.visible ? this.img.displayHeight : 44;
+    const k = this.def.family === 'siege' ? 0.6 : this.def.family === 'mage' ? 0.85 : 0.8;
+    return { x: this.pos.x, y: this.pos.y + (this.img.visible ? TOWER_FOOT : 0) - (this.img.visible ? h * k : 18) };
+  }
+
+  /** 기단 바닥(월드 좌표) */
+  get base(): Pt {
+    return { x: this.pos.x, y: this.pos.y + TOWER_FOOT };
+  }
+
+  /** 발사 순간 연출: 발사광 + 건물 반동 */
+  onFire(aim: Pt) {
+    if (!this.fx) return;
+    this.fx.muzzle(this.def.family, this.power, this.muzzle, aim);
+    this.fx.recoil(this.img, TOWER_FOOT, this.power);
   }
 
   refreshLabel() {
@@ -593,6 +639,7 @@ export class Tower implements DamageSource {
     this.log.invested = this.invested;
     this.log.mastery = this.masteryLevel;
     this.refreshLabel();
+    this.refreshAura();
     for (const s of this.soldiers) s.applyStats();
     this.scene.tweens.add({ targets: this.gfx, scale: { from: 1.2, to: 1 }, duration: 200 });
   }
@@ -637,19 +684,31 @@ export class Projectile {
   done = false;
 
   /** 관통 화살(명중 후 뒤쪽 적 1명 추가 타격) */
-  pierce = false;
-  gfx: Phaser.GameObjects.Shape;
+  readonly pierce: boolean;
+  gfx: Phaser.GameObjects.Container;
+  private spin?: Phaser.GameObjects.Container;
+  private trailAcc = 0;
 
-  constructor(scene: Phaser.Scene, tower: Tower, target: Enemy, damage: number, speed: number) {
-    this.pos = { x: tower.pos.x, y: tower.pos.y - 10 };
+  constructor(scene: Phaser.Scene, tower: Tower, target: Enemy, damage: number, speed: number, pierce = false) {
     this.target = target;
     this.tower = tower;
     this.damage = damage;
     this.speed = speed;
-    this.gfx =
-      tower.def.family === 'mage'
-        ? scene.add.circle(this.pos.x, this.pos.y, 6, 0xc79bff).setStrokeStyle(2, 0xffffff, 0.8).setDepth(30)
-        : scene.add.rectangle(this.pos.x, this.pos.y, 10, 2, 0xf2e6c8).setDepth(30);
+    this.pierce = pierce;
+    const fx = tower.fx;
+    this.pos = fx ? tower.muzzle : { x: tower.pos.x, y: tower.pos.y - 10 };
+    if (fx) {
+      const look = fx.buildProjectile(tower.def.family, tower.power, pierce);
+      this.spin = look.spin;
+      this.gfx = scene.add.container(this.pos.x, this.pos.y, look.parts).setDepth(30);
+      this.gfx.setRotation(Math.atan2(target.pos.y - this.pos.y, target.pos.x - this.pos.x));
+    } else {
+      const shape =
+        tower.def.family === 'mage'
+          ? scene.add.circle(0, 0, 6, 0xc79bff).setStrokeStyle(2, 0xffffff, 0.8)
+          : scene.add.rectangle(0, 0, 10, 2, 0xf2e6c8);
+      this.gfx = scene.add.container(this.pos.x, this.pos.y, [shape]).setDepth(30);
+    }
   }
 
   /** true 반환 시 명중 */
@@ -663,7 +722,20 @@ export class Projectile {
     }
     this.pos.x += ((t.x - this.pos.x) / d) * move;
     this.pos.y += ((t.y - this.pos.y) / d) * move;
-    this.gfx.setPosition(this.pos.x, this.pos.y).setRotation(Math.atan2(t.y - this.pos.y, t.x - this.pos.x));
+    this.gfx.setPosition(this.pos.x, this.pos.y);
+    if (this.tower.def.family === 'mage') {
+      if (this.spin) this.spin.rotation += dt * 9;
+    } else this.gfx.setRotation(Math.atan2(t.y - this.pos.y, t.x - this.pos.x));
+    // 꼬리: 일정 거리마다 1회(배속과 무관하게 같은 밀도)
+    const fx = this.tower.fx;
+    if (fx) {
+      this.trailAcc += move;
+      const gap = this.tower.def.family === 'mage' ? 9 : 12;
+      while (this.trailAcc >= gap) {
+        this.trailAcc -= gap;
+        fx.trail(this.tower.def.family, this.tower.power, this.pos, this.pierce);
+      }
+    }
     return false;
   }
 }
@@ -678,17 +750,30 @@ export class Shell {
   readonly damage: number;
   t = 0;
   done = false;
-  gfx: Phaser.GameObjects.Arc;
+  gfx: Phaser.GameObjects.Container;
   private shadow: Phaser.GameObjects.Ellipse;
+  private trailAcc = 0;
 
   constructor(scene: Phaser.Scene, tower: Tower, to: Pt, damage: number, flight: number) {
     this.tower = tower;
-    this.from = { x: tower.pos.x, y: tower.pos.y - 12 };
+    this.from = tower.fx ? tower.muzzle : { x: tower.pos.x, y: tower.pos.y - 12 };
     this.to = to;
     this.flight = flight;
     this.damage = damage;
-    this.shadow = scene.add.ellipse(to.x, to.y, 16, 7, 0x000000, 0.35).setDepth(6);
-    this.gfx = scene.add.circle(this.from.x, this.from.y, 7, 0x6b5a48).setStrokeStyle(2, 0x2a2018).setDepth(31);
+    // 단계별 투석: 1단 돌 → 2단 큰 돌(금 간 무늬) → 3단 불붙은 바위
+    const tier = tower.def.tier;
+    const r = [0, 6, 8, 10][tier] ?? 7;
+    this.shadow = scene.add.ellipse(to.x, to.y, 10 + r, 4 + r * 0.4, 0x000000, 0.35).setDepth(6);
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    if (tier >= 3) parts.push(scene.add.image(0, 0, 'tfx_glow').setTint(0xff9a3c).setBlendMode(Phaser.BlendModes.ADD).setScale(0.75));
+    parts.push(scene.add.circle(0, 0, r, tier >= 3 ? 0x4a2e1c : tier >= 2 ? 0x5a4a3a : 0x7a6a58).setStrokeStyle(2, 0x2a2018));
+    if (tier >= 2) {
+      const g = scene.add.graphics();
+      g.lineStyle(1.5, tier >= 3 ? 0xffb050 : 0x2a2018, 1).lineBetween(-r * 0.5, -r * 0.3, r * 0.2, r * 0.1).lineBetween(r * 0.2, r * 0.1, r * 0.5, -r * 0.4).lineBetween(r * 0.2, r * 0.1, 0, r * 0.6);
+      parts.push(g);
+    }
+    if (!tower.fx) parts.length = 0, parts.push(scene.add.circle(0, 0, 7, 0x6b5a48).setStrokeStyle(2, 0x2a2018));
+    this.gfx = scene.add.container(this.from.x, this.from.y, parts).setDepth(31);
   }
 
   /** true 반환 시 착탄 */
@@ -696,8 +781,20 @@ export class Shell {
     this.t += dt;
     const k = Math.min(1, this.t / this.flight);
     const arc = Math.sin(Math.PI * k) * 90;
-    this.gfx.setPosition(this.from.x + (this.to.x - this.from.x) * k, this.from.y + (this.to.y - this.from.y) * k - arc);
+    const px = this.from.x + (this.to.x - this.from.x) * k;
+    const py = this.from.y + (this.to.y - this.from.y) * k - arc;
+    const moved = Math.hypot(px - this.gfx.x, py - this.gfx.y);
+    this.gfx.setPosition(px, py);
+    this.gfx.rotation += dt * 6;
     this.shadow.setScale(0.6 + 0.6 * k);
+    const fx = this.tower.fx;
+    if (fx) {
+      this.trailAcc += moved;
+      while (this.trailAcc >= 10) {
+        this.trailAcc -= 10;
+        fx.trail('siege', this.tower.power, { x: px, y: py }, false);
+      }
+    }
     return k >= 1;
   }
 

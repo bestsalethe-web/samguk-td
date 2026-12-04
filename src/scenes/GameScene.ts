@@ -3,6 +3,7 @@ import { currentDiff, diffDef } from '../game/difficulty';
 import type { GameData, Loadout, Pt, StageDef, TowerDef } from '../types';
 import { PathLine, dist, rand } from '../game/path';
 import { Blocker, DamageSource, Enemy, FONT, Projectile, Shell, Soldier, Tower, UNIT_META } from '../game/entities';
+import { TowerFx } from '../game/towerFx';
 import { Telemetry } from '../game/telemetry';
 import { Hero, HeroSystem } from '../game/hero';
 import { MoraleSystem, gradeOf } from '../game/morale';
@@ -62,6 +63,7 @@ export class GameScene extends Phaser.Scene {
   private towers: (Tower | null)[] = [];
   private projectiles: Projectile[] = [];
   private shells: Shell[] = [];
+  private towerFx!: TowerFx;
   private tele!: Telemetry;
   private dmgMult = 1;
   private heroSys!: HeroSystem;
@@ -170,6 +172,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.towerFx = new TowerFx(this);
     ensureUiTextures(this);
     this.setupUnitAnims();
     this.drawMap();
@@ -801,6 +804,8 @@ export class GameScene extends Phaser.Scene {
     this.gold -= def.cost;
     this.tele.goldSpent += def.cost;
     const t = new Tower(this, i, this.stage.slots[i], key, def, this.waveIdx + 1, this.now, this.paths.filter((_, k) => !this.airPaths.has(k)));
+    t.fx = this.towerFx;
+    t.refreshAura();
     this.towers[i] = t;
     this.tele.towers.push(t.log);
     this.slotGfx[i].setFillStyle(0x000000, 0.01);
@@ -815,6 +820,7 @@ export class GameScene extends Phaser.Scene {
     this.gold -= def.cost;
     this.tele.goldSpent += def.cost;
     t.upgrade(t.def.next, def);
+    this.towerFx.upgrade(t.def.family, t.base, t.muzzle, ['', '一', '二', '三'][def.tier] ?? '強', false);
     return true;
   }
 
@@ -825,6 +831,7 @@ export class GameScene extends Phaser.Scene {
     this.gold -= cost;
     this.tele.goldSpent += cost;
     t.buyMastery();
+    this.towerFx.upgrade(t.def.family, t.base, t.muzzle, '練', true);
     this.floatText(t.pos, `숙련 Lv${t.masteryLevel}`, '#f2d27a');
     return true;
   }
@@ -927,12 +934,8 @@ export class GameScene extends Phaser.Scene {
       if (def.bossSkills) this.boss.add(e);
       if (this.duel.canOffer(e)) {
         this.duel.offer(e);
-        // 적장 첫 등장: 적 정보 카드 + 일기토 신청을 한 화면으로(기획안 9장)
-        if (intro) {
-          const o = this.duel.offers.find((x) => x.enemy === e);
-          if (o) this.duel.open(o, intro);
-          if (!this.duel.busy) this.reports.show(intro.key, intro.def, intro.extra, '출전 영웅이 없어 지금은 일기토를 신청할 수 없습니다');
-        }
+        // 적장 첫 등장: 적 정보 카드. 일기토 신청 창은 영웅 공격 범위에 들어올 때 자동으로 뜸
+        if (intro) this.reports.show(intro.key, intro.def, intro.extra, `일기토: 영웅 공격 범위에 들어오면 신청 창이 뜹니다 (남은 ${this.duel.left}회)`);
       } else {
         if (intro) this.reports.show(intro.key, intro.def, intro.extra, def.kind === '보스' ? '일기토 불가: 술사(장각)는 일기토를 받지 않습니다' : '이번 스테이지 일기토 횟수를 모두 썼습니다');
         this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
@@ -969,6 +972,7 @@ export class GameScene extends Phaser.Scene {
         if ((this.phase as Phase) === 'over' || this.duel.busy || this.modal) break;
       }
     }
+    for (const t of this.towers) t?.fxTick(deltaMs);
     this.updateHud();
     this.updateCards();
   }
@@ -1141,9 +1145,10 @@ export class GameScene extends Phaser.Scene {
           if (t.cd <= 0) {
             t.cd = t.interval;
             const speed = this.gd.rules.projectileSpeed * (t.def.family === 'mage' ? 0.75 : 1);
-            const pr = new Projectile(this, t, target, t.rollDamage() * this.dmgMult, speed);
             t.shots++;
-            if (t.def.pierceEvery && t.shots % t.def.pierceEvery === 0) pr.pierce = true;
+            const pierce = !!t.def.pierceEvery && t.shots % t.def.pierceEvery === 0;
+            const pr = new Projectile(this, t, target, t.rollDamage() * this.dmgMult, speed, pierce);
+            t.onFire(target.pos);
             target.pending += this.towerHitDamage(t, pr.damage, target);
             this.projectiles.push(pr);
           }
@@ -1195,6 +1200,7 @@ export class GameScene extends Phaser.Scene {
     const moving = !best.blocked && best.fearT <= 0;
     const aim = moving ? best.path.pointAt(Math.min(best.path.length, best.d + best.moveSpeed * flight)) : { ...best.pos };
     this.shells.push(new Shell(this, t, aim, t.rollDamage() * this.dmgMult, flight));
+    t.onFire(aim);
   }
 
   private tickShells(dt: number) {
@@ -1211,10 +1217,8 @@ export class GameScene extends Phaser.Scene {
         }
         this.dealDamage(t, e, this.towerHitDamage(t, sh.damage, e));
       }
-      // 착탄 표시: 반경 원 + 파편
-      const ring = this.add.circle(sh.to.x, sh.to.y, rad, 0xd98a3a, 0.28).setStrokeStyle(3, 0xffc27a, 0.9).setDepth(7);
-      ring.setScale(0.3);
-      this.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
+      // 착탄 연출(반경 원 = 실제 판정 범위, 단계별 먼지·파편·화염)
+      this.towerFx.hitSiege(t.power, sh.to, rad);
     }
   }
 
@@ -1263,6 +1267,7 @@ export class GameScene extends Phaser.Scene {
         if (s.atkCd <= 0 && t.stunT <= 0) {
           s.atkCd = t.interval;
           s.playAttack(s.target.pos.x);
+          this.towerFx.hitMelee(t.power, s.pos, s.target.pos);
           let dmg = t.rollDamage() * this.dmgMult * (1 - s.target.def.armor);
           if (s.target.def.cavalry && t.def.cavalryBonus) dmg *= 1 + t.def.cavalryBonus;
           this.dealDamage(t, s.target, dmg);
@@ -1296,7 +1301,8 @@ export class GameScene extends Phaser.Scene {
         e.pending = Math.max(0, e.pending - dmg);
         this.dealDamage(t, e, dmg);
         if (t.def.magicResistShred) e.mrShred = Math.max(e.mrShred, t.def.magicResistShred);
-        if (t.def.family === 'mage') this.burst(e.pos, 0xc79bff, 18);
+        if (t.def.family === 'mage') this.towerFx.hitMage(t.power, e.pos);
+        else this.towerFx.hitArrow(t.power, e.pos, p.pierce);
         if (p.pierce) {
           // 관통: 맞은 적 뒤쪽(경로상 더 뒤) 60px 이내 가장 가까운 적 1명
           let next: Enemy | null = null;
@@ -1394,6 +1400,8 @@ export class GameScene extends Phaser.Scene {
         heroes: () => this.heroSys.heroes,
         onResult: (r) => this.onDuelResult(r),
         toast: (m, secs) => this.toast(m, secs),
+        heroRange: () => this.gd.heroRules.engageRange,
+        canOpen: () => !this.modal && !this.reports.busy && this.phase !== 'over',
       },
       this.stage.duels ?? 0,
     );
