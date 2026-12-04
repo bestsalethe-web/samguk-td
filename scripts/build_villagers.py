@@ -182,5 +182,53 @@ def well_fix(A, B):
     return out
 
 
+# 걷는 주민: Gemini 걸음 시트(2행×4열)를 1:1 확대 화면에서 잘라 둔 타일(행마다 한 장). 3·4칸은 삿갓이 생겨 1·2칸만 사용
+WALK = {
+    'porter': ('walk_tile_row1.png', (0, 0, 800, 384)),  # 멜대에 채소 바구니를 진 사내
+    'carrier': ('walk_tile_row2.png', (0, 200, 800, 600)),  # 물통 든 여인
+}
+WALK_SCALE = 0.21
+
+
+def walk_strips():
+    for nm, (fn, box) in WALK.items():
+        path = os.path.join(SRC, fn)
+        if not os.path.exists(path):
+            continue
+        a = np.array(Image.open(path).convert('RGB').crop(box))
+        rgb, al = key_magenta(a)
+        al = np.where(al < 40, 0, al).astype(np.uint8)
+        c3 = rgb.astype(int)
+        m = np.clip(np.minimum(c3[..., 0], c3[..., 2]) - c3[..., 1] - 10, 0, None)
+        c3[..., 0] -= m
+        c3[..., 2] -= m
+        img = np.dstack([c3.clip(0, 255).astype(np.uint8), al])
+        w = img.shape[1]
+        cells = [despeckle(img[:, :w * 43 // 100].copy(), 100), despeckle(img[:, w * 43 // 100:w * 86 // 100].copy(), 100)]
+        A, B = cells
+        strip, fw, fh = pair_strip(A, B, WALK_SCALE)
+        f0, f1 = strip.crop((0, 0, fw, fh)), strip.crop((fw, 0, fw * 2, fh))
+        out = Image.new('RGBA', (fw * 4, fh))
+        for i, f in enumerate((f0, f1, f0, f1)):
+            out.paste(f, (fw * i, 0))
+        out.save(os.path.join(OUT, f'walk_{nm}.png'), optimize=True)
+        print('walk', nm, fw, fh)
+
+
+def hen():
+    """모이 주는 여인 칸(sheet3 5번)에서 서 있는 닭 한 마리를 잘라 낸다"""
+    cs = cells(os.path.join(SRC, 'sheet3_raw.png'), [])
+    piece = cs[5][222:280, 98:148]
+    ys, xs = np.where(piece[..., 3] > 60)
+    piece = piece[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    im = Image.fromarray(np.ascontiguousarray(piece), 'RGBA')
+    sc = 0.4
+    im = im.resize((round(im.width * sc), round(im.height * sc)), Image.LANCZOS)
+    im.save(os.path.join(OUT, 'hen.png'), optimize=True)
+    print('hen', im.size)
+
+
 if __name__ == '__main__':
     main()
+    walk_strips()
+    hen()

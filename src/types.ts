@@ -203,6 +203,7 @@ export interface StageDef {
   objects?: MapObjectDef[];
   /** 맵 주민 생활 연출(장식, src/game/villagers.ts) */
   villagers?: import('./game/villagers').VillagerDef[];
+  walkers?: import('./game/villagers').WalkerDef[];
   /** 쓸 수 있는 계책(stratagems.json 키) */
   stratagems?: string[];
   /** 영웅 장비 효과 적용(1-3) */

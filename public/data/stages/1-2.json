@@ -465,5 +465,43 @@
    "y": 300
   }
  ],
- "_villagers": "맵 주민 생활 연출(장식, 전투 무관). 좌표는 발밑. src/game/villagers.ts"
+ "_villagers": "맵 주민 생활 연출(장식, 전투 무관). 좌표는 발밑. src/game/villagers.ts",
+ "walkers": [
+  {
+   "kind": "porter",
+   "path": [
+    [
+     40,
+     86
+    ],
+    [
+     160,
+     80
+    ],
+    [
+     270,
+     88
+    ]
+   ],
+   "speed": 18
+  },
+  {
+   "kind": "carrier",
+   "path": [
+    [
+     650,
+     488
+    ],
+    [
+     720,
+     478
+    ],
+    [
+     790,
+     486
+    ]
+   ],
+   "speed": 15
+  }
+ ]
 }
