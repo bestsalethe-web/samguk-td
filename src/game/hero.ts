@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { GameData, HeroDef, HeroSkillDef, Pt, ReinforcementDef } from '../types';
 import { PathLine, dist, rand } from './path';
 import { Blocker, DamageSource, Enemy, FONT, Soldier, Tower } from './entities';
+import { SkillFx } from './skillFx';
 
 // ───────────────────────── 실측 기록 ─────────────────────────
 export interface HeroLog {
@@ -325,13 +326,12 @@ export class HeroSystem {
   autoSkill = false;
   private ctx: HeroCtx;
   private bondGfx: Phaser.GameObjects.Graphics;
-  private fx: Phaser.GameObjects.Graphics;
-  private fxT = 0;
+  private fx: SkillFx;
 
   constructor(ctx: HeroCtx) {
     this.ctx = ctx;
     this.bondGfx = ctx.scene.add.graphics().setDepth(18);
-    this.fx = ctx.scene.add.graphics().setDepth(35);
+    this.fx = new SkillFx(ctx.scene);
   }
 
   get rules() {
@@ -450,11 +450,6 @@ export class HeroSystem {
       if (this.autoSkill) this.autoCast(h);
     }
     this.tickMilitia(dt);
-    // 스킬 이펙트 잔상
-    if (this.fxT > 0) {
-      this.fxT -= dt;
-      if (this.fxT <= 0) this.fx.clear();
-    }
   }
 
   private revive(h: Hero) {
@@ -673,8 +668,7 @@ export class HeroSystem {
     s.cd = Number(d.cooldown ?? 0);
     h.log.casts[d.name] = (h.log.casts[d.name] ?? 0) + 1;
     h.playAnim(d.kind === 'flurry' || d.kind === 'sweep' ? 'attack' : 'skill');
-    this.fx.clear();
-    this.fxT = 0.35;
+    this.fx.callout(h.pos, d.name, colorNum(h.def.color));
     switch (d.kind) {
       case 'flurry': {
         const t = this.flurryTarget(h, s)!;
@@ -683,7 +677,7 @@ export class HeroSystem {
         for (let k = 0; k < hits; k++) {
           if (t.alive && !t.done) this.ctx.deal(h, t, per, { skill: true });
         }
-        this.fx.lineStyle(3, 0xffffff, 0.9).strokeCircle(t.pos.x, t.pos.y, 18);
+        this.fx.flurry(t.pos);
         break;
       }
       case 'cleave': {
@@ -695,10 +689,12 @@ export class HeroSystem {
         const dmg = lv(d.damage, s.level) * bonus;
         const bleed = lv(d.bleed, s.level) * bonus;
         const secs = Number(d.bleedSecs);
+        const hitPts: Pt[] = [];
         for (const e of near) {
           const a = Math.atan2(e.pos.y - h.pos.y, e.pos.x - h.pos.x);
           const diff = Math.abs(Phaser.Math.Angle.Wrap(a - dir));
           if (diff > half && dist(e.pos, h.pos) > 20) continue;
+          hitPts.push({ ...e.pos });
           this.ctx.deal(h, e, dmg, { skill: true });
           if (e.alive) {
             e.bleedT = secs;
@@ -706,31 +702,32 @@ export class HeroSystem {
             e.bleedSrc = h;
           }
         }
-        this.fx.fillStyle(0x7fd0a0, 0.35).slice(h.pos.x, h.pos.y, r, dir - half, dir + half, false).fillPath();
+        this.fx.cleave(h.pos, r, dir, half, hitPts);
         h.face(aim.pos.x);
         break;
       }
       case 'roar': {
         const r = Number(d.radius);
-        for (const e of this.enemiesNear(h.pos, r)) {
+        const feared = this.enemiesNear(h.pos, r);
+        for (const e of feared) {
           e.fearT = e.def.kind === '보스' ? Number(d.bossFear) : lv(d.fear, s.level);
           e.releaseBlockers();
         }
-        this.fx.lineStyle(4, 0xf2d27a, 0.8).strokeCircle(h.pos.x, h.pos.y, r);
-        this.ctx.float(h.pos, '일갈!', '#ffe27a');
+        this.fx.roar(h.pos, r, feared.map((e) => ({ ...e.pos })));
         break;
       }
       case 'sweep': {
         const r = Number(d.radius);
         const dmg = lv(d.damage, s.level) * bonus;
-        for (const e of this.enemiesNear(h.pos, r)) {
+        const swept = this.enemiesNear(h.pos, r);
+        this.fx.sweep(h.pos, r, swept.map((e) => ({ ...e.pos })));
+        for (const e of swept) {
           this.ctx.deal(h, e, dmg, { skill: true });
           if (e.alive) {
             e.slowT = Number(d.slowSecs);
             e.slowPct = lv(d.slow, s.level);
           }
         }
-        this.fx.fillStyle(0x8fa0e0, 0.3).fillCircle(h.pos.x, h.pos.y, r);
         break;
       }
       case 'rally': {
@@ -747,14 +744,15 @@ export class HeroSystem {
           this.militia.push(new Militia(this.ctx.scene, { x: h.post.x + o.x, y: h.post.y + o.y }, this.rules.militia.hp, life));
         }
         const r = Number(d.radius);
+        const buffed: Pt[] = [];
         for (const t of this.ctx.towers()) {
           if (t && dist(t.pos, h.pos) <= r) {
             t.hasteT = life;
             t.hastePct = lv(d.towerHaste, s.level);
+            buffed.push(t.pos);
           }
         }
-        this.fx.lineStyle(3, 0x9fe07a, 0.7).strokeCircle(h.pos.x, h.pos.y, r);
-        this.ctx.float(h.pos, '격문!', '#bff0a0');
+        this.fx.rally(h.pos, r, buffed);
         break;
       }
     }
