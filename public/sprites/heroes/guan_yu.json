@@ -41,11 +41,24 @@
       ],
       "frameRate": 8,
       "repeat": 0
+    },
+    {
+      "key": "guan_yu_run",
+      "frames": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "frameRate": 10,
+      "repeat": -1
     }
   ],
   "source": "guan_yu_actions_v01.png",
   "idleHeightPx": 205,
   "displayHeightPx": 124,
   "displayScale": 0.775,
-  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이 (관우는 머리 위 언월도 날 제외, 몸 비율 0.78 추정)"
+  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이 (관우는 머리 위 언월도 날 제외, 몸 비율 0.78 추정)",
+  "runSource": "guan_yu_run_v01.png",
+  "runNote": "4행(프레임 12~15)=달리기. 오른쪽 아래 방향, 발 기준점·displayScale은 1~3행과 동일"
 }
