@@ -55,9 +55,7 @@
   },
   "_morale": "사기 게이지(기획안 3-5). 웨이브마다 100에서 시작. 처치 하/중/상 -1/-2/-4, 적장 처치 -30, 일기토 승리 -40(대승 -60, 자동 결투 -25), 패배 +20, 적 진지 도달 +5, 장비 일갈 -10(웨이브당 최대 -30). 회복(적장 moraleRegen + 북잡이 합계 최대 regenMaxPerSec)과 모든 상승은 regenCap(70)까지. 70 이하 동요(이속·공격 -10%), 40 이하 혼란(confuseEvery초마다 저항 하 20% 도주), 20 이하 붕괴(하 전원·중 50% 도주, 상 이속 -20%, 보너스 +20금). 도주 적 처치 금 50%, 맵 밖 이탈 30%(처치 판정). 동요 효과는 혼란·붕괴에도 유지(해석), fleeSpeedMult(도주 이속 배율 1.0)는 추정",
   "duel": {
-    "offerSecs": 8,
-    "armRange": 160,
-    "pickSecs": 5,
+    "pickSecs": 6,
     "mightDiffCap": 8,
     "rounds": 4,
     "target": 5,
@@ -79,5 +77,5 @@
     "loseAtkBuff": 0.3,
     "loseAtkSecs": 3
   },
-  "_duel": "일기토(기획안 3-6). 무력차(보정)=영웅 무력-적장 무력, 상한 mightDiffCap(1장 8). 4합 목표 5점(무력차≥10이면 3합 4점), 퍼펙트 2점·굿 1점·미스 0점, 만점 대승. 퍼펙트창(ms)=perfectBase+perfectPerMight×무력차, 40~140. 기획안 perfectBase는 80이나 승률 시뮬레이션(npm run sim:duel, 보통 입력 가정 87%)이 기준 55~75%를 넘어 60으로 조정(평균 73%). 판정창은 링이 표식과 겹치는 순간 기준 앞뒤 절반씩(퍼펙트창 92ms = ±46ms), 굿창은 퍼펙트의 goodMult배. 자동 결투 승률=autoBase+autoPerMight×무력차(10~90%). 링 수축 시간 ringSecs(초)는 추정. 신청 깃발은 적장 등장부터 표시되고, 마감 offerSecs(8초)는 적장이 출전 영웅 armRange(160px, 추정) 안에 처음 들어온 순간부터 셈. 스테이지 횟수는 stages/*.json의 duels"
+  "_duel": "일기토(기획안 3-6). 무력차(보정)=영웅 무력-적장 무력, 상한 mightDiffCap(1장 8). 4합 목표 5점(무력차≥10이면 3합 4점), 퍼펙트 2점·굿 1점·미스 0점, 만점 대승. 퍼펙트창(ms)=perfectBase+perfectPerMight×무력차, 40~140. 기획안 perfectBase는 80이나 승률 시뮬레이션(npm run sim:duel, 보통 입력 가정 87%)이 기준 55~75%를 넘어 60으로 조정(평균 73%). 판정창은 링이 표식과 겹치는 순간 기준 앞뒤 절반씩(퍼펙트창 92ms = ±46ms), 굿창은 퍼펙트의 goodMult배. 자동 결투 승률=autoBase+autoPerMight×무력차(10~90%). 링 수축 시간 ringSecs(초)는 추정. 적장 등장 시 머리 위 「일기토 대기」 깃발만 표시. 적장이 출전 영웅의 공격 범위(heroes.json engageRange 110px, 집결 지점 또는 현재 위치 기준) 안에 들어오면 전투가 멈추고 신청 창이 자동으로 뜸. pickSecs(6초, 실제 시간) 안에 고르지 않으면 범위 안 영웅이 자동 결투. 거절하면 그 적장은 일반 전투 스테이지 횟수는 stages/*.json의 duels"
 }
