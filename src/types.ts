@@ -231,6 +231,19 @@ export interface DeployDef {
   lateJoin?: { wave: number; earlyWave?: number; duelLeader?: string };
 }
 
+/** 장수 성장(heroes.json rules.growth, 기획안 v1.4 4-5) */
+export interface GrowthRules {
+  xpCurve: number[];
+  /** 장 번호 → 첫 클리어 경험치(배열이면 스테이지 순서별) */
+  stageXp: Record<string, number | number[]>;
+  share: { deployed: number; support: number; rest: number };
+  starBonus: number;
+  duelWin: number;
+  duelPerfect: number;
+  /** 장 번호 → 레벨 상한 */
+  cap: Record<string, number>;
+}
+
 /** 주장 제도 규칙(heroes.json rules.lead) */
 export interface LeadRules {
   brothers: string[];
@@ -368,6 +381,7 @@ export interface HeroRules {
   bond3DamageTaken: number;
   militia: { hp: number; dmgMin: number; dmgMax: number; attackSpeed: number; armor: number };
   lead?: LeadRules;
+  growth?: GrowthRules;
 }
 
 export interface SpriteMeta {

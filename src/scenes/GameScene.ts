@@ -15,8 +15,9 @@ import { StratagemSystem } from '../game/stratagems';
 import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
-import { defaultLoadout, grantFirst, loadSave, settleWin, writeSave } from '../game/save';
+import { defaultLoadout, grantFirst, loadSave, settleWin, starsFor, writeSave } from '../game/save';
 import { bannerOf, isSolo, leadDeploy, restBrothers } from '../game/deploy';
+import { battleLevel, settleXp } from '../game/growth';
 import type { LeadBanner } from '../types';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
 
@@ -77,6 +78,9 @@ export class GameScene extends Phaser.Scene {
   private banner: LeadBanner | null = null;
   /** 일기토로 이긴 적장 key(1-3 셋째 합류 조건) */
   private duelWins = new Set<string>();
+  /** 이번 판 일기토 경험치(장수 id → 추가 경험치) */
+  private duelXp: Record<string, number> = {};
+  private xpLines: import('../game/growth').XpLine[] | null = null;
   private cards: HeroCard[] = [];
   private autoBtn!: UiButton;
   private morale!: MoraleSystem;
@@ -124,6 +128,8 @@ export class GameScene extends Phaser.Scene {
     // 주장 제도(기획안 v1.4 4-4): 단독 출전 시작 금 +100, 주장기
     this.banner = bannerOf(this.gd, this.stage, this.loadout)?.banner ?? null;
     this.duelWins = new Set();
+    this.duelXp = {};
+    this.xpLines = null;
     if (isSolo(this.stage, this.loadout)) this.gold += this.gd.heroRules.lead?.soloGold ?? 0;
     this.lives = this.stage.lives;
     this.now = 0;
@@ -555,7 +561,10 @@ export class GameScene extends Phaser.Scene {
       const free = spots.filter((_, k) => !heroes.some((h) => base.indexOf(h) === k));
       let fi = 0;
       const heroSpots = heroes.map((h) => (base.indexOf(h) >= 0 && spots[base.indexOf(h)] ? spots[base.indexOf(h)] : free[fi++] ?? spots[0]));
-      this.heroSys.setup(heroes, heroSpots, lvl, reinf, { mult, lead: ld.lead, late });
+      // 장수 성장(기획안 v1.4 4-5): 장수별 레벨 = 누적 레벨(장별 상한) ↑ 권장 하한
+      const levels: Record<string, number> = {};
+      for (const id of [...heroes, ...rest]) levels[id] = battleLevel(this.gd, this.stage, id).level;
+      this.heroSys.setup(heroes, heroSpots, lvl, reinf, { mult, levels, lead: ld.lead, late });
       this.tele.lead = { lead: ld.lead, solo: isSolo(this.stage, this.loadout), heroes: [...heroes], rest };
     } else this.heroSys.setup(this.loadout.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
     if (this.stage.gear) this.applyGear();
@@ -1521,6 +1530,8 @@ export class GameScene extends Phaser.Scene {
     r.hero.log.kills++;
     this.kill(e);
     if (r.outcome === 'perfect') this.reward(`duelPerfect:${e.key}`, this.gd.gear.rewards.duelPerfect, `${e.def.name} 일기토 첫 대승`);
+    const gr = this.gd.heroRules.growth;
+    if (gr) this.duelXp[r.hero.id] = (this.duelXp[r.hero.id] ?? 0) + (r.outcome === 'perfect' ? gr.duelPerfect : gr.duelWin);
     const loss = r.auto ? mr.duelAutoWin : r.outcome === 'perfect' ? mr.duelPerfect : mr.duelWin;
     this.morale.change(e.wave, -loss, r.outcome === 'perfect' ? '일기토 대승' : '일기토 승리');
     this.burst(e.pos, 0xffe066, 60);
@@ -1789,6 +1800,8 @@ export class GameScene extends Phaser.Scene {
     this.strat.cancel();
     this.scout.closeTip();
     if (result === 'win' && !this.botMode) {
+      // 경험치는 별 기록 전에 정산(첫 클리어 판정)
+      this.xpLines = settleXp(this.gd, this.stage, this.loadout, starsFor(this.gd, this.lives), this.duelXp);
       const st = settleWin(this.gd, this.stage, this.lives);
       this.rewardLines.push(...st.lines);
       this.tele.extra.stars = st.stars;
@@ -1803,6 +1816,6 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('menu');
       return;
     }
-    this.scene.launch('result', { summary: s, stageId: this.stage.id, loadout: this.loadout, rewards: this.rewardLines });
+    this.scene.launch('result', { summary: s, stageId: this.stage.id, loadout: this.loadout, rewards: this.rewardLines, xp: this.xpLines });
   }
 }
