@@ -41,10 +41,10 @@ export function openResultDetail(sc: Phaser.Scene, s: S) {
       // 머리
       sc.add.rectangle(px + 22, py + 30, 34, 34, C.verm).setAngle(-4).setStrokeStyle(1.5, C.paper, 0.7).setDepth(3);
       sc.add.text(px + 22, py + 30, '實', { fontFamily: FONT_TITLE, fontSize: '20px', color: '#fbf1dc', fontStyle: 'bold' }).setOrigin(0.5).setDepth(4).setAngle(-4);
-      sc.add.text(px + 48, py + 30, tl('상세 기록 · 실측'), { fontFamily: FONT_TITLE, fontSize: '22px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(3);
+      const ttl = sc.add.text(px + 48, py + 30, tl('상세 기록 · 실측'), { fontFamily: FONT_TITLE, fontSize: '22px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(3);
       const res = s.result === 'win' ? tl('승리') : s.result === 'lose' ? tl('패배') : tl('중단');
       sc.add
-        .text(px + 230, py + 31, tl('{0} {1} · 남은 생명 {2}{3}', [s.stageId, res, s.livesLeft ?? '-', s.extra?.difficulty ? tl(' · 난이도 {0}', [({ easy: tl('입문'), normal: tl('보통'), hard: tl('어려움') } as Record<string, string>)[s.extra.difficulty] ?? s.extra.difficulty]) : '']), {
+        .text(Math.max(px + 230, px + 48 + ttl.width + 24), py + 31, tl('{0} {1} · 남은 생명 {2}{3}', [s.stageId, res, s.livesLeft ?? '-', s.extra?.difficulty ? tl(' · 난이도 {0}', [({ easy: tl('입문'), normal: tl('보통'), hard: tl('어려움') } as Record<string, string>)[s.extra.difficulty] ?? s.extra.difficulty]) : '']), {
           fontFamily: FONT,
           fontSize: '14px',
           color: CSS.dim,
