@@ -1,0 +1,83 @@
+{
+  "_설명": "cost=건설비(1단계) 또는 업그레이드 추가비(2·3단계). attackSpeed=공격 간격(초). range·rallyRange·blockRange 단위 px. 출처: ch1_game_data.json / 기획안 v1.0 5-1",
+  "archer_1": {
+    "family": "archer",
+    "tier": 1,
+    "name": "궁수 망루",
+    "cost": 70,
+    "dmgMin": 4,
+    "dmgMax": 7,
+    "attackSpeed": 0.8,
+    "range": 170,
+    "next": "archer_2"
+  },
+  "archer_2": {
+    "family": "archer",
+    "tier": 2,
+    "name": "노궁 망루",
+    "cost": 110,
+    "dmgMin": 8,
+    "dmgMax": 12,
+    "attackSpeed": 0.7,
+    "range": 185,
+    "next": "archer_3"
+  },
+  "archer_3": {
+    "family": "archer",
+    "tier": 3,
+    "name": "연노 성루",
+    "cost": 160,
+    "dmgMin": 12,
+    "dmgMax": 18,
+    "attackSpeed": 0.6,
+    "range": 200
+  },
+  "barracks_1": {
+    "family": "barracks",
+    "tier": 1,
+    "name": "의용병 막사",
+    "cost": 70,
+    "dmgMin": 1,
+    "dmgMax": 3,
+    "attackSpeed": 1,
+    "soldierCount": 3,
+    "respawn": 10,
+    "rallyRange": 150,
+    "blockRange": 70,
+    "soldierHp": 60,
+    "soldierArmor": 0,
+    "next": "barracks_2"
+  },
+  "barracks_2": {
+    "family": "barracks",
+    "tier": 2,
+    "name": "정규병 막사",
+    "cost": 110,
+    "dmgMin": 3,
+    "dmgMax": 5,
+    "attackSpeed": 1,
+    "soldierCount": 3,
+    "respawn": 10,
+    "rallyRange": 150,
+    "blockRange": 70,
+    "soldierHp": 110,
+    "soldierArmor": 0.15,
+    "next": "barracks_3"
+  },
+  "barracks_3": {
+    "family": "barracks",
+    "tier": 3,
+    "name": "창병 진영",
+    "cost": 150,
+    "dmgMin": 6,
+    "dmgMax": 9,
+    "attackSpeed": 1,
+    "soldierCount": 3,
+    "respawn": 10,
+    "rallyRange": 150,
+    "blockRange": 70,
+    "soldierHp": 170,
+    "soldierArmor": 0.3,
+    "cavalryBonus": 0.5
+  }
+}

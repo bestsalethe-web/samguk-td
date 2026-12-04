@@ -1,0 +1,364 @@
+{
+ "id": "1-2",
+ "name": "청주 구원",
+ "note": "경로 2개. 원본 웨이브. 공성 타워·영웅·원군 미구현 → 피해 배율 ×2.5 임시 보정",
+ "heroStandInDamageMult": 2.5,
+ "_heroStandInDamageMult": "1-2 전용 임시 보정: 영웅 비중 46% + 공성 타워·장비 원군 미구현분. 2.0에서 자동 플레이 패배(W3·W5 이탈) 확인 후 상향",
+ "startGold": 250,
+ "lives": 20,
+ "towerTierCap": 3,
+ "families": [
+  "archer",
+  "barracks"
+ ],
+ "paths": [
+  [
+   {
+    "x": -30,
+    "y": 140
+   },
+   {
+    "x": 260,
+    "y": 140
+   },
+   {
+    "x": 260,
+    "y": 400
+   },
+   {
+    "x": 640,
+    "y": 400
+   },
+   {
+    "x": 640,
+    "y": 180
+   },
+   {
+    "x": 960,
+    "y": 180
+   },
+   {
+    "x": 960,
+    "y": 540
+   },
+   {
+    "x": 1310,
+    "y": 540
+   }
+  ],
+  [
+   {
+    "x": -30,
+    "y": 650
+   },
+   {
+    "x": 460,
+    "y": 650
+   },
+   {
+    "x": 460,
+    "y": 400
+   },
+   {
+    "x": 640,
+    "y": 400
+   },
+   {
+    "x": 640,
+    "y": 180
+   },
+   {
+    "x": 960,
+    "y": 180
+   },
+   {
+    "x": 960,
+    "y": 540
+   },
+   {
+    "x": 1310,
+    "y": 540
+   }
+  ]
+ ],
+ "slots": [
+  {
+   "x": 160,
+   "y": 230
+  },
+  {
+   "x": 360,
+   "y": 300
+  },
+  {
+   "x": 360,
+   "y": 540
+  },
+  {
+   "x": 550,
+   "y": 300
+  },
+  {
+   "x": 560,
+   "y": 520
+  },
+  {
+   "x": 740,
+   "y": 290
+  },
+  {
+   "x": 800,
+   "y": 90
+  },
+  {
+   "x": 860,
+   "y": 330
+  },
+  {
+   "x": 1060,
+   "y": 420
+  },
+  {
+   "x": 1120,
+   "y": 640
+  }
+ ],
+ "waves": [
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 8,
+     "interval": 1.4,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "yellow_turban",
+     "count": 6,
+     "interval": 1.6,
+     "delay": 3.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  },
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 10,
+     "interval": 1.3,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_slinger",
+     "count": 5,
+     "interval": 2.0,
+     "delay": 2.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  },
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 12,
+     "interval": 1.2,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_brute",
+     "count": 3,
+     "interval": 3.0,
+     "delay": 0.0,
+     "path": 1
+    },
+    {
+     "enemy": "yellow_turban",
+     "count": 6,
+     "interval": 1.5,
+     "delay": 4.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  },
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 12,
+     "interval": 1.2,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_raider",
+     "count": 6,
+     "interval": 2.0,
+     "delay": 2.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  },
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 14,
+     "interval": 1.1,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "taoist",
+     "count": 2,
+     "interval": 4.0,
+     "delay": 5.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_brute",
+     "count": 3,
+     "interval": 3.0,
+     "delay": 0.0,
+     "path": 1
+    },
+    {
+     "enemy": "yt_slinger",
+     "count": 4,
+     "interval": 2.0,
+     "delay": 6.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  },
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 14,
+     "interval": 1.5,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_drummer",
+     "count": 2,
+     "interval": 5.0,
+     "delay": 4.0,
+     "path": 0
+    },
+    {
+     "enemy": "cheng_yuanzhi",
+     "count": 1,
+     "interval": 0.0,
+     "delay": 8.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_brute",
+     "count": 2,
+     "interval": 4.0,
+     "delay": 0.0,
+     "path": 1
+    },
+    {
+     "enemy": "yellow_turban",
+     "count": 6,
+     "interval": 1.8,
+     "delay": 3.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  },
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 16,
+     "interval": 1.5,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "taoist",
+     "count": 2,
+     "interval": 4.0,
+     "delay": 4.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_raider",
+     "count": 7,
+     "interval": 1.6,
+     "delay": 0.0,
+     "path": 1
+    },
+    {
+     "enemy": "yt_slinger",
+     "count": 5,
+     "interval": 2.0,
+     "delay": 6.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  },
+  {
+   "spawns": [
+    {
+     "enemy": "yellow_turban",
+     "count": 14,
+     "interval": 1.6,
+     "delay": 0.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_brute",
+     "count": 2,
+     "interval": 4.0,
+     "delay": 4.0,
+     "path": 0
+    },
+    {
+     "enemy": "taoist",
+     "count": 2,
+     "interval": 5.0,
+     "delay": 8.0,
+     "path": 0
+    },
+    {
+     "enemy": "yt_raider",
+     "count": 3,
+     "interval": 2.0,
+     "delay": 14.0,
+     "path": 0
+    },
+    {
+     "enemy": "yellow_turban",
+     "count": 10,
+     "interval": 1.6,
+     "delay": 0.0,
+     "path": 1
+    },
+    {
+     "enemy": "yt_brute",
+     "count": 1,
+     "interval": 0.0,
+     "delay": 6.0,
+     "path": 1
+    }
+   ],
+   "earlyCallMax": 40
+  }
+ ]
+}

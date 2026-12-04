@@ -1,0 +1,766 @@
+import Phaser from 'phaser';
+import type { GameData, Pt, StageDef, TowerDef } from '../types';
+import { PathLine, dist, rand } from '../game/path';
+import { Enemy, FONT, Projectile, Soldier, Tower } from '../game/entities';
+import { Telemetry } from '../game/telemetry';
+
+type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
+
+interface QueuedSpawn {
+  t: number;
+  enemy: string;
+  path: number;
+}
+
+const W = 1280;
+const H = 720;
+const HUD_H = 48;
+const STEP = 1 / 60;
+
+export class GameScene extends Phaser.Scene {
+  private gd!: GameData;
+  private stage!: StageDef;
+  private paths: PathLine[] = [];
+
+  private gold = 0;
+  private lives = 0;
+  private now = 0; // 게임 시간(초)
+  private speed = 1;
+  private paused = false;
+  private phase: Phase = 'prep';
+  private waveIdx = -1; // 진행 중(또는 마지막 시작) 웨이브
+  private waveClock = 0;
+  private queue: QueuedSpawn[] = [];
+  private countdown = 0;
+
+  private enemies: Enemy[] = [];
+  private towers: (Tower | null)[] = [];
+  private projectiles: Projectile[] = [];
+  private tele!: Telemetry;
+  private dmgMult = 1;
+
+  // UI
+  private hudText!: Phaser.GameObjects.Text;
+  private speedBtn!: Phaser.GameObjects.Text;
+  private pauseBtn!: Phaser.GameObjects.Text;
+  private flags: Phaser.GameObjects.Container[] = [];
+  private flagTexts: Phaser.GameObjects.Text[] = [];
+  private panel: Phaser.GameObjects.Container | null = null;
+  private rangeCircle!: Phaser.GameObjects.Arc;
+  private toastText!: Phaser.GameObjects.Text;
+  private slotGfx: Phaser.GameObjects.Rectangle[] = [];
+
+  constructor() {
+    super('game');
+  }
+
+  init(params: { stageId: string }) {
+    this.gd = this.registry.get('gameData') as GameData;
+    this.stage = this.gd.stages.find((s) => s.id === params.stageId)!;
+    this.paths = this.stage.paths.map((p) => new PathLine(p));
+    this.gold = this.stage.startGold;
+    this.lives = this.stage.lives;
+    this.now = 0;
+    this.speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
+    this.paused = false;
+    this.phase = 'prep';
+    this.waveIdx = -1;
+    this.waveClock = 0;
+    this.queue = [];
+    this.countdown = 0;
+    this.enemies = [];
+    this.towers = this.stage.slots.map(() => null);
+    this.projectiles = [];
+    this.flags = [];
+    this.flagTexts = [];
+    this.slotGfx = [];
+    this.panel = null;
+    this.tele = new Telemetry(this.stage.id);
+    this.dmgMult = this.stage.heroStandInDamageMult ?? this.gd.rules.heroStandInDamageMult ?? 1;
+    this.tele.damageMult = this.dmgMult;
+    (window as unknown as { __td: unknown }).__td = this; // 자동 테스트·콘솔 디버그용
+  }
+
+  create() {
+    this.drawMap();
+    this.buildHud();
+    this.rangeCircle = this.add.circle(0, 0, 10, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.5).setDepth(5).setVisible(false);
+    this.toastText = this.add
+      .text(W / 2, HUD_H + 24, '', { fontFamily: FONT, fontSize: '18px', color: '#ffe9a8', backgroundColor: '#000000aa', padding: { x: 10, y: 5 } })
+      .setOrigin(0.5)
+      .setDepth(100)
+      .setVisible(false);
+    this.input.keyboard?.on('keydown-SPACE', () => this.togglePause());
+    this.input.keyboard?.on('keydown-ESC', () => this.closePanel());
+    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length === 0) this.closePanel();
+    });
+    this.toast(`${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 깃발을 눌러 출진`);
+  }
+
+  // ───────────────────────── 맵 ─────────────────────────
+  private drawMap() {
+    this.add.rectangle(W / 2, H / 2, W, H, 0x3b4a3a);
+    const g = this.add.graphics().setDepth(1);
+    for (const p of this.stage.paths) {
+      g.lineStyle(52, 0x8c7a5b, 1);
+      g.beginPath();
+      g.moveTo(p[0].x, p[0].y);
+      for (const q of p.slice(1)) g.lineTo(q.x, q.y);
+      g.strokePath();
+      for (const q of p) g.fillStyle(0x8c7a5b).fillCircle(q.x, q.y, 26);
+    }
+    // 본진(출구)
+    const ends = new Map<string, Pt>();
+    for (const p of this.stage.paths) {
+      const e = p[p.length - 1];
+      ends.set(`${e.x},${e.y}`, e);
+    }
+    for (const e of ends.values()) {
+      const x = Math.min(e.x, W - 36);
+      this.add.rectangle(x, e.y, 56, 90, 0x6b3a2a).setStrokeStyle(3, 0x2a1a12).setDepth(2);
+      this.add.text(x, e.y, '본진', { fontFamily: FONT, fontSize: '15px', color: '#fff' }).setOrigin(0.5).setDepth(3);
+    }
+    // 부지
+    this.stage.slots.forEach((s, i) => {
+      const r = this.add
+        .rectangle(s.x, s.y, 48, 48, 0x000000, 0.18)
+        .setStrokeStyle(2, 0xe8e2c8, 0.7)
+        .setDepth(4)
+        .setInteractive({ useHandCursor: true });
+      r.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        ev.stopPropagation();
+        this.onSlot(i);
+      });
+      this.add.text(s.x + 18, s.y + 18, `${i + 1}`, { fontFamily: FONT, fontSize: '10px', color: '#e8e2c8' }).setOrigin(1).setDepth(4);
+      this.slotGfx.push(r);
+    });
+    // 진입로 깃발(웨이브 예고·조기 호출)
+    const starts = new Map<string, Pt>();
+    for (const p of this.stage.paths) starts.set(`${p[0].y}`, p[1]);
+    for (const p of starts.values()) {
+      const fx = 46;
+      const bg = this.add.rectangle(0, 0, 84, 50, 0x7a1f1f).setStrokeStyle(2, 0xf2d27a);
+      const t = this.add.text(0, 0, '출진', { fontFamily: FONT, fontSize: '14px', color: '#fff', align: 'center' }).setOrigin(0.5);
+      const c = this.add.container(fx, p.y - 52, [bg, t]).setDepth(50).setSize(84, 50).setInteractive({ useHandCursor: true });
+      c.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        ev.stopPropagation();
+        this.callWave();
+      });
+      this.flags.push(c);
+      this.flagTexts.push(t);
+    }
+  }
+
+  // ───────────────────────── HUD ─────────────────────────
+  private buildHud() {
+    this.add.rectangle(W / 2, HUD_H / 2, W, HUD_H, 0x15171a, 0.92).setDepth(90);
+    this.hudText = this.add.text(14, HUD_H / 2, '', { fontFamily: FONT, fontSize: '18px', color: '#f2efe6' }).setOrigin(0, 0.5).setDepth(91);
+    const btn = (x: number, label: string, cb: () => void) => {
+      const t = this.add
+        .text(x, HUD_H / 2, label, { fontFamily: FONT, fontSize: '15px', color: '#f2efe6', backgroundColor: '#2c3036', padding: { x: 10, y: 6 } })
+        .setOrigin(1, 0.5)
+        .setDepth(91)
+        .setInteractive({ useHandCursor: true });
+      t.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        ev.stopPropagation();
+        cb();
+      });
+      return t;
+    };
+    btn(W - 12, '나가기', () => this.endGame('quit'));
+    btn(W - 92, '기록 저장', () => this.downloadLog());
+    this.speedBtn = btn(W - 196, `${this.speed}배속`, () => this.cycleSpeed());
+    this.pauseBtn = btn(W - 290, '일시정지', () => this.togglePause());
+  }
+
+  private updateHud() {
+    const total = this.stage.waves.length;
+    const wave = Math.max(0, this.waveIdx + 1);
+    const mm = Math.floor(this.now / 60);
+    const ss = Math.floor(this.now % 60);
+    this.hudText.setText(
+      `생명 ${this.lives}    금 ${this.gold}    웨이브 ${wave}/${total}    ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}    ${this.stage.id} ${this.stage.name}`,
+    );
+    let label = '';
+    if (this.phase === 'prep') label = '출진\n(웨이브 1)';
+    else if (this.phase === 'waiting') {
+      const bonus = this.earlyBonus();
+      label = `다음 웨이브\n${Math.ceil(this.countdown)}초${bonus > 0 ? ` +${bonus}금` : ''}`;
+    }
+    for (let i = 0; i < this.flags.length; i++) {
+      this.flags[i].setVisible(label !== '');
+      this.flagTexts[i].setText(label);
+    }
+  }
+
+  private cycleSpeed() {
+    const seq = [1, 2, 4];
+    this.speed = seq[(seq.indexOf(this.speed) + 1) % seq.length] ?? 1;
+    this.speedBtn.setText(`${this.speed}배속`);
+  }
+
+  private togglePause() {
+    if (this.phase === 'over') return;
+    this.paused = !this.paused;
+    this.pauseBtn.setText(this.paused ? '계속' : '일시정지');
+    if (this.paused) this.toast('일시정지 (스페이스: 계속)', 99999);
+    else this.toastText.setVisible(false);
+  }
+
+  private toast(msg: string, secs = 3) {
+    this.toastText.setText(msg).setVisible(true);
+    this.time.removeAllEvents();
+    if (secs < 9999) this.time.delayedCall(secs * 1000, () => this.toastText.setVisible(false));
+  }
+
+  // ───────────────────────── 건설 패널 ─────────────────────────
+  private closePanel() {
+    this.panel?.destroy();
+    this.panel = null;
+    this.rangeCircle.setVisible(false);
+  }
+
+  private onSlot(i: number) {
+    if (this.phase === 'over') return;
+    this.closePanel();
+    const s = this.stage.slots[i];
+    const tower = this.towers[i];
+    const rows: { label: string; enabled: boolean; cb: () => void; hover?: () => void }[] = [];
+    if (!tower) {
+      for (const fam of this.stage.families) {
+        const key = `${fam}_1`;
+        const def = this.gd.towers[key];
+        if (!def) continue;
+        rows.push({
+          label: `${def.name}  ${def.cost}금  ${this.describe(def)}`,
+          enabled: this.gold >= def.cost,
+          cb: () => this.build(i, key),
+          hover: () => this.showRange(s, def),
+        });
+      }
+    } else {
+      const nextKey = tower.def.next;
+      const next = nextKey ? this.gd.towers[nextKey] : undefined;
+      if (next && next.tier <= this.stage.towerTierCap) {
+        rows.push({
+          label: `업그레이드 → ${next.name}  ${next.cost}금  ${this.describe(next)}`,
+          enabled: this.gold >= next.cost,
+          cb: () => this.upgrade(i),
+          hover: () => this.showRange(s, next),
+        });
+      } else {
+        rows.push({ label: next ? `이 스테이지 최대 단계(${this.stage.towerTierCap})` : '최종 단계', enabled: false, cb: () => {} });
+      }
+      const refund = this.refundOf(tower);
+      rows.push({ label: `판매  +${refund}금`, enabled: true, cb: () => this.sell(i) });
+      this.showRange(s, tower.def);
+    }
+    const head = tower ? `${tower.def.name} (투자 ${tower.invested}금)` : `부지 ${i + 1}`;
+    const items: Phaser.GameObjects.GameObject[] = [];
+    const pw = 400;
+    const rowH = 34;
+    const ph = 34 + rows.length * rowH + 8;
+    const bg = this.add.rectangle(0, 0, pw, ph, 0x15171a, 0.95).setOrigin(0).setStrokeStyle(2, 0xb8a27a);
+    items.push(bg, this.add.text(12, 8, head, { fontFamily: FONT, fontSize: '15px', color: '#f2d27a' }));
+    rows.forEach((r, k) => {
+      const y = 34 + k * rowH;
+      const rb = this.add.rectangle(6, y, pw - 12, rowH - 4, r.enabled ? 0x2c3036 : 0x222222).setOrigin(0);
+      const rt = this.add.text(14, y + (rowH - 4) / 2, r.label, { fontFamily: FONT, fontSize: '14px', color: r.enabled ? '#f2efe6' : '#777' }).setOrigin(0, 0.5);
+      if (r.enabled) {
+        rb.setInteractive({ useHandCursor: true });
+        rb.on('pointerover', () => {
+          rb.fillColor = 0x3e4550;
+          r.hover?.();
+        });
+        rb.on('pointerout', () => (rb.fillColor = 0x2c3036));
+        rb.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+          ev.stopPropagation();
+          r.cb();
+          this.closePanel();
+        });
+      }
+      items.push(rb, rt);
+    });
+    const px = Phaser.Math.Clamp(s.x + 34, 8, W - pw - 8);
+    const py = Phaser.Math.Clamp(s.y - ph / 2, HUD_H + 8, H - ph - 8);
+    const finalX = s.x + 34 + pw > W ? s.x - 34 - pw : px;
+    this.panel = this.add.container(finalX, py, items).setDepth(80);
+    bg.setInteractive(); // 패널 클릭이 배경 클릭으로 새지 않게
+  }
+
+  private describe(def: TowerDef): string {
+    if (def.family === 'archer') return `피해 ${def.dmgMin}~${def.dmgMax} / ${def.attackSpeed}초 · 사거리 ${def.range}`;
+    return `병사 ${def.soldierCount}명 HP ${def.soldierHp}${def.soldierArmor ? ` 방어 ${Math.round(def.soldierArmor * 100)}%` : ''}`;
+  }
+
+  private showRange(p: Pt, def: TowerDef) {
+    const r = def.family === 'archer' ? def.range ?? 0 : def.rallyRange ?? 0;
+    this.rangeCircle.setPosition(p.x, p.y).setRadius(r).setVisible(true);
+  }
+
+  private refundOf(t: Tower): number {
+    const rate = t.builtWaveCounter === this.waveIdx + 1 ? this.gd.rules.sellRefundBeforeWave : this.gd.rules.sellRefund;
+    return Math.floor(t.invested * rate);
+  }
+
+  build(i: number, key: string): boolean {
+    const def = this.gd.towers[key];
+    if (!def || this.towers[i] || this.gold < def.cost) return false;
+    this.gold -= def.cost;
+    this.tele.goldSpent += def.cost;
+    const t = new Tower(this, i, this.stage.slots[i], key, def, this.waveIdx + 1, this.now, this.paths);
+    this.towers[i] = t;
+    this.tele.towers.push(t.log);
+    this.slotGfx[i].setFillStyle(0x000000, 0.01);
+    return true;
+  }
+
+  upgrade(i: number): boolean {
+    const t = this.towers[i];
+    if (!t || !t.def.next) return false;
+    const def = this.gd.towers[t.def.next];
+    if (!def || def.tier > this.stage.towerTierCap || this.gold < def.cost) return false;
+    this.gold -= def.cost;
+    this.tele.goldSpent += def.cost;
+    t.upgrade(t.def.next, def);
+    return true;
+  }
+
+  sell(i: number) {
+    const t = this.towers[i];
+    if (!t) return;
+    const refund = this.refundOf(t);
+    this.gold += refund;
+    this.tele.goldSpent -= refund;
+    t.log.removedT = this.now;
+    t.destroy();
+    this.towers[i] = null;
+    this.slotGfx[i].setFillStyle(0x000000, 0.18);
+  }
+
+  // ───────────────────────── 웨이브 ─────────────────────────
+  private earlyBonus(): number {
+    const next = this.stage.waves[this.waveIdx + 1];
+    if (!next || this.phase !== 'waiting') return 0;
+    return Math.min(next.earlyCallMax ?? 40, Math.floor(this.countdown) * this.gd.rules.earlyCallPerSec);
+  }
+
+  callWave() {
+    if (this.phase === 'prep') this.startWave(0, 0);
+    else if (this.phase === 'waiting') {
+      const bonus = this.earlyBonus();
+      this.gold += bonus;
+      this.startWave(this.waveIdx + 1, bonus);
+      if (bonus > 0) this.toast(`조기 출진 +${bonus}금`, 2);
+    }
+  }
+
+  private startWave(idx: number, bonus: number) {
+    this.waveIdx = idx;
+    this.phase = 'spawning';
+    this.waveClock = 0;
+    this.queue = [];
+    for (const sp of this.stage.waves[idx].spawns) {
+      for (let k = 0; k < sp.count; k++) this.queue.push({ t: sp.delay + k * sp.interval, enemy: sp.enemy, path: sp.path });
+    }
+    this.queue.sort((a, b) => a.t - b.t);
+    this.tele.waves.push({
+      wave: idx + 1,
+      startT: this.now,
+      endT: null,
+      spawned: 0,
+      killed: 0,
+      leaked: 0,
+      livesLost: 0,
+      killGold: 0,
+      earlyCallBonus: bonus,
+      goldAtStart: this.gold,
+    });
+  }
+
+  private spawn(key: string, pathIdx: number) {
+    const def = this.gd.enemies[key];
+    if (!def) {
+      console.warn('알 수 없는 적', key);
+      return;
+    }
+    const path = this.paths[Math.min(pathIdx, this.paths.length - 1)];
+    const hpMult = def.kind === '일반' ? 1 + this.gd.rules.hpGrowthPerWave * this.waveIdx : 1;
+    const e = new Enemy(this, key, def, path, this.waveIdx, hpMult, this.now);
+    this.enemies.push(e);
+    this.tele.type(key, def.name).spawned++;
+    this.tele.waves[this.waveIdx].spawned++;
+    if (def.kind !== '일반') {
+      e.log = { key, name: def.name, kind: def.kind, hp: e.maxHp, wave: this.waveIdx + 1, spawnT: this.now, firstHitT: null, endT: null, result: 'alive', dwell: 0 };
+      this.tele.units.push(e.log);
+      this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
+    }
+  }
+
+  // ───────────────────────── 루프 ─────────────────────────
+  update(_time: number, deltaMs: number) {
+    if (this.phase !== 'over' && !this.paused) {
+      let simDt = Math.min(deltaMs / 1000, 0.1) * this.speed;
+      while (simDt > 1e-6) {
+        const dt = Math.min(STEP, simDt);
+        this.tick(dt);
+        simDt -= dt;
+        if ((this.phase as Phase) === 'over') break;
+      }
+    }
+    this.updateHud();
+  }
+
+  /** 고정 스텝 시뮬레이션 1회 */
+  tick(dt: number) {
+    this.now += dt;
+    this.tele.totalTime += dt;
+
+    // 스폰
+    if (this.phase === 'spawning') {
+      this.waveClock += dt;
+      while (this.queue.length && this.queue[0].t <= this.waveClock) {
+        const q = this.queue.shift()!;
+        this.spawn(q.enemy, q.path);
+      }
+      if (!this.queue.length) {
+        if (this.waveIdx < this.stage.waves.length - 1) {
+          this.phase = 'waiting';
+          this.countdown = this.gd.rules.waveWait;
+        } else this.phase = 'clearing';
+      }
+    } else if (this.phase === 'waiting') {
+      this.countdown -= dt;
+      if (this.countdown <= 0) this.startWave(this.waveIdx + 1, 0);
+    }
+
+    const combat = this.enemies.length > 0;
+    if (combat) this.tele.combatTime += dt;
+
+    this.tickEnemies(dt);
+    this.tickTowers(dt, combat);
+    this.tickProjectiles(dt);
+    this.cleanup();
+
+    if (this.lives <= 0) this.endGame('lose');
+    else if (this.phase === 'clearing' && this.enemies.length === 0) this.endGame('win');
+  }
+
+  private tickEnemies(dt: number) {
+    for (const e of this.enemies) {
+      if (!e.alive || e.done) continue;
+      if (e.unblockableFor > 0) e.unblockableFor -= dt;
+
+      // 태평도 도사: 주변 아군 회복
+      if (e.def.healAura) {
+        for (const o of this.enemies) {
+          if (o !== e && o.alive && dist(o.pos, e.pos) <= e.def.healAura.radius) o.heal(e.def.healAura.perSec * dt);
+        }
+      }
+
+      const contact = e.blockers.filter((s) => s.alive && s.inContact);
+      if (contact.length > 0) {
+        // 저지당함: 정지 후 근접전
+        e.blockedTime += dt;
+        e.meleeCd -= dt;
+        if (e.meleeCd <= 0) {
+          e.meleeCd = e.def.meleeInterval;
+          contact[0].takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * (e.def.vsSoldierMult ?? 1));
+        }
+        if (e.def.breakBlockAfter && e.blockedTime >= e.def.breakBlockAfter) {
+          e.unblockableFor = 4;
+          e.blockedTime = 0;
+          e.releaseBlockers();
+        }
+      } else {
+        e.d += e.def.speed * dt;
+        e.pos = e.path.pointAt(e.d);
+        // 투석병: 이동하며 사거리 내 병사 공격
+        if (e.def.ranged) {
+          e.rangedCd -= dt;
+          if (e.rangedCd <= 0) {
+            const s = this.nearestSoldier(e.pos, e.def.ranged.range);
+            if (s) {
+              e.rangedCd = e.def.meleeInterval;
+              s.takeDamage(rand(e.def.meleeMin, e.def.meleeMax));
+            }
+          }
+        }
+        if (e.d >= e.path.length) this.leak(e);
+      }
+      e.sync();
+    }
+  }
+
+  private nearestSoldier(p: Pt, range: number): Soldier | null {
+    let best: Soldier | null = null;
+    let bd = range;
+    for (const t of this.towers) {
+      if (!t) continue;
+      for (const s of t.soldiers) {
+        if (!s.alive) continue;
+        const d = dist(s.pos, p);
+        if (d <= bd) {
+          bd = d;
+          best = s;
+        }
+      }
+    }
+    return best;
+  }
+
+  private tickTowers(dt: number, combat: boolean) {
+    const covered = new Set<Enemy>();
+    for (const t of this.towers) {
+      if (!t) continue;
+      if (combat) t.log.activeTime += dt;
+      if (t.def.family === 'archer') {
+        const range = t.def.range ?? 0;
+        // 가장 앞선 적 우선
+        let target: Enemy | null = null;
+        for (const e of this.enemies) {
+          if (!e.alive || e.done) continue;
+          if (dist(e.pos, t.pos) <= range) {
+            covered.add(e);
+            if (e.pending >= e.hp) continue; // 이미 치사량 화살이 날아가는 적은 건너뜀
+            if (!target || e.d > target.d) target = e;
+          }
+        }
+        t.target = target;
+        t.cd -= dt;
+        if (target) {
+          if (combat) t.log.busyTime += dt;
+          if (t.cd <= 0) {
+            t.cd = t.def.attackSpeed;
+            const pr = new Projectile(this, t, target, t.rollDamage() * this.dmgMult, this.gd.rules.projectileSpeed);
+            target.pending += this.arrowDamage(pr.damage, target);
+            this.projectiles.push(pr);
+          }
+        }
+      } else {
+        let busy = false;
+        for (const s of t.soldiers) {
+          this.tickSoldier(t, s, dt);
+          if (s.alive && s.inContact && s.target) {
+            busy = true;
+            covered.add(s.target);
+          }
+        }
+        if (busy && combat) t.log.busyTime += dt;
+      }
+    }
+    for (const e of covered) {
+      e.dwell += dt;
+    }
+  }
+
+  private tickSoldier(t: Tower, s: Soldier, dt: number) {
+    const sp = this.gd.rules.soldierSpeed;
+    if (!s.alive) {
+      s.respawnT -= dt;
+      if (s.respawnT <= 0) {
+        s.alive = true;
+        s.hp = s.maxHp;
+        s.updateBar();
+        s.pos = { ...t.pos };
+        s.gfx.setVisible(true);
+      }
+      return;
+    }
+    const rally = t.rally!;
+    const block = t.def.blockRange ?? 70;
+    // 대상 유효성
+    if (s.target && (!s.target.alive || s.target.done || s.target.unblockableFor > 0 || dist(s.target.pos, rally) > block * 1.6)) {
+      s.target.blockers = s.target.blockers.filter((x) => x !== s);
+      s.target = null;
+    }
+    // 대상 탐색: 아직 저지되지 않은 적 중 가장 앞선 적, 없으면 병사 적은 적
+    if (!s.target) {
+      let best: Enemy | null = null;
+      for (const e of this.enemies) {
+        if (!e.alive || e.done || e.unblockableFor > 0) continue;
+        if (dist(e.pos, rally) > block) continue;
+        if (!best) best = e;
+        else if (e.blockers.length < best.blockers.length) best = e;
+        else if (e.blockers.length === best.blockers.length && e.d > best.d) best = e;
+      }
+      if (best && best.blockers.length < 3) {
+        s.target = best;
+        best.blockers.push(s);
+      }
+    }
+    s.inContact = false;
+    if (s.target) {
+      const d = dist(s.pos, s.target.pos);
+      if (d > 20) this.moveToward(s, s.target.pos, sp * dt, 18);
+      else {
+        s.inContact = true;
+        s.atkCd -= dt;
+        if (s.atkCd <= 0) {
+          s.atkCd = t.def.attackSpeed;
+          let dmg = t.rollDamage() * this.dmgMult * (1 - s.target.def.armor);
+          if (s.target.def.cavalry && t.def.cavalryBonus) dmg *= 1 + t.def.cavalryBonus;
+          this.dealDamage(t, s.target, dmg);
+        }
+      }
+    } else {
+      this.moveToward(s, s.post, sp * dt, 0);
+    }
+    s.sync();
+  }
+
+  private moveToward(s: Soldier, to: Pt, step: number, stopAt: number) {
+    const d = dist(s.pos, to);
+    if (d <= stopAt + 0.5) return;
+    const k = Math.min(step, d - stopAt) / d;
+    s.pos = { x: s.pos.x + (to.x - s.pos.x) * k, y: s.pos.y + (to.y - s.pos.y) * k };
+  }
+
+  private tickProjectiles(dt: number) {
+    for (const p of this.projectiles) {
+      if (p.done) continue;
+      if (!p.target.alive || p.target.done) {
+        p.done = true;
+        continue;
+      }
+      if (p.step(dt)) {
+        p.done = true;
+        const e = p.target;
+        const dmg = this.arrowDamage(p.damage, e);
+        e.pending = Math.max(0, e.pending - dmg);
+        this.dealDamage(p.tower, e, dmg);
+      }
+    }
+  }
+
+  private arrowDamage(raw: number, e: Enemy): number {
+    return raw * (1 - e.def.armor) * (1 - (e.def.archerReduction ?? 0));
+  }
+
+  private dealDamage(t: Tower, e: Enemy, amount: number) {
+    const dealt = e.takeDamage(amount, this.now);
+    t.log.damage += dealt;
+    if (!e.alive && !e.done) {
+      t.log.kills++;
+      this.kill(e);
+    }
+  }
+
+  private kill(e: Enemy) {
+    e.done = true;
+    this.gold += e.def.gold;
+    const w = this.tele.waves[e.wave];
+    w.killed++;
+    w.killGold += e.def.gold;
+    const ta = this.tele.type(e.key, e.def.name);
+    ta.killed++;
+    ta.dwellSum += e.dwell;
+    ta.lifeSum += this.now - e.spawnT;
+    if (e.log) {
+      e.log.result = 'killed';
+      e.log.endT = this.now;
+      e.log.firstHitT = e.firstHitT;
+      e.log.dwell = e.dwell;
+      this.toast(`${e.def.name} 처치 (+${e.def.gold}금, 첫 피격부터 ${(this.now - (e.firstHitT ?? this.now)).toFixed(1)}초)`, 3);
+    }
+    this.floatText(e.pos, `+${e.def.gold}`, '#f2d27a');
+  }
+
+  private leak(e: Enemy) {
+    e.done = true;
+    this.lives = Math.max(0, this.lives - e.def.livesCost);
+    const w = this.tele.waves[e.wave];
+    w.leaked++;
+    w.livesLost += e.def.livesCost;
+    const ta = this.tele.type(e.key, e.def.name);
+    ta.leaked++;
+    ta.dwellSum += e.dwell;
+    ta.lifeSum += this.now - e.spawnT;
+    if (e.log) {
+      e.log.result = 'leaked';
+      e.log.endT = this.now;
+      e.log.firstHitT = e.firstHitT;
+      e.log.dwell = e.dwell;
+    }
+    this.cameras.main.flash(120, 120, 0, 0);
+  }
+
+  private floatText(p: Pt, s: string, color: string) {
+    const t = this.add.text(p.x, p.y - 14, s, { fontFamily: FONT, fontSize: '13px', color, fontStyle: 'bold' }).setOrigin(0.5).setDepth(60);
+    this.tweens.add({ targets: t, y: p.y - 40, alpha: 0, duration: 800, onComplete: () => t.destroy() });
+  }
+
+  private cleanup() {
+    if (this.enemies.some((e) => e.done)) {
+      for (const e of this.enemies) {
+        if (e.done) {
+          e.destroy();
+          // 웨이브 종료 시각 기록
+          const w = this.tele.waves[e.wave];
+          const stillAlive = this.enemies.some((o) => !o.done && o.wave === e.wave);
+          const allSpawned = e.wave < this.waveIdx || this.phase !== 'spawning';
+          if (!stillAlive && allSpawned && w.endT == null) w.endT = this.now;
+        }
+      }
+      this.enemies = this.enemies.filter((e) => !e.done);
+    }
+    if (this.projectiles.some((p) => p.done)) {
+      for (const p of this.projectiles) if (p.done) p.gfx.destroy();
+      this.projectiles = this.projectiles.filter((p) => !p.done);
+    }
+  }
+
+  // ───────────────────────── 종료·기록 ─────────────────────────
+  private finalizeTelemetry() {
+    this.tele.livesLeft = this.lives;
+    this.tele.goldLeft = this.gold;
+    for (const e of this.enemies) {
+      if (e.log) {
+        e.log.firstHitT = e.firstHitT;
+        e.log.dwell = e.dwell;
+      }
+    }
+  }
+
+  getSummary() {
+    this.finalizeTelemetry();
+    return this.tele.summary();
+  }
+
+  downloadLog() {
+    const s = this.getSummary();
+    const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `samguk_td_log_${this.stage.id}_${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    this.saveLocal(s);
+  }
+
+  private saveLocal(s: ReturnType<Telemetry['summary']>) {
+    try {
+      const k = 'samguk_td_logs';
+      const arr = JSON.parse(localStorage.getItem(k) || '[]') as unknown[];
+      arr.push(s);
+      localStorage.setItem(k, JSON.stringify(arr.slice(-30)));
+    } catch {
+      /* 저장소 없음: 무시 */
+    }
+  }
+
+  endGame(result: 'win' | 'lose' | 'quit') {
+    if (this.phase === 'over') return;
+    this.phase = 'over';
+    this.tele.result = result;
+    this.closePanel();
+    const s = this.getSummary();
+    this.saveLocal(s);
+    if (result === 'quit') {
+      this.scene.start('menu');
+      return;
+    }
+    this.scene.launch('result', { summary: s, stageId: this.stage.id });
+  }
+}
