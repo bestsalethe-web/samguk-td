@@ -1,6 +1,7 @@
 // 진행 저장(브라우저 localStorage). 도감·병장기·무기 단련·갑옷·스테이지 별·마지막 편성·설정
 // 검토안 v0.2 권고대로 버전 필드(v)를 둬서 이후 구조 변경 시 이관 가능하게 함
 import type { GameData, Loadout, StageDef } from '../types';
+import { deployHeroes, deployValid, leadDeploy } from './deploy';
 
 const KEY = 'samguk_td_save';
 const VERSION = 1;
@@ -28,6 +29,8 @@ export interface SaveData {
   loot?: Record<string, true>;
   /** 전리품 장착: 아이템 id → 장수 id */
   lootEquip?: Record<string, string>;
+  /** 주장(主將, 기획안 v1.4 4-4): 3형제 중 1명. 캠페인 중 교체 불가. 옛 저장은 없음 → 이어하기 때 1회 선택 */
+  mainHero?: string;
   /** 오프닝을 한 번 봤는지(끝까지 보거나 건너뛰면 true → 다음 실행부터 바로 타이틀) */
   introSeen?: boolean;
 }
@@ -56,6 +59,11 @@ export function loadSave(): SaveData {
   return s;
 }
 
+/** 저장 캐시 비우기(자동 플레이 봇이 localStorage를 직접 바꾼 뒤 호출) */
+export function reloadSave() {
+  cache = null;
+}
+
 export function writeSave() {
   if (!cache) return;
   try {
@@ -79,6 +87,13 @@ export function newGame(diff: DifficultyId) {
   cache.settings = { ...keep, difficulty: diff };
   cache.introSeen = seen;
   cache.started = true;
+  writeSave();
+}
+
+/** 주장 지정(새 캠페인 직후 또는 옛 저장 1회) */
+export function setLead(id: string) {
+  const s = loadSave();
+  s.mainHero = id;
   writeSave();
 }
 
@@ -187,14 +202,15 @@ export function devUnlock(gd: GameData) {
 /** 편성 기본값: 마지막 편성(유효할 때) → 스테이지 기본(heroes, 쓸 수 있는 계책 전부) */
 export function defaultLoadout(gd: GameData, stage: StageDef): Loadout {
   const pool = stage.heroPool ?? stage.heroes ?? [];
+  const ld = leadDeploy(gd, stage);
   const base: Loadout = {
-    heroes: [...(stage.heroes ?? [])],
+    heroes: ld ? deployHeroes(gd, stage, ld.lead) : [...(stage.heroes ?? [])],
     stratagems: (stage.stratagems ?? []).filter((id) => gd.stratagems[id]?.implemented).slice(0, gd.stratagemSlots),
     armor: {},
   };
   const last = loadSave().loadouts[stage.id];
   if (!last) return base;
-  const heroesOk = stage.heroPool ? last.heroes.length === (stage.heroes?.length ?? 2) && last.heroes.every((h) => pool.includes(h)) : false;
+  const heroesOk = ld ? deployValid(gd, stage, ld.lead, last.heroes) : stage.heroPool ? last.heroes.length === (stage.heroes?.length ?? 2) && last.heroes.every((h) => pool.includes(h)) : false;
   const heroes = heroesOk ? [...last.heroes] : base.heroes;
   const strat = last.stratagems.filter((id) => (stage.stratagems ?? []).includes(id) && gd.stratagems[id]?.implemented);
   const armor: Record<string, string> = {};

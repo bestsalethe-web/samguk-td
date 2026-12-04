@@ -86,6 +86,8 @@ export class Telemetry {
   types: Record<string, TypeAgg> = {};
   units: UnitLog[] = [];
   heroes: HeroLog[] = [];
+  /** 주장 제도 편성(주장·단독 여부·출전·남은 형제) */
+  lead: { lead: string; solo: boolean; heroes: string[]; rest: string[] } | null = null;
   morale: MoraleLog[] = [];
   duels: DuelLog[] = [];
   result: 'win' | 'lose' | 'quit' | 'playing' = 'playing';
@@ -191,6 +193,7 @@ export class Telemetry {
       utilization: { archer: byFamily('archer'), barracks: byFamily('barracks'), mage: byFamily('mage'), siege: byFamily('siege'), hero: depT > 0 ? pct(dep.reduce((a, h) => a + h.busyTime, 0) / depT) : null },
       heroShare: { w3plus: share(this.waves.filter((w) => w.wave >= 3)), all: share(this.waves) },
       heroes: heroRows,
+      lead: this.lead,
       mapObjects: this.objects,
       waves: this.waves.map((w) => {
         const m = this.morale.find((x) => x.wave === w.wave);
