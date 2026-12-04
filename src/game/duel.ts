@@ -14,7 +14,9 @@ function objJosa(word: string): string {
 
 export interface DuelOffer {
   enemy: Enemy;
-  left: number; // 남은 신청 시간(게임 초)
+  left: number; // 남은 신청 시간(게임 초). 영웅과 마주친 뒤부터 줄어듦
+  armed: boolean; // 영웅 근처 도달 여부
+  label: Phaser.GameObjects.Text;
   flag: Phaser.GameObjects.Container;
   bar: Phaser.GameObjects.Rectangle;
 }
@@ -104,18 +106,18 @@ export class DuelSystem {
     const sc = this.ctx.scene;
     const bg = sc.add.rectangle(0, 0, 112, 34, 0x8a1f1a).setStrokeStyle(3, 0xffe066);
     const pole = sc.add.rectangle(-58, 14, 4, 54, 0xe8d8a8);
-    const t = sc.add.text(0, -2, '⚔ 일기토 신청', { fontFamily: FONT, fontSize: '15px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
+    const t = sc.add.text(0, -2, '⚔ 일기토 가능', { fontFamily: FONT, fontSize: '15px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
     const barBg = sc.add.rectangle(0, 14, 104, 4, 0x000000, 0.6);
     const bar = sc.add.rectangle(-52, 14, 104, 4, 0xffe066).setOrigin(0, 0.5);
     const flag = sc.add.container(Phaser.Math.Clamp(e.pos.x, 70, W - 260), Math.max(e.pos.y - 62, 70), [pole, bg, t, barBg, bar]).setDepth(70).setSize(112, 34).setInteractive({ useHandCursor: true });
     sc.tweens.add({ targets: flag, scale: { from: 1, to: 1.12 }, duration: 380, yoyo: true, repeat: -1 });
-    const off: DuelOffer = { enemy: e, left: this.r.offerSecs, flag, bar };
+    const off: DuelOffer = { enemy: e, left: this.r.offerSecs, armed: false, label: t, flag, bar };
     flag.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       this.open(off);
     });
     this.offers.push(off);
-    this.ctx.toast(`적장 ${e.def.name}(무력 ${e.def.power}) 등장 · 머리 위 깃발(또는 D키)로 일기토 신청 ${this.r.offerSecs}초`, 4);
+    this.ctx.toast(`적장 ${e.def.name}(무력 ${e.def.power}) 등장 · 머리 위 깃발(또는 D키)로 일기토 신청. 영웅과 마주치면 ${this.r.offerSecs}초 안에 신청`, 4);
   }
 
   private dropOffer(o: DuelOffer) {
@@ -126,8 +128,16 @@ export class DuelSystem {
   /** 게임 시간 진행(본 전투 중에만) */
   tick(dt: number) {
     for (const o of [...this.offers]) {
-      o.left -= dt;
       const e = o.enemy;
+      if (!o.armed) {
+        // 신청 마감 8초는 적장이 영웅 근처(armRange)에 들어온 순간부터 셈
+        const near = this.candidates().find((h) => Math.hypot(h.pos.x - e.pos.x, h.pos.y - e.pos.y) <= this.r.armRange);
+        if (near) {
+          o.armed = true;
+          o.label.setText('⚔ 일기토 신청');
+          this.ctx.toast(`적장 ${e.def.name}이(가) ${near.name}와(과) 마주쳤습니다 · 깃발(D키)로 일기토 ${this.r.offerSecs}초`, 4);
+        }
+      } else o.left -= dt;
       if (o.left <= 0 || !e.alive || e.done || e.fleeing || this.left <= 0) {
         this.dropOffer(o);
         continue;
