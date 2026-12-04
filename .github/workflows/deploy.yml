@@ -30,6 +30,8 @@ jobs:
         with:
           path: dist
   deploy:
+    # github-pages 환경은 main만 배포 허용 → claude/** 브랜치는 빌드 검증만
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:
