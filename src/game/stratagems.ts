@@ -7,6 +7,7 @@ import { DamageSource, Enemy, FONT } from './entities';
 import { C, CSS, FONT_TITLE } from '../ui/theme';
 import type { HeroSystem } from './hero';
 import { gradeOf } from './morale';
+import { itemIcon } from '../ui/itemIcons';
 import { FireLook, ensureStratTextures, fireField, fireVolley, reinforceArrive, sealStamp } from './stratFx';
 
 const W = 1280;
@@ -111,8 +112,11 @@ export class StratagemSystem {
       const shade = sc.add.rectangle(x, y + CARD_H, CARD_W, 0, 0x000000, 0.62).setOrigin(0, 1).setDepth(87);
       // 인장 아이콘(火 = 화공, 援 = 원군)
       const sealCol = id === 'fire' ? C.verm : C.jade;
-      sc.add.rectangle(x + 14, y + 12, 24, 24, sealCol).setOrigin(0).setStrokeStyle(1, 0xf3e9d2, 0.6).setDepth(88);
-      sc.add.text(x + 26, y + 24, id === 'fire' ? '火' : id === 'reinforce' ? '援' : def.name[0], { fontFamily: FONT_TITLE, fontSize: '16px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(88);
+      // 계책 그림(없으면 한자 인장)
+      if (!itemIcon(sc, x + 26, y + 24, `strat_${id}`, 34, { depth: 88 })) {
+        sc.add.rectangle(x + 14, y + 12, 24, 24, sealCol).setOrigin(0).setStrokeStyle(1, 0xf3e9d2, 0.6).setDepth(88);
+        sc.add.text(x + 26, y + 24, id === 'fire' ? '火' : id === 'reinforce' ? '援' : def.name[0], { fontFamily: FONT_TITLE, fontSize: '16px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(88);
+      }
       const title = sc.add.text(x + 46, y + 24, def.name, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(88);
       const sub = sc.add.text(x + CARD_W / 2, y + 52, '', { fontFamily: FONT, fontSize: '12px', color: CSS.paper, align: 'center' }).setOrigin(0.5).setDepth(88);
       const slot: Slot = { id, def, cd: 0, src: new StratSource(id, def.name), bg, shade, title, sub, x, y, wasReady: true };
