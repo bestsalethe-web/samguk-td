@@ -105,6 +105,11 @@ export class DuelSystem {
     return this.s != null;
   }
 
+  /** 일기토 신청 창(영웅 고르기)이 떠 있음 */
+  get picking(): boolean {
+    return this.s?.phase === 'pick';
+  }
+
   canOffer(e: Enemy): boolean {
     return this.left > 0 && e.def.kind === '적장' && e.def.power != null;
   }

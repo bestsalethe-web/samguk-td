@@ -16,6 +16,7 @@ import { StratagemSystem } from '../game/stratagems';
 import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
+import { Rect, TutStep, Tutorial, tutorialDone } from '../game/tutorial';
 import { defaultLoadout, grantFirst, loadSave, settleWin, starsFor, writeSave } from '../game/save';
 import { grantLoot, lootBonus } from '../game/loot';
 import { itemIcon } from '../ui/itemIcons';
@@ -49,6 +50,8 @@ interface HeroCard {
 
 const CARD_W = 176;
 const CARD_H = 104;
+/** 튜토리얼 말풍선 너비(src/game/tutorial.ts BW) */
+const BUBBLE_W = 380;
 
 export class GameScene extends Phaser.Scene {
   private gd!: GameData;
@@ -96,6 +99,8 @@ export class GameScene extends Phaser.Scene {
   boss!: BossSystem;
   reports!: ReportSystem;
   scout!: ScoutSystem;
+  /** 1-1 튜토리얼(처음 1회). 없으면 null */
+  tut: Tutorial | null = null;
   /** create 완료(씬 객체가 재사용되므로 자동 실측은 이 값을 기다림) */
   ready = false;
   /** 적 정보 카드 등 전투 정지 화면 */
@@ -160,6 +165,7 @@ export class GameScene extends Phaser.Scene {
     this.rallyTower = null;
     this.recruits = [];
     this.airPaths = new Set(this.stage.airPaths ?? []);
+    this.tut = null;
     (window as unknown as { __td: unknown }).__td = this; // 자동 테스트·콘솔 디버그용
   }
 
@@ -212,11 +218,15 @@ export class GameScene extends Phaser.Scene {
     this.setupMoraleDuel();
     this.setupObjects();
     this.setupSupport();
-    this.input.keyboard?.on('keydown-SPACE', () => (this.reports.busy ? this.reports.close() : this.duel.busy ? this.duel.tap() : this.togglePause()));
+    this.setupTutorial();
+    this.input.keyboard?.on('keydown-ENTER', () => this.tut?.holding && this.tut.next());
+    this.input.keyboard?.on('keydown-SPACE', () => (this.tut?.holding ? this.tut.next() : this.reports.busy ? this.reports.close() : this.duel.busy ? this.duel.tap() : this.togglePause()));
     this.input.keyboard?.on('keydown-D', () => {
+      if (this.tut?.holding) return;
       if (!this.paused && !this.modal && this.phase !== 'over') this.duel.openFirst();
     });
     this.input.keyboard?.on('keydown-ESC', () => {
+      if (this.tut?.holding) return;
       this.strat.cancel();
       this.rallyTower = null;
       this.closePanel();
@@ -249,7 +259,7 @@ export class GameScene extends Phaser.Scene {
       this.closePanel();
     });
     this.ready = true;
-    this.toast(
+    if (!this.tut) this.toast(
       this.heroSys.heroes.length
         ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 척후 패의 「출진」으로 시작`
         : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 척후 패의 「출진」을 눌러 시작`,
@@ -614,6 +624,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private onKey(ev: KeyboardEvent) {
+    if (this.tut?.holding) return;
     const heroes = this.heroSys.heroes;
     const n = Number(ev.key);
     if (n >= 1 && n <= heroes.length) {
@@ -1043,7 +1054,7 @@ export class GameScene extends Phaser.Scene {
   // ───────────────────────── 루프 ─────────────────────────
   update(_time: number, deltaMs: number) {
     if (this.duel.busy) this.duel.update(deltaMs); // 일기토 중: 본 전투 정지
-    else if (this.phase !== 'over' && !this.paused && !this.modal) {
+    else if (this.phase !== 'over' && !this.paused && !this.modal && !this.tut?.holding) {
       let simDt = Math.min(deltaMs / 1000, 0.1) * this.speed;
       while (simDt > 1e-6) {
         const dt = Math.min(STEP, simDt);
@@ -1053,6 +1064,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     for (const t of this.towers) t?.fxTick(deltaMs);
+    this.tut?.update();
     this.updateHud();
     this.updateCards();
   }
@@ -1664,7 +1676,7 @@ export class GameScene extends Phaser.Scene {
         moraleChange: (w, d, why) => this.morale.change(w, d, why),
         toast: (m, secs) => this.toast(m, secs),
         float: (p, t, c) => this.floatText(p, t, c),
-        canAct: () => this.phase !== 'over' && !this.duel.busy && !this.modal,
+        canAct: () => this.phase !== 'over' && !this.duel.busy && !this.modal && !this.tut?.holding,
       },
       this.loadout.stratagems.filter((id) => (this.stage.stratagems ?? []).includes(id)),
     );
@@ -1694,9 +1706,203 @@ export class GameScene extends Phaser.Scene {
       nextPaths: () => this.nextPaths(),
       icons: (ps) => this.scoutIcons(ps),
       callWave: () => this.callWave(),
-      blocked: () => this.duel.busy || this.modal || this.paused,
+      blocked: () => this.duel.busy || this.modal || this.paused || !!this.tut?.holding,
       avoid: [...this.stage.slots.map((q) => ({ x: q.x, y: q.y })), ...(this.stage.objects ?? []).map((o) => ({ x: o.x, y: o.y })), ...(this.stage.villagers ?? []).map((v) => ({ x: v.x, y: v.y - 20 }))],
     });
+  }
+
+  // ───────────────────────── 튜토리얼(1-1 처음 1회) ─────────────────────────
+  private setupTutorial() {
+    const q = new URLSearchParams(location.search);
+    const force = q.get('tutorial') === '1'; // 확인용: 본 적 있어도 표시
+    if (this.stage.id !== '1-1' || this.stage.test || this.botMode || (tutorialDone() && !force)) return;
+    const lead = () => this.heroSys.heroes.find((h) => h.isLead) ?? this.heroSys.heroes[0] ?? null;
+    const lead0 = lead();
+    const post0 = lead0 ? { ...lead0.post } : null;
+    const slotRect = (i: number): Rect => ({ x: this.stage.slots[i].x - 36, y: this.stage.slots[i].y - 26, w: 72, h: 52 });
+    // 추천 부지: 첫 굽이 안쪽(길 2구간을 덮음). 없으면 0번
+    const rec = this.stage.slots.length > 1 ? 1 : 0;
+    const flag = (): Rect | null => {
+      const e = this.scout.entries[0];
+      return e ? { x: e.flag.x - 56, y: e.flag.y - 54, w: 112, h: 96 } : null;
+    };
+    const bounds = (o: { getBounds(): Phaser.Geom.Rectangle } | undefined): Rect | null => {
+      if (!o) return null;
+      const b = o.getBounds();
+      return { x: b.x, y: b.y, w: b.width, h: b.height };
+    };
+    const built = () => this.towers.findIndex((t) => t != null);
+    const strat0 = this.strat.slots[0];
+    const r = this.gd.rules;
+    const wave0 = this.stage.waves[1] ?? this.stage.waves[0];
+    const earlyMax = wave0?.earlyCallMax ?? 40;
+    const mr = r.morale;
+    const name = lead0?.name ?? '장수';
+    const steps: TutStep[] = [
+      {
+        id: 'intro',
+        kind: 'info',
+        title: '탁현을 지켜라',
+        target: () => {
+          const b = this.stage.baseLabel ?? { x: W - 60, y: H / 2 };
+          return { x: b.x - 70, y: b.y - 24, w: 140, h: 120 };
+        },
+        text: () =>
+          `황건적이 길을 따라 이 본진(탁현 마을 문)으로 몰려옵니다.\n적이 본진에 닿을 때마다 생명이 줄고, 0이 되면 패배입니다. ${this.stage.waves.length}개 웨이브를 모두 막아 내면 승리입니다.`,
+      },
+      {
+        id: 'hud',
+        kind: 'info',
+        title: '생명 · 군자금 · 웨이브',
+        target: () => ({ x: 6, y: 4, w: 324, h: 40 }),
+        text: () => '命 = 남은 생명, 金 = 군자금, 波 = 웨이브 진행입니다.\n금으로 망루(타워)를 짓고 강화합니다. 적을 쓰러뜨리면 금이 들어옵니다.',
+      },
+      {
+        id: 'build',
+        kind: 'act',
+        title: '망루 짓기',
+        target: () => (built() >= 0 ? slotRect(built()) : slotRect(rec)),
+        text: () => '빛나는 부지를 눌러 망루를 지으십시오. (다른 빈 부지도 됩니다)\n궁수 망루는 멀리서 활을 쏘고, 의용병 막사는 병사가 길을 막아 섭니다.',
+        done: () => built() >= 0,
+      },
+      {
+        id: 'upgrade',
+        kind: 'act',
+        optional: true,
+        title: '망루 강화',
+        target: () => slotRect(Math.max(0, built())),
+        text: () => `지은 망루를 다시 누르면 강화·판매 메뉴가 열립니다.\n「강화」로 한 단계 올려 보십시오. 이 스테이지는 ${this.stage.towerTierCap}단계까지 올릴 수 있습니다.`,
+        done: () => this.towers.some((t) => t != null && t.def.tier >= 2),
+      },
+      {
+        id: 'hero',
+        kind: 'act',
+        optional: true,
+        title: '장수 이동 · 주둔',
+        skipIf: () => !lead0,
+        target: () => {
+          const h = lead();
+          return h ? { x: h.pos.x - 30, y: h.pos.y - 62, w: 60, h: 76 } : null;
+        },
+        text: () => `주전 ${name}입니다. 장수를 누르면 선택되고 둘레에 교전 범위(원)가 보입니다.\n그다음 맵을 누르면 그 자리로 가서 주둔합니다. 길목으로 옮겨 보십시오.`,
+        done: () => {
+          const h = lead();
+          return !!h && !!post0 && Math.hypot(h.post.x - post0.x, h.post.y - post0.y) > 12;
+        },
+      },
+      {
+        id: 'card',
+        kind: 'info',
+        title: '장수 카드 · 스킬',
+        skipIf: () => !this.cards.length,
+        target: () => bounds(this.cards[0]?.bg),
+        text: () => '장수의 체력과 스킬 상태입니다.\n스킬 단추를 누르거나, 장수를 선택한 뒤 Q·W 키로 씁니다. 위쪽 「스킬 수동」을 누르면 자동 사용으로 바뀝니다.',
+      },
+      {
+        id: 'strat',
+        kind: 'info',
+        title: `계책 「${strat0?.def.name ?? ''}」`,
+        skipIf: () => !strat0,
+        target: () => bounds(strat0?.bg),
+        text: () => `카드를 누른 뒤 맵을 누르면 그 자리에 계책이 발동합니다(단축키 Z).\n쓰고 나면 재사용 대기 시간이 돌고, 조기 출진하면 대기 시간이 줄어듭니다.`,
+      },
+      {
+        id: 'scout',
+        kind: 'act',
+        title: '척후 패 · 출진',
+        target: flag,
+        text: () => '윗부분(斥)을 누르면 다음 웨이브의 적과 진격로를 미리 봅니다.\n준비가 끝나면 아래 「출진」 단추를 눌러 첫 웨이브를 시작하십시오.',
+        done: () => this.phase !== 'prep',
+      },
+      {
+        id: 'morale',
+        kind: 'info',
+        title: '황건 사기',
+        after: ['scout'],
+        trigger: () => this.morale.waves.length > 0 && this.now - (this.tele.waves[0]?.startT ?? this.now) >= 4,
+        target: () => ({ x: 488, y: 2, w: 404, h: 44 }),
+        text: () =>
+          `적을 빨리 쓰러뜨릴수록 웨이브의 사기가 꺾입니다. ${mr.shaken} 이하 동요, ${mr.confused} 이하 혼란, ${mr.collapse} 이하 붕괴 — 붕괴하면 적이 달아납니다.\n적이 본진에 닿으면 사기가 오릅니다.`,
+      },
+      {
+        id: 'speed',
+        kind: 'info',
+        title: '일시정지 · 배속',
+        after: ['morale'],
+        target: () => ({ x: W - 384, y: 6, w: 254, h: 36 }),
+        text: () => '「Ⅱ 일시정지」(스페이스)로 멈춘 채 생각하고, 배속으로 흐름을 빠르게 할 수 있습니다.\n「스킬 수동/자동」은 장수 스킬·계책 자동 사용 전환입니다.',
+      },
+      {
+        id: 'early',
+        kind: 'info',
+        title: '조기 출진',
+        after: ['speed'],
+        trigger: () => this.phase === 'waiting',
+        target: flag,
+        text: () => `다음 웨이브까지 ${r.waveWait}초를 기다립니다.\n그 전에 「출진」을 누르면 남은 1초당 ${r.earlyCallPerSec}금(최대 ${earlyMax}금)을 더 받습니다. 방어가 단단하면 앞당기십시오.`,
+      },
+      {
+        id: 'keys',
+        kind: 'info',
+        title: '조작 요약',
+        after: ['early', 'speed'],
+        text: () =>
+          '부지 클릭: 건설·강화·판매\n1: 주전 선택 → 맵 클릭: 이동\nQ·W: 장수 스킬   Z: 계책   D: 일기토 신청 창\n스페이스: 일시정지   ESC: 선택 취소\n새 적과 적장이 나타나면 그때 다시 알려 드리겠습니다.',
+      },
+      {
+        id: 'report',
+        kind: 'note',
+        title: '적 정보 카드',
+        after: ['scout'],
+        skipIf: () => !this.reports.enabled,
+        trigger: () => this.reports.busy,
+        at: () => ({ x: W - BUBBLE_W - 10, y: HUD_H + 10 }),
+        text: () => '처음 만난 적의 특징·약점입니다. 확인하면 도감에 등록됩니다.\n카드 왼쪽 아래 「다시 보지 않기」에 체크하면 앞으로 카드를 띄우지 않습니다(설정에서 다시 켬).',
+        done: () => !this.reports.busy,
+      },
+      {
+        id: 'duel',
+        kind: 'info',
+        title: '적장 출현 · 일기토',
+        after: ['scout'],
+        skipIf: () => !(this.stage.duels ?? 0),
+        trigger: () => this.duel.offers.length > 0,
+        target: () => {
+          const o = this.duel.offers[0];
+          return o ? { x: o.flag.x - 62, y: o.flag.y - 22, w: 124, h: 104 } : null;
+        },
+        text: () => {
+          const e = this.duel.offers[0]?.enemy;
+          return `적장 ${e?.def.name ?? ''}${e?.def.power != null ? `(무력 ${e.def.power})` : ''}이 나타났습니다. 머리 위 「⚔ 일기토 대기」 깃발이 표시입니다.\n적장이 장수의 교전 범위(원)에 들어오면 전투가 멈추고 일기토 신청 창이 뜹니다. 주전을 적장의 진로 앞에 세우십시오.`;
+        },
+      },
+      {
+        id: 'duelPick',
+        kind: 'note',
+        title: '일기토 신청',
+        after: ['duel'],
+        trigger: () => this.duel.picking,
+        at: () => ({ x: W / 2 - BUBBLE_W / 2, y: H - 196 }),
+        text: () =>
+          `「결투(타이밍)」: 합마다 좁아지는 고리가 표식에 겹치는 순간 스페이스·클릭. 「자동 결투」: 표시된 승률로 판정.\n${r.duel.pickSecs}초 안에 고르지 않으면 자동 결투입니다. 이기면 적장을 즉시 베고 적 사기가 크게 꺾입니다.`,
+        done: () => !this.duel.picking,
+      },
+    ];
+    this.tut = new Tutorial(
+      {
+        scene: this,
+        canBlock: () => !this.modal && !this.reports.busy && !this.duel.busy && this.phase !== 'over',
+        toast: (m, secs) => this.toast(m, secs),
+        bot: () => this.botMode,
+        avoid: () => {
+          if (!this.panel) return [];
+          const b = this.panel.getBounds();
+          return [{ x: b.x, y: b.y, w: b.width, h: b.height }];
+        },
+      },
+      steps,
+    );
+    this.closePanel();
   }
 
   private leak(e: Enemy) {
@@ -1837,6 +2043,8 @@ export class GameScene extends Phaser.Scene {
     this.closePanel();
     this.strat.cancel();
     this.scout.closeTip();
+    if (result !== 'quit') this.tut?.end();
+    this.tut = null;
     if (result === 'win' && !this.botMode) {
       // 경험치는 별 기록 전에 정산(첫 클리어 판정)
       this.xpLines = settleXp(this.gd, this.stage, this.loadout, starsFor(this.gd, this.lives), this.duelXp);

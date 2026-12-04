@@ -22,7 +22,7 @@ export interface SaveData {
   firsts: Record<string, true>;
   /** 스테이지 id → 마지막 편성 */
   loadouts: Record<string, Loadout>;
-  settings: { reportCards: boolean; difficulty: DifficultyId; lang: 'ko' | 'en'; /** 음량 단계 0~10 */ bgmVol: number; sfxVol: number; /** 켜기/끄기(끄면 음량 단계는 그대로 보존) */ bgmOn?: boolean; sfxOn?: boolean };
+  settings: { reportCards: boolean; difficulty: DifficultyId; lang: 'ko' | 'en'; /** 음량 단계 0~10 */ bgmVol: number; sfxVol: number; /** 켜기/끄기(끄면 음량 단계는 그대로 보존) */ bgmOn?: boolean; sfxOn?: boolean; /** 1-1 튜토리얼을 끝까지 봤거나 건너뜀(설정에서 다시 보기 = false) */ tutorialDone?: boolean };
   /** 새로 시작을 한 번이라도 눌렀는지(이어하기 표시) */
   started: boolean;
   /** 일기토 전리품 보유(loot.json 아이템 id) */
