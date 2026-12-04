@@ -7,6 +7,7 @@ import type { Telemetry } from '../game/telemetry';
 import type { GameData, Loadout } from '../types';
 import type { XpLine } from '../game/growth';
 import { loadSave } from '../game/save';
+import { itemIcon } from '../ui/itemIcons';
 
 type Summary = ReturnType<Telemetry['summary']>;
 
@@ -42,10 +43,7 @@ export class ResultScene extends Phaser.Scene {
         }
       }
     }
-    this.add
-      .text(W / 2, py + 226, rw.length ? `${rw.join(' · ')}   ·   보유 병장기 ${loadSave().armament}` : `보유 병장기 ${loadSave().armament}`, { fontFamily: FONT, fontSize: '14px', color: CSS.gold })
-      .setOrigin(0.5)
-      .setDepth(2);
+    this.rewardStrip(W / 2, py + 232, PW - 60, rw, loadSave().armament);
     // 핵심 수치 타일
     const kills = (s.enemyTypes as { killed: number }[]).reduce((t, x) => t + x.killed, 0);
     const mm = Math.floor(s.playSeconds / 60);
@@ -59,10 +57,10 @@ export class ResultScene extends Phaser.Scene {
     const TW = 200;
     tiles.forEach(([k, v], i) => {
       const tx = W / 2 - (TW * 4 + 18 * 3) / 2 + i * (TW + 18);
-      const ty = py + 260;
-      this.add.rectangle(tx, ty, TW, 92, C.ink2, 1).setOrigin(0).setStrokeStyle(1, C.gold, 0.45).setDepth(2);
-      this.add.text(tx + TW / 2, ty + 22, k, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5).setDepth(3);
-      this.add.text(tx + TW / 2, ty + 58, v, { fontFamily: FONT_TITLE, fontSize: '32px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3);
+      const ty = py + 272;
+      this.add.rectangle(tx, ty, TW, 80, C.ink2, 1).setOrigin(0).setStrokeStyle(1, C.gold, 0.45).setDepth(2);
+      this.add.text(tx + TW / 2, ty + 18, k, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5).setDepth(3);
+      this.add.text(tx + TW / 2, ty + 50, v, { fontFamily: FONT_TITLE, fontSize: '32px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3);
     });
 
     // 전공(戰功): 영웅별 피해·처치
@@ -114,5 +112,38 @@ export class ResultScene extends Phaser.Scene {
       this.scene.stop('game');
       this.scene.start('menu', win ? { from: params.stageId } : {});
     }, win ? 'gold' : 'ink');
+  }
+
+  /** 보상 줄: 항목마다 장비 아이콘 + 문구(전리품·병장기·장비 해금), 끝에 보유 병장기. 넘치면 축소 */
+  private rewardStrip(cx: number, cy: number, maxW: number, lines: string[], armament: number) {
+    const gd = this.registry.get('gameData') as GameData;
+    const items: { icon: string | null; text: string; hi: boolean }[] = lines.map((ln) => {
+      const loot = Object.entries(gd.loot?.items ?? {}).find(([, it]) => ln.includes(`「${it.name}」`));
+      if (loot) return { icon: loot[0], text: `전리품 「${loot[1].name}」 획득`, hi: true };
+      if (ln.startsWith('장비 해금')) return { icon: Object.keys(gd.gear.armors).map((a) => `armor_${a}`)[0] ?? null, text: '장비 해금 · 무기 단련 · 갑옷', hi: true };
+      if (ln.includes('병장기 +')) return { icon: 'armament', text: ln, hi: false };
+      return { icon: null, text: ln, hi: false };
+    });
+    items.push({ icon: 'armament', text: `보유 병장기 ${armament}`, hi: false });
+    const c = this.add.container(cx, cy).setDepth(2);
+    const IC = 34;
+    let x = 0;
+    const parts: { x: number; w: number; t: Phaser.GameObjects.Text; it: (typeof items)[number] }[] = [];
+    for (const it of items) {
+      const t = this.add.text(0, 0, it.text, { fontFamily: FONT, fontSize: '14px', color: it.hi ? CSS.paper : CSS.gold, fontStyle: it.hi ? 'bold' : 'normal' }).setOrigin(0, 0.5);
+      const w = (it.icon ? IC + 6 : 0) + t.width + 18;
+      parts.push({ x, w, t, it });
+      x += w + 8;
+    }
+    const total = x - 8;
+    for (const p of parts) {
+      const left = p.x - total / 2;
+      c.add(this.add.rectangle(left, 0, p.w, IC + 6, p.it.hi ? 0x3a2a14 : C.ink2, 0.9).setOrigin(0, 0.5).setStrokeStyle(1, p.it.hi ? C.goldHi : C.gold, p.it.hi ? 0.9 : 0.4));
+      const ic = p.it.icon ? itemIcon(this, left + 4 + IC / 2, 0, p.it.icon, IC, { frame: false }) : null;
+      if (ic) c.add(ic);
+      p.t.setX(ic ? left + IC + 10 : left + 9);
+      c.add(p.t);
+    }
+    if (total > maxW) c.setScale(maxW / total);
   }
 }

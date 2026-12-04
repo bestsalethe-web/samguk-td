@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import type { GameData, LootSlot } from '../types';
 import { C, CSS, FONT, FONT_TITLE, UiButton, frame } from './theme';
 import { Modal } from './modal';
+import { itemIcon } from './itemIcons';
 import { equipLoot, heroLoot, ownedLoot } from '../game/loot';
 import { loadSave } from '../game/save';
 
@@ -43,10 +44,12 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
       sc.add.rectangle(cx, cy, cw, 92, v ? 0x3a2a14 : C.ink2, 0.92).setOrigin(0).setStrokeStyle(1.5, v ? C.goldHi : C.gold, v ? 0.95 : 0.4);
       sc.add.text(cx + 12, cy + 10, gd.loot.slots[slot], { fontFamily: FONT, fontSize: '12px', color: CSS.mute, fontStyle: 'bold' });
       if (v) {
-        sc.add.rectangle(cx + 38, cy + 56, 44, 44, C.verm).setStrokeStyle(2, C.goldHi).setAngle(-6);
-        sc.add.text(cx + 38, cy + 56, v.item.hanja, { fontFamily: FONT_TITLE, fontSize: '28px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setAngle(-6);
-        sc.add.text(cx + 70, cy + 40, v.item.name, { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.gold, fontStyle: 'bold', wordWrap: { width: cw - 80 } });
-        sc.add.text(cx + 70, cy + 64, v.item.desc, { fontFamily: FONT, fontSize: '12px', color: CSS.jade, wordWrap: { width: cw - 80 } });
+        if (!itemIcon(sc, cx + 38, cy + 54, v.id, 56, { active: true })) {
+          sc.add.rectangle(cx + 38, cy + 56, 44, 44, C.verm).setStrokeStyle(2, C.goldHi).setAngle(-6);
+          sc.add.text(cx + 38, cy + 56, v.item.hanja, { fontFamily: FONT_TITLE, fontSize: '28px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setAngle(-6);
+        }
+        sc.add.text(cx + 74, cy + 40, v.item.name, { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.gold, fontStyle: 'bold', wordWrap: { width: cw - 84 } });
+        sc.add.text(cx + 74, cy + 64, v.item.desc, { fontFamily: FONT, fontSize: '12px', color: CSS.jade, wordWrap: { width: cw - 84 } });
       } else {
         const lockArmor = slot === 'armor' && o.armorTaken;
         sc.add.text(cx + cw / 2, cy + 54, lockArmor ? `${o.armorTaken} 착용 중` : '비어 있음', { fontFamily: FONT, fontSize: '14px', color: CSS.mute }).setOrigin(0.5);
@@ -63,8 +66,12 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
       const wearer = rec?.hero ?? null;
       const leader = gd.enemies[item.leader]?.name ?? item.leader;
       sc.add.rectangle(px + 30, ry, PW - 60, 62, have ? C.ink2 : 0x14110d, 0.9).setOrigin(0).setStrokeStyle(1, C.gold, have ? 0.5 : 0.2);
-      sc.add.rectangle(px + 62, ry + 31, 40, 40, have ? C.verm : C.ink3).setStrokeStyle(1.5, have ? C.goldHi : 0x5a5040).setAngle(-6);
-      sc.add.text(px + 62, ry + 31, have ? item.hanja : '?', { fontFamily: FONT_TITLE, fontSize: '24px', color: have ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setAngle(-6);
+      if (itemIcon(sc, px + 62, ry + 31, id, 52, { dim: !have, active: !!wearer })) {
+        if (!have) sc.add.text(px + 62, ry + 31, '?', { fontFamily: FONT_TITLE, fontSize: '22px', color: CSS.mute, fontStyle: 'bold' }).setOrigin(0.5);
+      } else {
+        sc.add.rectangle(px + 62, ry + 31, 40, 40, have ? C.verm : C.ink3).setStrokeStyle(1.5, have ? C.goldHi : 0x5a5040).setAngle(-6);
+        sc.add.text(px + 62, ry + 31, have ? item.hanja : '?', { fontFamily: FONT_TITLE, fontSize: '24px', color: have ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setAngle(-6);
+      }
       sc.add.text(px + 96, ry + 10, have ? `${item.name}  ·  ${gd.loot.slots[item.slot]}` : `??? · ${gd.loot.slots[item.slot]}`, { fontFamily: FONT_TITLE, fontSize: '17px', color: have ? CSS.paper : CSS.mute, fontStyle: 'bold' });
       sc.add.text(px + 96, ry + 36, have ? `${item.desc}  —  ${item.lore}` : `적장 ${leader}${withJosa(leader)}의 일기토에서 승리하면 획득`, { fontFamily: FONT, fontSize: '12px', color: have ? CSS.jade : CSS.mute });
       if (!have) return;
@@ -76,13 +83,13 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
         equipLoot(gd, id, onThis ? null : heroId);
         o.onChange();
         rebuild();
-      }, { origin: 'right', size: 13, depth: 5, tone: onThis ? 'jade' : 'gold' });
+      }, { origin: 'right', size: 13, depth: 9, tone: onThis ? 'jade' : 'gold' });
       if (armorLock) {
         b.setEnabled(false);
         sc.add.text(px + PW - 40, ry + 56, `${o.armorTaken} 해제 후 장착`, { fontFamily: FONT, fontSize: '11px', color: CSS.verm }).setOrigin(1, 0.5);
       }
     });
-    new UiButton(sc, W / 2, py + PH - 34, 160, 40, '닫기', () => m.close(), { size: 15, depth: 5 });
+    new UiButton(sc, W / 2, py + PH - 34, 160, 40, '닫기', () => m.close(), { size: 15, depth: 9 });
   };
   const rebuild = () => {
     m.close();

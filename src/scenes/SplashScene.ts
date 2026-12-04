@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { preloadSfx } from '../game/audio';
 import { loadSave } from '../game/save';
+import { preloadItemIcons } from '../ui/itemIcons';
 
 const W = 1280;
 const H = 720;
@@ -19,6 +20,8 @@ export class SplashScene extends Phaser.Scene {
     this.load.image('title_bg', 'ui/title_bg.jpg');
     // 효과음은 작아서 여기서 한꺼번에 받음(BGM은 장면별 지연 로드)
     preloadSfx(this);
+    // 장비 아이콘(무기·갑옷·전리품·병장기, 8장 × 128px)
+    preloadItemIcons(this);
   }
 
   create() {
