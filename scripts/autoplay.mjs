@@ -34,7 +34,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.error('pageerror', e.message));
 await page.goto(`http://localhost:${PORT}/`);
-await page.waitForFunction(() => window.__game && window.__game.scene.isActive('menu'));
+await page.waitForFunction(() => window.__game && (window.__game.scene.isActive('title') || window.__game.scene.isActive('menu')));
 
 const results = {};
 for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {

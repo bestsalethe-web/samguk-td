@@ -57,7 +57,7 @@ export class CodexScene extends Phaser.Scene {
         bg.on('pointerdown', () => this.show(gd, k));
       }
     });
-    new UiButton(this, 28, H - 40, 220, 42, '← 스테이지 선택 (ESC)', () => this.scene.start('menu'), { origin: 'left', size: 16, depth: 5 });
+    new UiButton(this, 28, H - 40, 220, 42, '← 돌아가기 (ESC)', () => this.scene.start('menu'), { origin: 'left', size: 16, depth: 5 });
     this.input.keyboard?.on('keydown-ESC', () => (this.detail ? this.close() : this.scene.start('menu')));
   }
 

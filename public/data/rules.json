@@ -79,5 +79,23 @@
     "loseAtkBuff": 0.3,
     "loseAtkSecs": 3
   },
-  "_duel": "일기토(기획안 3-6). 무력차(보정)=영웅 무력-적장 무력, 상한 mightDiffCap(1장 8). 4합 목표 5점(무력차≥10이면 3합 4점), 퍼펙트 2점·굿 1점·미스 0점, 만점 대승. 퍼펙트창(ms)=perfectBase+perfectPerMight×무력차, 40~140. 기획안 perfectBase는 80이나 승률 시뮬레이션(npm run sim:duel, 보통 입력 가정 87%)이 기준 55~75%를 넘어 60으로 조정(평균 73%). 판정창은 링이 표식과 겹치는 순간 기준 앞뒤 절반씩(퍼펙트창 92ms = ±46ms), 굿창은 퍼펙트의 goodMult배. 자동 결투 승률=autoBase+autoPerMight×무력차(10~90%). 링 수축 시간 ringSecs(초)는 추정. 신청 깃발은 적장 등장부터 표시되고, 마감 offerSecs(8초)는 적장이 출전 영웅 armRange(160px, 추정) 안에 처음 들어온 순간부터 셈. 스테이지 횟수는 stages/*.json의 duels"
+  "_duel": "일기토(기획안 3-6). 무력차(보정)=영웅 무력-적장 무력, 상한 mightDiffCap(1장 8). 4합 목표 5점(무력차≥10이면 3합 4점), 퍼펙트 2점·굿 1점·미스 0점, 만점 대승. 퍼펙트창(ms)=perfectBase+perfectPerMight×무력차, 40~140. 기획안 perfectBase는 80이나 승률 시뮬레이션(npm run sim:duel, 보통 입력 가정 87%)이 기준 55~75%를 넘어 60으로 조정(평균 73%). 판정창은 링이 표식과 겹치는 순간 기준 앞뒤 절반씩(퍼펙트창 92ms = ±46ms), 굿창은 퍼펙트의 goodMult배. 자동 결투 승률=autoBase+autoPerMight×무력차(10~90%). 링 수축 시간 ringSecs(초)는 추정. 신청 깃발은 적장 등장부터 표시되고, 마감 offerSecs(8초)는 적장이 출전 영웅 armRange(160px, 추정) 안에 처음 들어온 순간부터 셈. 스테이지 횟수는 stages/*.json의 duels",
+  "difficulty": {
+    "easy": {
+      "name": "입문",
+      "enemyHp": 0.8,
+      "enemyAtk": 0.85
+    },
+    "normal": {
+      "name": "보통",
+      "enemyHp": 1.0,
+      "enemyAtk": 1.0
+    },
+    "hard": {
+      "name": "어려움",
+      "enemyHp": 1.15,
+      "enemyAtk": 1.1
+    }
+  },
+  "_difficulty": "난이도 배율(타이틀·천하 지도·설정에서 선택). enemyHp=적 HP 배율(잡병·적장·보스 전부), enemyAtk=적 근접·원거리 공격 배율. 보통은 1.0 고정(기존 밸런스 그대로). 보상·경험치는 난이도와 무관"
 }

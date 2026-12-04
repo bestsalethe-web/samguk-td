@@ -355,6 +355,16 @@ export interface Rules {
   intel?: { grade1: { family: string; minTier: number }; grade2: { family: string; minTier: number } };
   morale: MoraleRules;
   duel: DuelRules;
+  /** 난이도 배율(입문·보통·어려움). 보통 = 1.0 */
+  difficulty?: Record<string, DifficultyDef>;
+}
+
+export interface DifficultyDef {
+  name: string;
+  /** 적 HP 배율 */
+  enemyHp: number;
+  /** 적 공격(근접·원거리) 배율 */
+  enemyAtk: number;
 }
 
 export interface GameData {

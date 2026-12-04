@@ -21,11 +21,15 @@ export interface SaveData {
   firsts: Record<string, true>;
   /** 스테이지 id → 마지막 편성 */
   loadouts: Record<string, Loadout>;
-  settings: { reportCards: boolean };
+  settings: { reportCards: boolean; difficulty: DifficultyId; lang: 'ko' | 'en' };
+  /** 새로 시작을 한 번이라도 눌렀는지(이어하기 표시) */
+  started: boolean;
 }
 
+export type DifficultyId = 'easy' | 'normal' | 'hard';
+
 function fresh(): SaveData {
-  return { v: VERSION, stars: {}, codex: {}, armament: 0, forge: {}, armors: {}, firsts: {}, loadouts: {}, settings: { reportCards: true } };
+  return { v: VERSION, stars: {}, codex: {}, armament: 0, forge: {}, armors: {}, firsts: {}, loadouts: {}, settings: { reportCards: true, difficulty: 'normal', lang: 'ko' }, started: false };
 }
 
 let cache: SaveData | null = null;
@@ -53,6 +57,21 @@ export function writeSave() {
   } catch {
     /* 저장 불가(사생활 보호 모드 등): 이번 세션만 유지 */
   }
+}
+
+/** 이어할 진행이 있는지 */
+export function hasProgress(): boolean {
+  const s = loadSave();
+  return s.started || Object.keys(s.stars).length > 0;
+}
+
+/** 새로 시작: 진행 초기화 + 난이도 지정(설정 중 보고 카드·언어는 유지) */
+export function newGame(diff: DifficultyId) {
+  const keep = loadSave().settings;
+  cache = fresh();
+  cache.settings = { ...keep, difficulty: diff };
+  cache.started = true;
+  writeSave();
 }
 
 export function resetSave() {
