@@ -102,7 +102,7 @@
     "next": "barracks_3",
     "damageType": "physical",
     "image": "sprites/towers/barracks_2.png",
-    "soldierSprite": "sprites/units/militia.json"
+    "soldierSprite": "sprites/units/soldier_regular.json"
   },
   "barracks_3": {
     "family": "barracks",
@@ -146,7 +146,7 @@
       ]
     },
     "image": "sprites/towers/barracks_3.png",
-    "soldierSprite": "sprites/units/militia.json"
+    "soldierSprite": "sprites/units/soldier_spear.json"
   },
   "mage_1": {
     "family": "mage",
