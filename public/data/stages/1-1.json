@@ -1,7 +1,8 @@
 {
  "id": "1-1",
  "name": "탁현 의병",
- "note": "원본 웨이브(ch1_game_data.json). 영웅·일기토 미구현 → 타워 피해 배율 ×2.0 임시 보정",
+ "note": "원본 웨이브(ch1_game_data.json). 영웅·일기토 미구현 → 타워 피해 배율 ×2.3 임시 보정",
+ "heroStandInDamageMult": 2.3,
  "startGold": 250,
  "lives": 20,
  "towerTierCap": 2,

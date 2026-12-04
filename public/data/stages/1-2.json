@@ -1,9 +1,9 @@
 {
  "id": "1-2",
  "name": "청주 구원",
- "note": "경로 2개. 원본 웨이브. 공성 타워·영웅·원군 미구현 → 피해 배율 ×2.5 임시 보정",
- "heroStandInDamageMult": 2.5,
- "_heroStandInDamageMult": "1-2 전용 임시 보정: 영웅 비중 46% + 공성 타워·장비 원군 미구현분. 2.0에서 자동 플레이 패배(W3·W5 이탈) 확인 후 상향",
+ "note": "경로 2개. 원본 웨이브. 공성 타워·영웅·원군 미구현 → 피해 배율 ×2.8 임시 보정",
+ "heroStandInDamageMult": 2.8,
+ "_heroStandInDamageMult": "1-2 전용 임시 보정. 2.0 자동 플레이 패배 → 2.5 → 플레이 피드백(난이도 조금 높음)으로 2.8",
  "startGold": 250,
  "lives": 20,
  "towerTierCap": 3,
