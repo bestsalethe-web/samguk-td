@@ -34,7 +34,7 @@ export const CHAPTERS: Chapter[] = [
     years: '184',
     nodes: [
       { id: '1-1', name: '탁현 의병', place: '탁현 涿縣', year: '184', x: 774, y: 124, playable: true, story: '복사꽃 아래 의형제를 맺은 세 사람. 모은 의병 오백으로 마을로 몰려오는 황건 잡병을 막는다.' },
-      { id: '1-2', name: '청주 구원', place: '청주 靑州', year: '184', x: 872, y: 244, playable: true, story: '포위된 청주성의 구원 요청. 두 갈래로 밀려드는 황건군 사이에서 장비의 원군이 달려온다.' },
+      { id: '1-2', name: '청주 구원', place: '청주 靑州', year: '184', x: 872, y: 244, playable: true, story: '포위된 청주성의 구원 요청. 두 갈래로 밀려드는 황건군을 막는 동안 남은 형제가 원군으로 달려온다.' },
       { id: '1-3', name: '광종 결전', place: '광종 廣宗', year: '184', x: 732, y: 206, playable: true, labelBelow: true, story: '황건의 근거지 광종. 요술을 부리는 대현량사 장각과의 마지막 결전.', boss: '장각' },
     ],
   },

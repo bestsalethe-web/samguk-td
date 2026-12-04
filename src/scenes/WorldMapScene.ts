@@ -8,6 +8,7 @@ import { stageXpLog } from '../game/growth';
 import { ALL_NODES, CHAPTERS, chapterOf, currentNode, nodeState, type CampaignNode, type NodeState } from '../game/campaign';
 import { devUnlock, loadSave } from '../game/save';
 import { currentDiff, diffDef } from '../game/difficulty';
+import { deployHeroes, leadDeploy, restBrothers } from '../game/deploy';
 
 const W = 1280;
 const H = 720;
@@ -204,6 +205,24 @@ export class WorldMapScene extends Phaser.Scene {
       this.select(n);
     });
     return { n, st, ring, label };
+  }
+
+  /** 출전 영웅 표시: 주전 제도면 스테이지 출전 인원(deploy.count)대로, 남은 형제는 원군·합류로 */
+  private rosterText(stage: GameData['stages'][number]): string {
+    const nm = (id: string) => this.gd.heroes[id]?.name ?? id;
+    const d = stage.deploy;
+    if (!d) return (stage.heroes ?? []).map(nm).join(' · ') || '-';
+    const ld = leadDeploy(this.gd, stage);
+    if (!ld) return d.count === 1 ? '주전 단독' : `주전 포함 ${d.count}명`;
+    const heroes = deployHeroes(this.gd, stage, ld.lead, loadSave().loadouts[stage.id]?.heroes);
+    const rest = restBrothers(this.gd, heroes);
+    const tail = rest.length && d.reinforce ? ` +${rest.map(nm).join('·')} 원군` : rest.length && d.lateJoin ? ` +${rest.map(nm).join('·')} 합류` : '';
+    return (heroes.length === 1 ? `${nm(heroes[0])} 단독` : heroes.map(nm).join(' · ')) + tail;
+  }
+
+  /** 시작 금: 단독 출전이면 단기 보정(soloGold) 포함 — 전투 시작 금과 같게 */
+  private startGoldOf(stage: GameData['stages'][number]): number {
+    return stage.startGold + (stage.deploy?.count === 1 ? (this.gd.heroRules.lead?.soloGold ?? 0) : 0);
   }
 
   // ───────────────────────── 3형제 군 ─────────────────────────
@@ -437,8 +456,8 @@ export class WorldMapScene extends Phaser.Scene {
       y += 104;
       const facts: [string, string][] = [
         ['웨이브', `${stage.waves.length}`],
-        ['시작 금 · 생명', `${stage.startGold} · ${stage.lives}`],
-        ['출전 영웅', (stage.heroes ?? []).map((h) => this.gd.heroes[h]?.name ?? h).join(' · ') || '-'],
+        ['시작 금 · 생명', `${this.startGoldOf(stage)} · ${stage.lives}`],
+        ['출전 영웅', this.rosterText(stage)],
         ['적장', n.boss ? `${n.boss} (보스)` : stage.duels ? '있음 · 일기토' : '-'],
         ['최고 기록', (sv.stars[n.id] ?? 0) > 0 ? '★'.repeat(sv.stars[n.id]) + '☆'.repeat(3 - sv.stars[n.id]) : '미클리어'],
       ];
