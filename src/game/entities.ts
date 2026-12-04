@@ -278,7 +278,7 @@ export class Enemy {
   }
 }
 
-const ENEMY_COLORS: Record<string, number> = {
+export const ENEMY_COLORS: Record<string, number> = {
   yellow_turban: 0xd9c45a,
   yt_brute: 0xc98b3a,
   taoist: 0x9b7fd1,
@@ -405,6 +405,8 @@ export class Tower implements DamageSource {
   readonly sourceKind = 'tower' as const;
   hasteT = 0; // 유비 격문: 공속 증가
   hastePct = 0;
+  /** 장각 낙뢰: 기능 정지 남은 시간 */
+  stunT = 0;
   readonly slot: number;
   readonly pos: Pt;
   key: string;

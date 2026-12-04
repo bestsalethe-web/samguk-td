@@ -1,0 +1,182 @@
+// 진행 저장(브라우저 localStorage). 도감·병장기·무기 단련·갑옷·스테이지 별·마지막 편성·설정
+// 검토안 v0.2 권고대로 버전 필드(v)를 둬서 이후 구조 변경 시 이관 가능하게 함
+import type { GameData, Loadout, StageDef } from '../types';
+
+const KEY = 'samguk_td_save';
+const VERSION = 1;
+
+export interface SaveData {
+  v: number;
+  /** 스테이지 id → 최고 별(1~3) */
+  stars: Record<string, number>;
+  /** 도감 등록 적 */
+  codex: Record<string, true>;
+  /** 병장기 보유량 */
+  armament: number;
+  /** 영웅 id → 무기 단련 단계(0~) */
+  forge: Record<string, number>;
+  /** 갑옷 id → 보유 수 */
+  armors: Record<string, number>;
+  /** 첫 회 보상 기록(firstClear:1-1, threeStar:1-1, leaderKill:deng_mao, duelPerfect:deng_mao) */
+  firsts: Record<string, true>;
+  /** 스테이지 id → 마지막 편성 */
+  loadouts: Record<string, Loadout>;
+  settings: { reportCards: boolean };
+}
+
+function fresh(): SaveData {
+  return { v: VERSION, stars: {}, codex: {}, armament: 0, forge: {}, armors: {}, firsts: {}, loadouts: {}, settings: { reportCards: true } };
+}
+
+let cache: SaveData | null = null;
+
+export function loadSave(): SaveData {
+  if (cache) return cache;
+  let s = fresh();
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const p = JSON.parse(raw) as Partial<SaveData>;
+      s = { ...s, ...p, settings: { ...s.settings, ...(p.settings ?? {}) }, v: VERSION };
+    }
+  } catch {
+    /* 저장소 없음·손상: 새로 시작 */
+  }
+  cache = s;
+  return s;
+}
+
+export function writeSave() {
+  if (!cache) return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify(cache));
+  } catch {
+    /* 저장 불가(사생활 보호 모드 등): 이번 세션만 유지 */
+  }
+}
+
+export function resetSave() {
+  cache = fresh();
+  writeSave();
+}
+
+/** 장비(무기 단련·찰갑) 해금 여부: gear.unlockAfter 스테이지 클리어 */
+export function gearUnlocked(gd: GameData): boolean {
+  return (loadSave().stars[gd.gear.unlockAfter] ?? 0) > 0;
+}
+
+/** 첫 회 보상 지급. 이미 받았으면 0 */
+export function grantFirst(key: string, amount: number): number {
+  const s = loadSave();
+  if (s.firsts[key] || amount <= 0) return 0;
+  s.firsts[key] = true;
+  s.armament += amount;
+  writeSave();
+  return amount;
+}
+
+export function starsFor(gd: GameData, lives: number): number {
+  const st = gd.gear.stars;
+  return lives >= st.three ? 3 : lives >= st.two ? 2 : 1;
+}
+
+/** 승리 정산: 별 기록 + 첫 클리어·3성 병장기 + 해금 스테이지면 갑옷 지급. 반환: 받은 보상 문구 */
+export function settleWin(gd: GameData, stage: StageDef, lives: number): { stars: number; lines: string[]; armament: number } {
+  const s = loadSave();
+  const stars = starsFor(gd, lives);
+  const lines: string[] = [];
+  let got = 0;
+  if (stage.test) return { stars, lines, armament: 0 };
+  const wasUnlocked = gearUnlocked(gd);
+  s.stars[stage.id] = Math.max(s.stars[stage.id] ?? 0, stars);
+  const fc = grantFirst(`firstClear:${stage.id}`, gd.gear.rewards.firstClear);
+  if (fc) lines.push(`첫 클리어 병장기 +${fc}`);
+  got += fc;
+  if (stars >= 3) {
+    const ts = grantFirst(`threeStar:${stage.id}`, gd.gear.rewards.threeStar);
+    if (ts) lines.push(`3성 첫 달성 병장기 +${ts}`);
+    got += ts;
+  }
+  if (!wasUnlocked && gearUnlocked(gd)) {
+    for (const [id, a] of Object.entries(gd.gear.armors)) s.armors[id] = Math.max(s.armors[id] ?? 0, a.count);
+    lines.push(`장비 해금: 무기 단련 1단계 · ${Object.values(gd.gear.armors).map((a) => a.name).join('·')} 획득 (출진 준비에서 장착)`);
+  }
+  writeSave();
+  return { stars, lines, armament: got };
+}
+
+/** 단련 비용(다음 단계). 최대면 null */
+export function forgeCost(gd: GameData, hero: string): number | null {
+  const w = gd.gear.weapons[hero];
+  const lv = loadSave().forge[hero] ?? 0;
+  return w && lv < w.levels.length ? w.levels[lv].cost : null;
+}
+
+export function forge(gd: GameData, hero: string): boolean {
+  const s = loadSave();
+  const cost = forgeCost(gd, hero);
+  if (cost == null || s.armament < cost || !gearUnlocked(gd)) return false;
+  s.armament -= cost;
+  s.forge[hero] = (s.forge[hero] ?? 0) + 1;
+  writeSave();
+  return true;
+}
+
+/** 단련 초기화: 무료, 100% 환급(기획안 8-5) */
+export function resetForge(gd: GameData): number {
+  const s = loadSave();
+  let back = 0;
+  for (const [hero, lv] of Object.entries(s.forge)) {
+    const w = gd.gear.weapons[hero];
+    if (!w) continue;
+    for (let k = 0; k < lv; k++) back += w.levels[k]?.cost ?? 0;
+  }
+  s.forge = {};
+  s.armament += back;
+  writeSave();
+  return back;
+}
+
+/** 도감 등록. 새로 등록했으면 true */
+export function registerCodex(key: string): boolean {
+  const s = loadSave();
+  if (s.codex[key]) return false;
+  s.codex[key] = true;
+  writeSave();
+  return true;
+}
+
+/** 테스트용: URL ?unlockall=1 → 장비 해금 + 병장기 9 + 찰갑 1 */
+export function devUnlock(gd: GameData) {
+  const s = loadSave();
+  if (!gearUnlocked(gd)) s.stars[gd.gear.unlockAfter] = Math.max(1, s.stars[gd.gear.unlockAfter] ?? 0);
+  for (const [id, a] of Object.entries(gd.gear.armors)) s.armors[id] = Math.max(s.armors[id] ?? 0, a.count);
+  s.armament = Math.max(s.armament, 9);
+  writeSave();
+}
+
+/** 편성 기본값: 마지막 편성(유효할 때) → 스테이지 기본(heroes, 쓸 수 있는 계책 전부) */
+export function defaultLoadout(gd: GameData, stage: StageDef): Loadout {
+  const pool = stage.heroPool ?? stage.heroes ?? [];
+  const base: Loadout = {
+    heroes: [...(stage.heroes ?? [])],
+    stratagems: (stage.stratagems ?? []).filter((id) => gd.stratagems[id]?.implemented).slice(0, gd.stratagemSlots),
+    armor: {},
+  };
+  const last = loadSave().loadouts[stage.id];
+  if (!last) return base;
+  const heroesOk = stage.heroPool ? last.heroes.length === (stage.heroes?.length ?? 2) && last.heroes.every((h) => pool.includes(h)) : false;
+  const heroes = heroesOk ? [...last.heroes] : base.heroes;
+  const strat = last.stratagems.filter((id) => (stage.stratagems ?? []).includes(id) && gd.stratagems[id]?.implemented);
+  const armor: Record<string, string> = {};
+  if (stage.gear && gearUnlocked(gd)) {
+    const used: Record<string, number> = {};
+    for (const [h, a] of Object.entries(last.armor ?? {})) {
+      if (!heroes.includes(h) || !gd.gear.armors[a]) continue;
+      if ((used[a] ?? 0) >= (loadSave().armors[a] ?? 0)) continue;
+      used[a] = (used[a] ?? 0) + 1;
+      armor[h] = a;
+    }
+  }
+  return { heroes, stratagems: strat.length ? strat : base.stratagems, armor };
+}

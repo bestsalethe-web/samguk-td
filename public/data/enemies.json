@@ -13,6 +13,19 @@
     "meleeMax": 4,
     "meleeInterval": 1.0,
     "morale": "하",
+    "report": {
+      "basic": true,
+      "traits": [
+        "가장 흔한 황건 병사, 체력 35",
+        "빠르게(이속 70) 떼로 몰려옴",
+        "사기 저항 하: 혼란·붕괴 때 먼저 도주"
+      ],
+      "weak": [
+        "archer",
+        "siege"
+      ],
+      "history": "정사: 184년 장각을 따라 봉기한 태평도 신도. 누런 두건을 둘러 「황건」이라 불렸다(후한서)."
+    },
     "sprite": "sprites/units/yellow_turban.json"
   },
   "yt_brute": {
@@ -29,6 +42,18 @@
     "meleeInterval": 1.2,
     "vsSoldierMult": 1.5,
     "morale": "중",
+    "report": {
+      "traits": [
+        "체력 160, 물리 방어 20%",
+        "병사와 싸우면 공격 1.5배",
+        "느리지만(이속 50) 병영 전열을 무너뜨림"
+      ],
+      "weak": [
+        "mage",
+        "siege"
+      ],
+      "history": "게임 창작 병종. 황건군 가운데 힘센 장정을 모은 돌격대로 설정."
+    },
     "sprite": "sprites/units/yt_brute.json"
   },
   "taoist": {
@@ -48,6 +73,18 @@
       "perSec": 8
     },
     "morale": "중",
+    "report": {
+      "traits": [
+        "주변 100px 적 체력 초당 8 회복",
+        "술법 저항 50%: 책사 타워 피해 절반",
+        "사기 저항 중"
+      ],
+      "weak": [
+        "archer",
+        "barracks"
+      ],
+      "history": "정사: 태평도는 부적을 태운 물(부수)로 병을 고친다며 신도를 모았다(후한서 황보숭전)."
+    },
     "sprite": "sprites/units/taoist.json"
   },
   "yt_slinger": {
@@ -66,6 +103,18 @@
       "range": 120
     },
     "morale": "하",
+    "report": {
+      "traits": [
+        "사거리 120에서 돌을 던짐",
+        "병사·영웅·의용병을 원거리 공격",
+        "타워는 공격하지 못함, 체력 50"
+      ],
+      "weak": [
+        "archer",
+        "siege"
+      ],
+      "history": "게임 창작 병종. 투석(돌팔매)은 한대 보병의 보조 무기로 쓰였다."
+    },
     "sprite": "sprites/units/yt_slinger.json"
   },
   "yt_raider": {
@@ -83,6 +132,18 @@
     "breakBlockAfter": 3,
     "cavalry": true,
     "morale": "중",
+    "report": {
+      "traits": [
+        "기병, 이속 110",
+        "병사에게 3초 막히면 뚫고 지나감",
+        "창병 진영(병영 3단계)이 추가 피해"
+      ],
+      "weak": [
+        "barracks",
+        "archer"
+      ],
+      "history": "게임 창작 병종. 황건군에 합류한 도적 기마대로 설정."
+    },
     "sprite": "sprites/units/yt_raider.json"
   },
   "yt_drummer": {
@@ -104,6 +165,18 @@
       "pct": 0.1
     },
     "_speedAura": "기획안 6-2 「주변 적 이속 +10%」. 반경 100px은 추정(도사 회복 오라 반경 준용), 중첩 없음",
+    "report": {
+      "traits": [
+        "살아 있는 동안 웨이브 사기 초당 +1",
+        "주변 적 이속 +10%",
+        "체력 150, 우선 처치 대상"
+      ],
+      "weak": [
+        "archer",
+        "siege"
+      ],
+      "history": "게임 창작 병종. 북소리로 진군과 사기를 이끄는 군악대."
+    },
     "sprite": "sprites/units/yt_drummer.json"
   },
   "yt_shield": {
@@ -120,6 +193,17 @@
     "meleeInterval": 1.0,
     "archerReduction": 0.3,
     "morale": "중",
+    "report": {
+      "traits": [
+        "체력 220, 물리 방어 40%",
+        "나무 방패: 궁병 피해 30% 추가 감소",
+        "술법은 방어 무시"
+      ],
+      "weak": [
+        "mage"
+      ],
+      "history": "게임 창작 병종. 나무 방패(목패)로 화살을 막는 전열."
+    },
     "sprite": "sprites/units/yt_shield.json"
   },
   "talisman_ghost": {
@@ -138,6 +222,17 @@
     "flying": true,
     "category": "공중",
     "_flying": "공중: 병사·영웅 길막기 불가, 공성 공격 불가(궁병·책사만 공격). 스테이지 airPaths 경로로만 이동",
+    "report": {
+      "traits": [
+        "공중 유닛: 병영·영웅이 막지 못함",
+        "공성 타워 공격 불가, 술법 저항 80%",
+        "사기 면역(도주 안 함)"
+      ],
+      "weak": [
+        "archer"
+      ],
+      "history": "연의 창작 요소. 연의에서 장각 형제는 요술로 바람과 귀병을 불렀다고 묘사된다."
+    },
     "sprite": "sprites/units/talisman_ghost.json"
   },
   "deng_mao": {
@@ -155,6 +250,18 @@
     "morale": "지휘관",
     "power": 55,
     "moraleRegen": 0.5,
+    "report": {
+      "traits": [
+        "무력 55 · 체력 600",
+        "살아 있는 동안 웨이브 사기 초당 +0.5",
+        "처치 시 사기 -30, 일기토 승리 시 -40"
+      ],
+      "weak": [
+        "archer",
+        "barracks"
+      ],
+      "history": "연의: 탁군을 침범했다가 장비의 장팔사모에 찔려 전사(연의 1회, 정사 기록 없음)."
+    },
     "sprite": "sprites/units/deng_mao.json"
   },
   "cheng_yuanzhi": {
@@ -172,6 +279,18 @@
     "morale": "지휘관",
     "power": 62,
     "moraleRegen": 0.5,
+    "report": {
+      "traits": [
+        "무력 62 · 체력 900",
+        "살아 있는 동안 웨이브 사기 초당 +0.5",
+        "처치 시 사기 -30, 일기토 승리 시 -40"
+      ],
+      "weak": [
+        "archer",
+        "siege"
+      ],
+      "history": "연의: 등무와 함께 황건 5만을 이끌다 관우의 청룡언월도에 베였다(연의 1회, 정사 기록 없음)."
+    },
     "sprite": "sprites/units/cheng_yuanzhi.json"
   },
   "zhang_bao": {
@@ -194,6 +313,18 @@
       "pct": 0.1
     },
     "_guardAura": "기획안 6-2: 반경 120px 적(장보 자신 제외) 받는 피해 -10%",
+    "report": {
+      "traits": [
+        "무력 72 · 체력 1,600",
+        "주변 120px 적 받는 피해 -10%",
+        "처치 시 사기 -30, 일기토 승리 시 -40"
+      ],
+      "weak": [
+        "mage",
+        "siege"
+      ],
+      "history": "정사: 장각의 동생 「지공장군」. 하곡양에서 황보숭에게 패해 죽었다(후한서)."
+    },
     "sprite": "sprites/units/zhang_bao.json"
   },
   "zhang_jiao": {
@@ -209,10 +340,41 @@
     "meleeMax": 30,
     "meleeInterval": 1.0,
     "morale": "면역",
+    "report": {
+      "traits": [
+        "부적 망령 소환(20초마다 4기)",
+        "천공장군 낙뢰: 타워 1기 8초 정지",
+        "체력 30% 이하 「황천당립」: 전 적 체력 20% 회복(1회)"
+      ],
+      "weak": [
+        "archer",
+        "mage"
+      ],
+      "history": "정사: 「대현량사」·「천공장군」을 자칭. 184년 광종에서 병사했고 황보숭이 시신을 베었다(후한서)."
+    },
+    "bossSkills": {
+      "summon": {
+        "enemy": "talisman_ghost",
+        "every": 20,
+        "count": 4,
+        "first": 8
+      },
+      "lightning": {
+        "every": 15,
+        "stun": 8,
+        "first": 5
+      },
+      "rally": {
+        "hpBelow": 0.3,
+        "healPct": 0.2
+      }
+    },
+    "_bossSkills": "기획안 6-1 장각 스킬. summon=부적 망령 every초마다 count기(장각 위치에서 경로를 따라 비행, first초 뒤 첫 소환). lightning=천공장군 낙뢰: 가장 강한 타워 1기 stun초 기능 정지(병영은 병사 공격 정지), 주기 20초·첫 5초는 추정(15초로 실측 시 1-3 생명 5.0→3.8, 1패). rally=황천당립: HP 30% 이하 1회, 맵의 모든 적 체력을 최대 체력 20%만큼 회복",
     "sprite": "sprites/units/zhang_jiao.json"
   },
   "_category": "category=첩보 예고 0단계에 보이는 적 계열(보병·기병·공중·수군). 없으면 cavalry=true는 기병, 나머지는 보병",
   "_morale": "사기 저항(기획안 3-5): 하·중·상 = 처치 시 사기 -1/-2/-4, 혼란·붕괴 시 도주 판정. 면역 = 도주·사기 효과 없음. 지휘관 = 적장(도주 없음, 처치 시 사기 -30, 생존 중 moraleRegen 초당 회복)",
   "_power": "적장 무력(기획안 3-6). 있으면 일기토 신청 가능",
+  "_report": "report=적정 보고 카드(기획안 9장): traits 특성 3줄, weak 약점 타워(archer·barracks·mage·siege), history 정사/연의 한 줄. basic=true면 카드 없이 도감에만 등록(1-1 첫 적)",
   "_sprite": "동작 스프라이트 메타(걷기·공격 2행 시트). 표시 키(displayHeightPx)·방향은 메타 JSON에서 조정. 빼면 임시 도형"
 }

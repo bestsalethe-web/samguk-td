@@ -88,6 +88,24 @@ export interface EnemyDef {
   guardAura?: { radius: number; pct: number };
   /** 동작 스프라이트 메타(JSON) 경로(걷기·공격 2행). 없으면 임시 도형 */
   sprite?: string;
+  /** 적정 보고 카드·도감(기획안 9장) */
+  report?: EnemyReport;
+  /** 보스 스킬(장각, 기획안 6-1) */
+  bossSkills?: BossSkills;
+}
+
+export interface EnemyReport {
+  /** true면 카드 없이 도감에만 등록 */
+  basic?: boolean;
+  traits: string[];
+  weak: TowerFamily[];
+  history: string;
+}
+
+export interface BossSkills {
+  summon?: { enemy: string; every: number; count: number; first?: number };
+  lightning?: { every: number; stun: number; first?: number };
+  rally?: { hpBelow: number; healPct: number };
 }
 
 export type MoraleGrade = '하' | '중' | '상' | '면역' | '지휘관';
@@ -181,6 +199,58 @@ export interface StageDef {
   baseLabel?: Pt;
   /** 맵 오브젝트(기획안 3-10). MVP는 의용군 모병소(recruit)만 */
   objects?: MapObjectDef[];
+  /** 쓸 수 있는 계책(stratagems.json 키) */
+  stratagems?: string[];
+  /** 영웅 장비 효과 적용(1-3) */
+  gear?: boolean;
+  /** 출진 준비 첩보: 지형 설명 */
+  terrain?: string;
+  /** 출진 준비에서 고를 수 있는 영웅(2명 선택). 없으면 heroes 고정 */
+  heroPool?: string[];
+  /** 스테이지 난이도 보정: 일반 적 체력 배율(적장·보스 제외) */
+  enemyHpMult?: number;
+  /** 실측용 스테이지(보상·도감 카드 없음) */
+  test?: boolean;
+}
+
+export interface StratagemDef {
+  name: string;
+  unlock: string;
+  implemented: boolean;
+  cooldown: number;
+  desc: string;
+  militia?: number;
+  duration?: number;
+  snap?: number;
+  radius?: number;
+  dps?: number;
+  moraleLoss?: number;
+  moraleMinHits?: number;
+}
+
+export interface WeaponLevel {
+  cost: number;
+  atk: number;
+  desc: string;
+  flurryAdd?: number;
+  bleedSecsAdd?: number;
+  slowSecsAdd?: number;
+}
+
+export interface GearData {
+  unlockAfter: string;
+  weapons: Record<string, { name: string; levels: WeaponLevel[] }>;
+  armors: Record<string, { name: string; armorAdd: number; speedMult: number; count: number; desc: string }>;
+  rewards: { firstClear: number; threeStar: number; leaderKill: number; duelPerfect: number };
+  stars: { three: number; two: number };
+}
+
+/** 출진 준비 결과(전투 씬 입력) */
+export interface Loadout {
+  heroes: string[];
+  stratagems: string[];
+  /** 영웅 id → 갑옷 id */
+  armor: Record<string, string>;
 }
 
 /** 의용군 모병소: 탭 → 금 지불 → 의용병 n명이 집결지(rally)로 duration초 합류, 재사용 대기 cooldown초 */
@@ -299,4 +369,7 @@ export interface GameData {
   unitSprites: Record<string, SpriteMeta>;
   /** 타워 이미지 경로(키 = 타워 키, towers.json image) */
   towerImages: Record<string, string>;
+  stratagems: Record<string, StratagemDef>;
+  stratagemSlots: number;
+  gear: GearData;
 }
