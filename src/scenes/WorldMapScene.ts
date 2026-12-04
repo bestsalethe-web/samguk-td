@@ -4,6 +4,7 @@ import type { GameData } from '../types';
 import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, frame, mapLabel } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
 import { openDifficulty, openSettings } from '../ui/dialogs';
+import { stageXpLog } from '../game/growth';
 import { ALL_NODES, CHAPTERS, chapterOf, currentNode, nodeState, type CampaignNode, type NodeState } from '../game/campaign';
 import { devUnlock, loadSave } from '../game/save';
 import { currentDiff, diffDef } from '../game/difficulty';
@@ -463,6 +464,17 @@ export class WorldMapScene extends Phaser.Scene {
       for (const [k, v] of facts) {
         this.add.text(x, y, k, { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setDepth(31);
         this.add.text(PX + PW - 22, y, v, { fontFamily: FONT, fontSize: '13px', color: k === '최고 기록' ? CSS.gold : CSS.paper, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(31);
+        y += 25;
+      }
+      // 첫 승리 때 받은 경험치(장수 성장)
+      const xl = stageXpLog(n.id);
+      if (xl && Object.keys(xl).length) {
+        this.add.text(x, y, '획득 경험치', { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setDepth(31);
+        y += 20;
+        this.add
+          .text(PX + PW - 22, y, Object.entries(xl).map(([id, v]) => `${this.gd.heroes[id]?.name ?? id} +${v}`).join(' · '), { fontFamily: FONT, fontSize: '12px', color: CSS.jade, fontStyle: 'bold' })
+          .setOrigin(1, 0)
+          .setDepth(31);
         y += 25;
       }
       y += 12;

@@ -77,7 +77,7 @@ export class GameScene extends Phaser.Scene {
   private selHero: Hero | null = null;
   private placing: Hero | null = null; // 원군 배치 대기
   private noHeroes = false;
-  /** 주장기(주장 출전 시) */
+  /** 주전기(주전 출전 시) */
   private banner: LeadBanner | null = null;
   /** 일기토로 이긴 적장 key(1-3 셋째 합류 조건) */
   private duelWins = new Set<string>();
@@ -128,7 +128,7 @@ export class GameScene extends Phaser.Scene {
     this.rewardLines = [];
     this.paths = this.stage.paths.map((p) => new PathLine(p));
     this.gold = this.stage.startGold;
-    // 주장 제도(기획안 v1.4 4-4): 단독 출전 시작 금 +100, 주장기
+    // 주전 제도(기획안 v1.4 4-4): 단독 출전 시작 금 +100, 주전기
     this.banner = bannerOf(this.gd, this.stage, this.loadout)?.banner ?? null;
     this.duelWins = new Set();
     this.duelXp = {};
@@ -550,7 +550,7 @@ export class GameScene extends Phaser.Scene {
     const spots = this.stage.heroSpots?.length ? this.stage.heroSpots : [mid];
     const ld = leadDeploy(this.gd, this.stage);
     if (ld) {
-      // 주장 제도: 주장 + 자유 슬롯, 남은 형제는 원군 또는 조건부 합류
+      // 주전 제도: 주전 + 자유 슬롯, 남은 형제는 원군 또는 조건부 합류
       const lr = this.gd.heroRules.lead;
       const heroes = this.loadout.heroes;
       const rest = restBrothers(this.gd, heroes);
@@ -1416,7 +1416,7 @@ export class GameScene extends Phaser.Scene {
 
   /** 피해 적용(방어 반영 후 값) + 출처별 기록 */
   private dealDamage(src: DamageSource, e: Enemy, amount: number, skill = false): number {
-    // 관우 주장기: 영웅의 적장·보스 피해 +10%
+    // 관우 주전기: 영웅의 적장·보스 피해 +10%
     if (this.banner?.leaderDmg && src instanceof Hero && (e.def.kind === '적장' || e.def.kind === '보스')) amount *= 1 + this.banner.leaderDmg;
     const dealt = e.takeDamage(amount, this.now);
     src.log.damage += dealt;

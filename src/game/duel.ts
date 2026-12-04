@@ -48,7 +48,7 @@ export interface DuelCtx {
   heroRange(): number;
   /** 다른 창(적 정보 카드 등)이 없어 신청 창을 띄울 수 있는지 */
   canOpen(): boolean;
-  /** 영웅별 퍼펙트창 추가(ms). 주장기 「무성의 기치」 */
+  /** 영웅별 퍼펙트창 추가(ms). 주전기 「무성의 기치」 */
   perfectBonus?(h: Hero): number;
 }
 

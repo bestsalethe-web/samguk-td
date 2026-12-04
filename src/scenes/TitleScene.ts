@@ -114,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     if (hasProgress()) {
       const cleared = Object.keys(sv.stars).filter((k) => k !== 'boss').length;
-      this.items.push({ id: 'continue', label: '이어하기', sub: `${cleared}/3 전투 승리 · ${diffDef(this.gd, currentDiff()).name}${currentLead(this.gd) ? ` · 주장 ${this.gd.heroes[currentLead(this.gd)!].name}` : ''}` });
+      this.items.push({ id: 'continue', label: '이어하기', sub: `${cleared}/3 전투 승리 · ${diffDef(this.gd, currentDiff()).name}${currentLead(this.gd) ? ` · 주전 ${this.gd.heroes[currentLead(this.gd)!].name}` : ''}` });
     }
     this.items.push({ id: 'new', label: '새로 시작' }, { id: 'settings', label: '설정' }, { id: 'lang', label: '언어 · Language', sub: '한국어' }, { id: 'codex', label: '도감' }, { id: 'credits', label: '크레딧' }, { id: 'quit', label: '종료' });
     const x = 84;
@@ -178,7 +178,7 @@ export class TitleScene extends Phaser.Scene {
     const it = this.items[this.sel];
     switch (it.id) {
       case 'continue':
-        // 옛 저장(주장 없음)은 이어하기 때 주장 선택 1회
+        // 옛 저장(주전 없음)은 이어하기 때 주전 선택 1회
         if (!currentLead(this.gd)) return this.go('lead', { next: 'menu' });
         return this.go('menu');
       case 'new':

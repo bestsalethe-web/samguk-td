@@ -29,10 +29,12 @@ export interface SaveData {
   loot?: Record<string, true>;
   /** 전리품 장착: 아이템 id → 장수 id */
   lootEquip?: Record<string, string>;
-  /** 주장(主將, 기획안 v1.4 4-4): 3형제 중 1명. 캠페인 중 교체 불가. 옛 저장은 없음 → 이어하기 때 1회 선택 */
+  /** 주전(主戰, 기획안 v1.4 4-4): 3형제 중 1명. 캠페인 중 교체 불가. 옛 저장은 없음 → 이어하기 때 1회 선택 */
   mainHero?: string;
   /** 장수별 누적 경험치(기획안 v1.4 4-5). 없으면 0 */
   heroXp?: Record<string, number>;
+  /** 첫 클리어 때 받은 경험치 기록(스테이지 → 장수 → 경험치) */
+  xpLog?: Record<string, Record<string, number>>;
   /** 오프닝을 한 번 봤는지(끝까지 보거나 건너뛰면 true → 다음 실행부터 바로 타이틀) */
   introSeen?: boolean;
 }
@@ -92,7 +94,7 @@ export function newGame(diff: DifficultyId) {
   writeSave();
 }
 
-/** 주장 지정(새 캠페인 직후 또는 옛 저장 1회) */
+/** 주전 지정(새 캠페인 직후 또는 옛 저장 1회) */
 export function setLead(id: string) {
   const s = loadSave();
   s.mainHero = id;

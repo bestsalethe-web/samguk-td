@@ -19,6 +19,8 @@ export class ResultScene extends Phaser.Scene {
   create(params: { summary: Summary; stageId: string; loadout?: Loadout; rewards?: string[]; xp?: XpLine[] | null }) {
     ensureUiTextures(this);
     const s = params.summary as Summary & Record<string, any>;
+    // 상세 기록·기록 저장(JSON)에도 경험치 정산을 남김
+    if (params.xp !== undefined) s.xp = params.xp;
     const W = 1280;
     this.add.rectangle(W / 2, 360, W, 720, 0x0d0b09, 0.78).setInteractive();
     const win = s.result === 'win';

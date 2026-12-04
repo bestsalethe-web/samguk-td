@@ -216,17 +216,17 @@ export interface StageDef {
   enemyHpMult?: number;
   /** 실측용 스테이지(보상·도감 카드 없음) */
   test?: boolean;
-  /** 장수 투입 규칙(주장 제도, 기획안 v1.4 4-4). 있으면 heroes·heroPool·reinforcements 대신 사용 */
+  /** 장수 투입 규칙(주전 제도, 기획안 v1.4 4-4). 있으면 heroes·heroPool·reinforcements 대신 사용 */
   deploy?: DeployDef;
 }
 
-/** 스테이지 출전 규칙: 주장(1번 슬롯 고정) + 자유 슬롯, 남은 형제는 원군 또는 조건부 합류 */
+/** 스테이지 출전 규칙: 주전(1번 슬롯 고정) + 자유 슬롯, 남은 형제는 원군 또는 조건부 합류 */
 export interface DeployDef {
-  /** 정식 출전 인원(주장 포함) */
+  /** 정식 출전 인원(주전 포함) */
   count: number;
   /** 고를 수 있는 장수. 없으면 heroRules.lead.brothers */
   pool?: string[];
-  /** 자유 슬롯 기본·추천 순서(주장 제외 후 앞에서부터) */
+  /** 자유 슬롯 기본·추천 순서(주전 제외 후 앞에서부터) */
   recommend?: string[];
   /** 남은 형제를 원군으로(1-2) */
   reinforce?: { duration: number; cooldown: number; fromWave: number; level?: number };
@@ -247,7 +247,7 @@ export interface GrowthRules {
   cap: Record<string, number>;
 }
 
-/** 주장 제도 규칙(heroes.json rules.lead) */
+/** 주전 제도 규칙(heroes.json rules.lead) */
 export interface LeadRules {
   brothers: string[];
   /** 단독 출전 보정: 공격 배율(영웅별), HP 배율, 시작 금 추가 */
@@ -257,7 +257,7 @@ export interface LeadRules {
   banners: Record<string, LeadBanner>;
 }
 
-/** 주장기(主將旗): 주장으로 출전 시 패시브 */
+/** 주전기(主戰旗): 주전으로 출전 시 패시브 */
 export interface LeadBanner {
   name: string;
   desc: string;
@@ -270,7 +270,7 @@ export interface LeadBanner {
   /** 관우: 일기토 퍼펙트창 추가(ms), 영웅의 적장·보스 피해 추가 비율 */
   perfectMs?: number;
   leaderDmg?: number;
-  /** 장비: 적 사기 하락량 배율, 주장 HP 배율 */
+  /** 장비: 적 사기 하락량 배율, 주전 HP 배율 */
   moraleMult?: number;
   hpMult?: number;
 }
