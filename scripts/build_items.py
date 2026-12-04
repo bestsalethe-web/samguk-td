@@ -1,7 +1,7 @@
-"""장비 아이콘(Gemini 4×2 시트, 마젠타 배경) → public/sprites/items/<id>.png (128px, 투명 배경)
+"""장비·계책 아이콘(Gemini 격자 시트, 마젠타 배경) → public/sprites/items/<id>.png (128px, 투명 배경)
 
-원본: scripts/item_art/items_sheet_v1.png
-순서(왼→오, 위→아래): 쌍고검·청룡언월도·장팔사모·찰갑 / 등무 황건 피갑·정원지 개산부·장보 부적·병장기
+원본: scripts/item_art/items_sheet_v1.png(장비 4×2), strat_sheet_v1.png(계책 3×2)
+장비 순서: 쌍고검·청룡언월도·장팔사모·찰갑 / 등무 황건 피갑·정원지 개산부·장보 부적·병장기
 실행: python3 scripts/build_items.py
 """
 from collections import deque
@@ -19,6 +19,14 @@ IDS = [
 ]
 GLOW = {'zhang_bao_treasure'}  # 후광이 있는 그림
 COLS, ROWS = 4, 2
+
+# 시트 목록: (원본, 아이콘 id 순서, 열, 행, 미리보기)
+SHEETS = [
+    (SRC, IDS, 4, 2, 'preview.png'),
+    # 계책 6칸(3×2): 원군 호출·화공·매복 / 공성 지시·수공·(6번째 두루마리는 미사용)
+    (ROOT / 'scripts/item_art/strat_sheet_v1.png',
+     ['strat_reinforce', 'strat_fire', 'strat_ambush', 'strat_siege_order', 'strat_flood', None], 3, 2, 'preview_strat.png'),
+]
 SIZE = 128
 PAD = 4
 
@@ -60,7 +68,7 @@ def components(mask: np.ndarray):
     return sorted(out, key=len, reverse=True)
 
 
-def main():
+def build(SRC, IDS, COLS, ROWS, PV):
     im = Image.open(SRC).convert('RGB')
     W, H = im.size
     OUT.mkdir(parents=True, exist_ok=True)
@@ -69,6 +77,8 @@ def main():
     cw, ch = W / COLS, H / ROWS
     previews = []
     for i, iid in enumerate(IDS):
+        if not iid:
+            continue
         cx, cy = i % COLS, i // COLS
         x0, y0, x1, y1 = int(cx * cw), int(cy * ch), int((cx + 1) * cw), int((cy + 1) * ch)
         ca = a[y0:y1, x0:x1]
@@ -107,7 +117,13 @@ def main():
     pv = Image.new('RGBA', (SIZE * COLS + 10 * (COLS + 1), SIZE * ROWS + 10 * (ROWS + 1)), (27, 23, 19, 255))
     for i, c in enumerate(previews):
         pv.paste(c, (10 + (i % COLS) * (SIZE + 10), 10 + (i // COLS) * (SIZE + 10)), c)
-    pv.save(ROOT / 'scripts/item_art/preview.png')
+    pv.save(ROOT / 'scripts/item_art' / PV)
+
+
+def main():
+    for sh in SHEETS:
+        if sh[0].exists():
+            build(*sh)
 
 
 if __name__ == '__main__':
