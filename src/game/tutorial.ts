@@ -12,6 +12,8 @@ const W = 1280;
 const H = 720;
 const DEPTH = 400;
 const BW = 380; // 말풍선 너비
+/** 화자 초상 텍스처 키(GameScene preload, public/ui/advisor_jian_yong.png) */
+export const PORTRAIT = 'advisor_jian_yong';
 
 export interface Rect {
   x: number;
@@ -202,9 +204,10 @@ export class Tutorial {
     const sc = this.host.scene;
     const items: Phaser.GameObjects.GameObject[] = [];
     const pad = 16;
-    const body = sc.add.text(pad, 50, s.text(), { fontFamily: FONT, fontSize: '15px', color: CSS.paper, lineSpacing: 5, wordWrap: { width: BW - pad * 2, useAdvancedWrap: true } });
+    const HEAD = 92; // 머리(초상) 높이
+    const body = sc.add.text(pad, HEAD + 8, s.text(), { fontFamily: FONT, fontSize: '15px', color: CSS.paper, lineSpacing: 5, wordWrap: { width: BW - pad * 2, useAdvancedWrap: true } });
     const hasNext = s.kind === 'info' || (s.kind === 'act' && !!s.optional);
-    const foot = 50 + body.height + 14;
+    const foot = HEAD + 8 + body.height + 14;
     const bh = foot + (hasNext || s.kind !== 'note' ? 44 : 34);
     this.bubbleH = bh;
     if (sc.textures.exists('ui_lacquer')) items.push(sc.add.tileSprite(0, 0, BW, bh, 'ui_lacquer').setOrigin(0));
@@ -213,16 +216,31 @@ export class Tutorial {
     fr.fillStyle(0x000000, 0.35).fillRect(5, bh, BW - 2, 5);
     drawFrame(fr, 0, 0, BW, bh, C.gold);
     items.push(fr);
-    // 머리: 인주 인장(簡) + 간옹(유비의 고향 친구, 탁현 출신 막료)
-    const seal = sc.add.graphics();
-    seal.fillStyle(C.verm, 1).fillRect(pad, 12, 28, 28);
-    seal.lineStyle(1, 0xf3e9d2, 0.6).strokeRect(pad + 2, 14, 24, 24);
-    items.push(seal);
-    items.push(sc.add.text(pad + 14, 26, '簡', { fontFamily: FONT_TITLE, fontSize: '18px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5));
-    items.push(sc.add.text(pad + 38, 16, s.title, { fontFamily: FONT_TITLE, fontSize: '18px', color: CSS.gold, fontStyle: 'bold' }));
+    // 머리 왼쪽 위: 간옹(簡雍, 유비의 고향 친구·탁현 출신 막료) 초상 + 금테 + 인주 인장(簡)
+    const P = 70;
+    const px = 12;
+    const py = 11;
+    const pf = sc.add.graphics();
+    pf.fillStyle(0x0d0b09, 1).fillRect(px - 3, py - 3, P + 6, P + 6);
+    items.push(pf);
+    if (sc.textures.exists(PORTRAIT)) {
+      const im = sc.add.image(px + P / 2, py + P / 2, PORTRAIT);
+      im.setScale(P / im.width);
+      items.push(im);
+    }
+    const pl = sc.add.graphics();
+    pl.lineStyle(2, C.gold, 1).strokeRect(px - 2, py - 2, P + 4, P + 4);
+    pl.lineStyle(1, C.goldHi, 0.4).strokeRect(px + 1, py + 1, P - 2, P - 2);
+    pl.fillStyle(C.verm, 1).fillRect(px + P - 14, py + P - 14, 20, 20);
+    pl.lineStyle(1, 0xf3e9d2, 0.6).strokeRect(px + P - 12, py + P - 12, 16, 16);
+    items.push(pl);
+    items.push(sc.add.text(px + P - 4, py + P - 4, '簡', { fontFamily: FONT_TITLE, fontSize: '13px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5));
+    const tx = px + P + 16;
+    items.push(sc.add.text(tx, 20, s.title, { fontFamily: FONT_TITLE, fontSize: '19px', color: CSS.gold, fontStyle: 'bold', wordWrap: { width: BW - tx - pad } }));
     const total = this.steps.filter((x) => !this.skipped.has(x.id) && !x.skipIf?.()).length;
-    items.push(sc.add.text(BW - pad, 19, `간옹의 조언 · ${this.shownCount}/${Math.max(total, this.shownCount)}`, { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(1, 0));
-    items.push(sc.add.graphics().lineStyle(1, C.gold, 0.3).lineBetween(pad, 44, BW - pad, 44));
+    items.push(sc.add.text(tx, 54, `간옹 · 유비의 고향 친구`, { fontFamily: FONT, fontSize: '12px', color: CSS.dim }));
+    items.push(sc.add.text(BW - pad, 56, `${this.shownCount}/${Math.max(total, this.shownCount)}`, { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(1, 0));
+    items.push(sc.add.graphics().lineStyle(1, C.gold, 0.3).lineBetween(pad, HEAD, BW - pad, HEAD));
     items.push(body);
     // 아래: 건너뛰기(왼쪽) · 할 일 또는 다음(오른쪽)
     const fy = foot + (bh - foot) / 2 - 2;
@@ -267,6 +285,14 @@ export class Tutorial {
       left: { x: t.x - g - BW, y: cy - bh / 2 },
     };
     const avoid = this.host.avoid?.() ?? [];
+    // 위·아래 자리가 피할 영역(건설 메뉴 등)과 겹치면 그 영역 바깥으로 밀어냄
+    for (const k of ['below', 'above'] as const) {
+      const p = cand[k];
+      for (const r of avoid) {
+        const x = Phaser.Math.Clamp(p.x, 6, W - BW - 6);
+        if (x < r.x + r.w && x + BW > r.x && p.y < r.y + r.h && p.y + bh > r.y) p.y = k === 'below' ? r.y + r.h + 10 : r.y - 10 - bh;
+      }
+    }
     const fits = (k: string) => {
       const p = cand[k];
       const inside = k === 'below' || k === 'above' ? p.y >= 6 && p.y + bh <= H - 6 : p.x >= 6 && p.x + BW <= W - 6;

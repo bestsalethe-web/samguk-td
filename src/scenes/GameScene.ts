@@ -16,7 +16,7 @@ import { StratagemSystem } from '../game/stratagems';
 import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
-import { Rect, TutStep, Tutorial, tutorialDone } from '../game/tutorial';
+import { PORTRAIT, Rect, TutStep, Tutorial, tutorialDone } from '../game/tutorial';
 import { defaultLoadout, grantFirst, loadSave, settleWin, starsFor, writeSave } from '../game/save';
 import { grantLoot, lootBonus } from '../game/loot';
 import { itemIcon } from '../ui/itemIcons';
@@ -185,6 +185,7 @@ export class GameScene extends Phaser.Scene {
     // 맵 오브젝트 건물 그림(모병소, Gemini 원본)
     if (this.stage.objects?.length && !this.textures.exists('obj_recruit_post')) this.load.image('obj_recruit_post', 'sprites/objects/recruit_post.png');
     preloadVillagers(this, this.stage.villagers, this.stage.walkers);
+    if (this.stage.id === '1-1' && !this.textures.exists(PORTRAIT)) this.load.image(PORTRAIT, 'ui/advisor_jian_yong.png'); // 튜토리얼 화자
   }
 
   /** 적·병사 애니메이션 등록(시트가 있을 때만) */
@@ -1882,9 +1883,9 @@ export class GameScene extends Phaser.Scene {
         title: '일기토 신청',
         after: ['duel'],
         trigger: () => this.duel.picking,
-        at: () => ({ x: W / 2 - BUBBLE_W / 2, y: H - 196 }),
+        at: () => ({ x: W / 2 - BUBBLE_W / 2, y: 6 }), // 신청 창(화면 가운데) 위쪽
         text: () =>
-          `「결투(타이밍)」: 합마다 좁아지는 고리가 표식에 겹치는 순간 스페이스·클릭. 「자동 결투」: 표시된 승률로 판정.\n${r.duel.pickSecs}초 안에 고르지 않으면 자동 결투입니다. 이기면 적장을 즉시 베고 적 사기가 크게 꺾입니다.`,
+          `「결투(타이밍)」: 좁아지는 고리가 표식에 겹칠 때 스페이스·클릭. 「자동 결투」: 표시된 승률로 판정.\n${r.duel.pickSecs}초 안에 고르지 않으면 자동 결투. 이기면 적장을 즉시 베고 적 사기가 크게 꺾입니다.`,
         done: () => !this.duel.picking,
       },
     ];
