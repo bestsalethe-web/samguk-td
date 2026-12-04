@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FONT } from '../game/entities';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
 import type { Telemetry } from '../game/telemetry';
 import type { Loadout } from '../types';
 import { loadSave } from '../game/save';
@@ -12,17 +13,70 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(params: { summary: Summary; stageId: string; loadout?: Loadout; rewards?: string[] }) {
+    ensureUiTextures(this);
     const s = params.summary as Summary & Record<string, any>;
     const W = 1280;
-    this.add.rectangle(W / 2, 360, W, 720, 0x000000, 0.75).setInteractive();
-    this.add.rectangle(W / 2, 372, 1180, 640, 0x15171a, 0.97).setStrokeStyle(2, 0xb8a27a);
+    this.add.rectangle(W / 2, 360, W, 720, 0x0d0b09, 0.78).setInteractive();
+    const win = s.result === 'win';
+    const PW = 1000;
+    const PH = 620;
+    const px = W / 2 - PW / 2;
+    const py = 360 - PH / 2;
+    frame(this, px, py, PW, PH, { depth: 1, alpha: 0.97, accent: win ? C.gold : C.vermHi });
     const stars = typeof s.stars === 'number' ? s.stars : 0;
-    const title = s.result === 'win' ? `승리 · 생명 ${s.livesLeft}${stars ? `  ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}` : ''}` : '패배';
     const rw = params.rewards ?? [];
+    // 결과 인장 + 제목
+    this.add.rectangle(W / 2, py + 62, 84, 84, win ? C.verm : 0x3a3026).setStrokeStyle(2, 0xf3e9d2, 0.7).setDepth(2).setAngle(-4);
+    this.add.text(W / 2, py + 62, win ? '勝' : '敗', { fontFamily: FONT_TITLE, fontSize: '52px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(3).setAngle(-4);
+    this.add.text(W / 2, py + 130, `${s.stageId} ${win ? '승리' : '패배'}`, { fontFamily: FONT_TITLE, fontSize: '34px', color: win ? CSS.gold : CSS.verm, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
+    if (win) {
+      for (let k = 0; k < 3; k++) {
+        const st = this.add.text(W / 2 + (k - 1) * 52, py + 182, '★', { fontFamily: FONT, fontSize: '46px', color: k < stars ? CSS.gold : '#3a3026', stroke: '#14110d', strokeThickness: 4 }).setOrigin(0.5).setDepth(2);
+        if (k < stars) {
+          st.setScale(0);
+          this.tweens.add({ targets: st, scale: 1, delay: 250 + k * 220, duration: 260, ease: 'Back.Out' });
+        }
+      }
+    }
     this.add
-      .text(W / 2, 108, rw.length ? `${rw.join(' · ')}  (보유 병장기 ${loadSave().armament})` : `보유 병장기 ${loadSave().armament}`, { fontFamily: FONT, fontSize: '14px', color: '#ffe066' })
-      .setOrigin(0.5);
-    this.add.text(W / 2, 80, `${s.stageId} ${title}`, { fontFamily: FONT, fontSize: '30px', color: s.result === 'win' ? '#f2d27a' : '#e07a6a' }).setOrigin(0.5);
+      .text(W / 2, py + 226, rw.length ? `${rw.join(' · ')}   ·   보유 병장기 ${loadSave().armament}` : `보유 병장기 ${loadSave().armament}`, { fontFamily: FONT, fontSize: '14px', color: CSS.gold })
+      .setOrigin(0.5)
+      .setDepth(2);
+    // 핵심 수치 타일
+    const kills = (s.enemyTypes as { killed: number }[]).reduce((t, x) => t + x.killed, 0);
+    const mm = Math.floor(s.playSeconds / 60);
+    const ss = Math.round(s.playSeconds % 60);
+    const tiles: [string, string][] = [
+      ['남은 생명', `${s.livesLeft ?? 0}`],
+      ['처치', `${kills}`],
+      ['전투 시간', `${mm}:${String(ss).padStart(2, '0')}`],
+      ['잔여 금', `${s.goldLeft}`],
+    ];
+    const TW = 200;
+    tiles.forEach(([k, v], i) => {
+      const tx = W / 2 - (TW * 4 + 18 * 3) / 2 + i * (TW + 18);
+      const ty = py + 260;
+      this.add.rectangle(tx, ty, TW, 92, C.ink2, 1).setOrigin(0).setStrokeStyle(1, C.gold, 0.45).setDepth(2);
+      this.add.text(tx + TW / 2, ty + 22, k, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5).setDepth(3);
+      this.add.text(tx + TW / 2, ty + 58, v, { fontFamily: FONT_TITLE, fontSize: '32px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3);
+    });
+
+    // 전공(戰功): 영웅별 피해·처치
+    const heroes = (s.heroes ?? []) as { name: string; level: number; damage: number; kills: number; deaths: number; reinforcement?: boolean }[];
+    if (heroes.length) {
+      const hy = py + 384;
+      this.add.text(W / 2, hy, '戰功 · 영웅 전공', { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
+      const maxD = Math.max(1, ...heroes.map((h) => h.damage));
+      heroes.forEach((h, i) => {
+        const ry = hy + 32 + i * 30;
+        const rx = W / 2 - 330;
+        this.add.text(rx, ry, `${h.name} Lv${h.level}`, { fontFamily: FONT, fontSize: '14px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(2);
+        this.add.rectangle(rx + 120, ry, 360, 10, C.hpBg).setOrigin(0, 0.5).setStrokeStyle(1, C.gold, 0.35).setDepth(2);
+        const bar = this.add.rectangle(rx + 121, ry, 0, 8, C.verm).setOrigin(0, 0.5).setDepth(3);
+        this.tweens.add({ targets: bar, width: 358 * (h.damage / maxD), duration: 600, delay: 300 + i * 120, ease: 'Quad.Out' });
+        this.add.text(rx + 494, ry, `피해 ${h.damage} · 처치 ${h.kills}${h.deaths ? ` · 전사 ${h.deaths}` : ''}`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(2);
+      });
+    }
 
     const util = (v: number | null) => (v == null ? '-' : `${v}%`);
     const left: string[] = [
@@ -71,35 +125,51 @@ export class ResultScene extends Phaser.Scene {
       '[타워별]  가동률 · 피해 · 처치 · 가동 중 DPS',
       ...s.towers.map((t) => `부지${t.slot} ${t.name}${t.mastery ? ` 숙련${t.mastery}` : ''}  ${t.utilization}% · ${t.damage} · ${t.kills} · ${t.dpsWhileBusy}`),
     ];
-    const style = { fontFamily: FONT, fontSize: '13px', color: '#e8e4d8', lineSpacing: 3 };
-    this.add.text(70, 128, left.join('\n'), style);
-    this.add.text(660, 128, right.slice(0, 34).join('\n'), style);
+    // 상세 기록(실측 텔레메트리): 버튼으로 펼침
+    const detail = this.add.container(0, 0).setDepth(20).setVisible(false);
+    const dbg = this.add.rectangle(px, py, PW, PH, C.ink, 0.99).setOrigin(0).setInteractive();
+    const dg = this.add.graphics();
+    drawFrame(dg, px, py, PW, PH, C.gold);
+    const style = { fontFamily: FONT, fontSize: '12px', color: '#e8e0cc', lineSpacing: 3 };
+    detail.add([dbg, dg, this.add.text(px + 24, py + 18, '상세 기록(실측)', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }), this.add.text(px + 24, py + 52, left.join('\n'), { ...style, wordWrap: { width: 470 } }), this.add.text(px + 510, py + 52, right.slice(0, 36).join('\n'), { ...style, wordWrap: { width: 470 } })]);
+    const close = new UiButton(this, px + PW - 20, py + 28, 90, 32, '닫기', () => detail.setVisible(false), { origin: 'right', depth: 21, size: 13 });
+    close.setVisible(false);
 
-    const btn = (x: number, label: string, cb: () => void) => {
-      const t = this.add
-        .text(x, 660, label, { fontFamily: FONT, fontSize: '18px', color: '#f2efe6', backgroundColor: '#2c3036', padding: { x: 16, y: 8 } })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true });
-      t.on('pointerdown', cb);
-    };
-    btn(W / 2 - 330, '기록 저장(JSON)', () => {
+    const BY = py + PH - 52;
+    const btn = (x: number, w: number, label: string, cb: () => void, tone: 'ink' | 'gold' | 'jade' = 'ink') => new UiButton(this, x, BY, w, 44, label, cb, { depth: 3, tone, size: 16 });
+    btn(W / 2 - 300, 150, '상세 기록', () => {
+      detail.setVisible(true);
+      close.setVisible(true);
+      dl.setVisible(true);
+    });
+    const dl = new UiButton(this, px + PW - 130, py + 28, 100, 32, '기록 저장', () => {
       const blob = new Blob([JSON.stringify(s, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `samguk_td_log_${s.stageId}.json`;
       a.click();
+    }, { origin: 'right', depth: 21, size: 13 });
+    dl.setVisible(false);
+    close.bg.on('pointerdown', () => {
+      dl.setVisible(false);
+      close.setVisible(false);
     });
-    btn(W / 2 - 110, '다시 하기', () => {
+    this.input.keyboard?.on('keydown-ESC', () => {
+      detail.setVisible(false);
+      close.setVisible(false);
+      dl.setVisible(false);
+    });
+    btn(W / 2 - 120, 150, '다시 하기', () => {
       this.scene.stop('game');
       this.scene.start('game', { stageId: params.stageId, loadout: params.loadout });
-    });
-    btn(W / 2 + 90, '출진 준비', () => {
+    }, win ? 'ink' : 'gold');
+    btn(W / 2 + 60, 150, '출진 준비', () => {
       this.scene.stop('game');
       this.scene.start('prep', { stageId: params.stageId, loadout: params.loadout });
     });
-    btn(W / 2 + 290, '스테이지 선택', () => {
+    btn(W / 2 + 240, 170, '스테이지 선택', () => {
       this.scene.stop('game');
       this.scene.start('menu');
-    });
+    }, win ? 'gold' : 'ink');
   }
 }
