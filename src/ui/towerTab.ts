@@ -45,6 +45,12 @@ export const TXT = {
   stLockUnknown: tl('아직 해금되지 않음'),
   locked: (sid: string) => tl('{0} 해금', [sid]),
   foot: tl('밝은 칸 = 이번 전투에서 지을 수 있는 레벨 · 어두운 칸 = 불가 · 칸을 누르면 아래에 상세가 나옵니다'),
+  // 도감 모드(전투와 무관하게 해금 현황만)
+  cxSummary: (got: number, all: number) => tl('해금 {0}/{1}', [got, all]),
+  cxFamOpen: (n: number, all: number) => tl('Lv{0}/{1} 해금', [n, all]),
+  cxFamLock: tl('미해금'),
+  cxOpen: (sid: string) => tl('{0}부터 사용 가능', [sid]),
+  cxFoot: tl('밝은 칸 = 해금된 망루 · 어두운 칸 = 미해금 · 칸을 누르면 아래에 상세가 나옵니다'),
 };
 
 const FAMS = ['archer', 'barracks', 'mage', 'siege'] as const;
@@ -79,10 +85,15 @@ let picked: string | null = null;
  * 망루 탭 본문. (x, y)부터 w×h 영역(탭 머리 아래)에 그려 root 컨테이너에 넣는다.
  * 위: 계열 4열 × 레벨 사다리(레벨 수는 towers.json 대로, 4레벨이 생겨도 칸만 늘어남). 아래: 고른 망루 상세.
  */
-export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Container, gd: GameData, st: StageDef, x: number, y: number, w: number, h: number, rerender: () => void) {
+export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Container, gd: GameData, st: StageDef | null, x: number, y: number, w: number, h: number, rerender: () => void) {
   const sv = loadSave();
   const order = gd.stages.filter((s) => !s.test).map((s) => s.id);
-  const curIdx = order.indexOf(st.id);
+  // 도감 모드(st = null): 이번 전투 대신 진행도 기준. 아직 못 깬 첫 스테이지까지 해금
+  const codex = !st;
+  const reach = order.findIndex((id) => !((sv.stars[id] ?? 0) > 0));
+  const curIdx = st ? order.indexOf(st.id) : reach < 0 ? order.length - 1 : reach;
+  const families = st?.families ?? [];
+  const tierCap = st?.towerTierCap ?? 0;
   const add = <T extends Phaser.GameObjects.GameObject>(o: T) => (root.add(o), o);
   const T = (tx: number, ty: number, s: string, size: number, color: string, bold = false, font = FONT) =>
     add(sc.add.text(tx, ty, s, { fontFamily: font, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal' }));
@@ -104,12 +115,12 @@ export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Containe
       const key = `${fam}_${tier}`;
       const d = gd.towers[key];
       total += d.cost;
-      const famHere = st.families.includes(fam);
+      const famHere = families.includes(fam);
       const fst = firstStage(gd, fam, tier);
       const fi = fst ? order.indexOf(fst.id) : -1;
-      const here = famHere && tier <= st.towerTierCap;
+      const here = famHere && tier <= tierCap;
       const unlocked = here || (!!fst && ((sv.stars[fst.id] ?? 0) > 0 || (curIdx >= 0 && fi >= 0 && fi <= curIdx)));
-      cells.push({ key, d, tier, total, state: here ? 'ok' : !unlocked ? 'lock' : famHere ? 'cap' : 'fam', first: fst?.id });
+      cells.push({ key, d, tier, total, state: codex ? (unlocked ? 'ok' : 'lock') : here ? 'ok' : !unlocked ? 'lock' : famHere ? 'cap' : 'fam', first: fst?.id });
     }
     return { fam, cells };
   });
@@ -117,8 +128,10 @@ export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Containe
   if (!picked || !all.some((c) => c.key === picked)) picked = (all.find((c) => c.state === 'ok') ?? all[0])?.key ?? null;
   const maxT = Math.max(1, ...cols.map((c) => c.cells.length));
 
-  const famNames = st.families.map((f) => FAMILY_STYLE[f as keyof typeof FAMILY_STYLE]?.name ?? f).join('·');
-  T(x + w, y - 40, TXT.summary(famNames, st.towerTierCap), 13, CSS.dim).setOrigin(1, 0);
+  if (st) {
+    const famNames = st.families.map((f) => FAMILY_STYLE[f as keyof typeof FAMILY_STYLE]?.name ?? f).join('·');
+    T(x + w, y - 40, TXT.summary(famNames, st.towerTierCap), 13, CSS.dim).setOrigin(1, 0);
+  } else T(x + w, y - 40, TXT.cxSummary(all.filter((c) => c.state === 'ok').length, all.length), 13, CSS.dim).setOrigin(1, 0);
 
   const GAP = 8;
   const cw = (w - GAP * 3) / 4;
@@ -128,12 +141,14 @@ export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Containe
   cols.forEach(({ fam, cells }, i) => {
     const cx = x + i * (cw + GAP);
     const fs = FAMILY_STYLE[fam];
-    const famHere = st.families.includes(fam);
+    const famOpen = cells.filter((c) => c.state === 'ok').length;
+    const famHere = codex ? famOpen > 0 : families.includes(fam);
     // 계열 머리: 이름 + 이번 전투 가능 레벨
     R(cx, y, cw, HEAD - 4, famHere ? 0x2a231c : 0x17130f, 0.95).setStrokeStyle(1, famHere ? C.gold : 0x3a3026);
     R(cx, y, 5, HEAD - 4, fs.color, 1);
     T(cx + 14, y + 3, fs.name, 14, famHere ? '#fff4d0' : CSS.mute, true, FONT_TITLE);
-    T(cx + cw - 8, y + 5, famHere ? TXT.famRange(Math.min(st.towerTierCap, cells.length)) : TXT.famOff, 11, famHere ? CSS.jade : CSS.mute, true).setOrigin(1, 0);
+    const famTag = codex ? (famOpen ? TXT.cxFamOpen(famOpen, cells.length) : TXT.cxFamLock) : famHere ? TXT.famRange(Math.min(tierCap, cells.length)) : TXT.famOff;
+    T(cx + cw - 8, y + 5, famTag, 11, famHere ? CSS.jade : CSS.mute, true).setOrigin(1, 0);
     // 레벨 사다리
     cells.forEach((c) => {
       const ry = y + HEAD + (c.tier - 1) * (RH + VG);
@@ -167,7 +182,7 @@ export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Containe
   const c = all.find((k) => k.key === picked);
   const dy = y + HEAD + maxT * (RH + VG) + 6;
   const dh = y + h - 22 - dy;
-  T(x, y + h - 16, TXT.foot, 11, CSS.mute);
+  T(x, y + h - 16, codex ? TXT.cxFoot : TXT.foot, 11, CSS.mute);
   if (!c || dh < 60) return;
   const ok = c.state === 'ok';
   const d = c.d;
@@ -180,7 +195,7 @@ export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Containe
   T(tx + 18, dy + 21, TXT.lv(c.tier), 12, '#fbeee0', true).setOrigin(0.5);
   const nm = T(tx + 44, dy + 6, d.name, 22, ok ? '#fff4d0' : CSS.dim, true, FONT_TITLE);
   T(tx + 44 + nm.width + 10, dy + 9, FAMILY_STYLE[d.family]?.name ?? '', 13, CSS.dim);
-  const stText = c.state === 'ok' ? TXT.stOk : c.state === 'cap' ? TXT.stCap(st.towerTierCap) : c.state === 'fam' ? TXT.stFam : c.first ? TXT.stLock(c.first) : TXT.stLockUnknown;
+  const stText = c.state === 'ok' ? (codex ? (c.first ? TXT.cxOpen(c.first) : '') : TXT.stOk) : c.state === 'cap' ? TXT.stCap(tierCap) : c.state === 'fam' ? TXT.stFam : c.first ? TXT.stLock(c.first) : TXT.stLockUnknown;
   T(x + w - 14, dy + 12, stText, 13, ok ? CSS.jade : c.state === 'lock' ? CSS.verm : CSS.mute, true).setOrigin(1, 0);
   // 능력치 칸 4개
   const atk = d.family === 'barracks' ? `${TXT.soldiers(d.soldierCount ?? 0, d.soldierHp ?? 0)}\n${TXT.soldierDmg(d.dmgMin, d.dmgMax)}` : TXT.dmg(d.dmgMin, d.dmgMax, d.attackSpeed);
