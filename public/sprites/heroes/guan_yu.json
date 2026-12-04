@@ -1,0 +1,51 @@
+{
+  "key": "guan_yu",
+  "image": "guan_yu_sheet.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "origin": {
+    "x": 0.5,
+    "y": 0.984375
+  },
+  "facing": "lower-right (왼쪽 이동 시 setFlipX(true))",
+  "anims": [
+    {
+      "key": "guan_yu_idle",
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "guan_yu_attack",
+      "frames": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "guan_yu_skill",
+      "frames": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "frameRate": 8,
+      "repeat": 0
+    }
+  ],
+  "source": "guan_yu_actions_v01.png",
+  "idleHeightPx": 205,
+  "displayHeightPx": 124,
+  "displayScale": 0.775,
+  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이 (관우는 머리 위 언월도 날 제외, 몸 비율 0.78 추정)"
+}
