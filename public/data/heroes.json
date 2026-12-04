@@ -142,7 +142,7 @@
           "kind": "rally",
           "active": true,
           "cooldown": 40,
-          "desc": "의용병 소환 + 주변 타워 공속 증가",
+          "desc": "의용병 소환 + 주변 망루 공속 증가",
           "militia": [
             2,
             3,
