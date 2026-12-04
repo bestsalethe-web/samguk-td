@@ -11,27 +11,27 @@ import { loadSave, writeSave } from './save';
 
 export type BgmKey = 'title' | 'map' | 'battle' | 'boss' | 'duel' | 'victory' | 'defeat';
 
-/** 곡별 기본 음량(믹스 균형)과 반복 여부 */
+/** 곡별 기본 음량(믹스 균형)과 반복 여부. 파일은 scripts/normalize_audio.sh 로 -16 LUFS 정규화됨 */
 const BGM: Record<BgmKey, { vol: number; loop: boolean }> = {
   title: { vol: 0.7, loop: true },
   map: { vol: 0.6, loop: true },
   battle: { vol: 0.5, loop: true },
   boss: { vol: 0.6, loop: true },
   duel: { vol: 0.65, loop: true },
-  victory: { vol: 0.75, loop: false },
+  victory: { vol: 0.65, loop: false },
   defeat: { vol: 0.75, loop: false },
 };
 
 /** 효과음: 기본 음량, 같은 소리 최소 간격(ms), 동시 재생 상한 */
 const SFX = {
-  ui_click: { vol: 0.5, gap: 40, max: 2 },
+  ui_click: { vol: 0.7, gap: 40, max: 2 },
   ui_open: { vol: 0.45, gap: 120, max: 1 },
-  tower_build: { vol: 0.7, gap: 100, max: 2 },
+  tower_build: { vol: 0.9, gap: 100, max: 2 },
   tower_upgrade: { vol: 0.7, gap: 100, max: 2 },
   tower_sell: { vol: 0.6, gap: 100, max: 2 },
   arrow_shot: { vol: 0.28, gap: 70, max: 4 },
   arrow_shot_3: { vol: 0.34, gap: 90, max: 3 },
-  arrow_hit: { vol: 0.22, gap: 70, max: 3 },
+  arrow_hit: { vol: 0.3, gap: 70, max: 3 },
   mage_cast: { vol: 0.34, gap: 110, max: 3 },
   mage_cast_3: { vol: 0.4, gap: 140, max: 2 },
   mage_hit: { vol: 0.3, gap: 90, max: 3 },
@@ -44,7 +44,7 @@ const SFX = {
   hero_sweep: { vol: 0.7, gap: 300, max: 1 },
   hero_flurry: { vol: 0.7, gap: 300, max: 1 },
   duel_gong: { vol: 0.8, gap: 500, max: 1 },
-  duel_round: { vol: 0.6, gap: 200, max: 1 },
+  duel_round: { vol: 0.8, gap: 200, max: 1 },
   duel_clash: { vol: 0.75, gap: 120, max: 2 },
   duel_perfect: { vol: 0.85, gap: 120, max: 1 },
   duel_miss: { vol: 0.65, gap: 120, max: 1 },

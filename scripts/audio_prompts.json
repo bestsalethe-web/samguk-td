@@ -10,7 +10,7 @@
     "defeat": { "ms": 12000, "prompt": "Short sorrowful defeat theme in ancient Chinese style. Lonely erhu melody, slow fading guqin notes, a distant low gong, sense of loss and resolve to return. Instrumental only, about 10 seconds, gentle ending, not looping." }
   },
   "sfx": {
-    "ui_click": { "sec": 0.5, "prompt": "Short soft wooden block tap, UI button click, clean, no reverb" },
+    "ui_click": { "sec": 0.5, "prompt": "Crisp clear wooden block knock, single bright click, close-mic, UI button press, loud and dry" },
     "ui_open": { "sec": 0.8, "prompt": "Short paper scroll unrolling whoosh, soft rustle, UI menu open" },
     "tower_build": { "sec": 1.5, "prompt": "Quick wooden construction, hammer knocks and timber placed, small wooden watchtower built, game UI" },
     "tower_upgrade": { "sec": 1.5, "prompt": "Rising shimmering chime with small bronze bell and soft gong, power up upgrade, Asian style" },
@@ -23,7 +23,7 @@
     "mage_hit": { "sec": 0.7, "prompt": "Magical energy impact, sparkling burst with soft crackle, short" },
     "siege_launch": { "sec": 1.0, "prompt": "Wooden catapult arm creaks and releases, heavy throw whoosh" },
     "siege_boom": { "sec": 1.5, "prompt": "Heavy stone projectile impact explosion, rocks and dirt debris scattering, punchy" },
-    "melee_hit": { "sec": 0.5, "prompt": "Short spear and sword strike on armor, metal clank" },
+    "melee_hit": { "sec": 0.5, "prompt": "Loud sharp sword strike hitting metal armor, punchy metallic clank impact, close-mic" },
     "hero_rally": { "sec": 2.0, "prompt": "Inspiring ancient war horn call with drum hit, rallying troops, heroic" },
     "hero_cleave": { "sec": 1.2, "prompt": "Huge crescent glaive heavy swing whoosh followed by powerful slash impact" },
     "hero_roar": { "sec": 2.0, "prompt": "Fierce thunderous battle roar of a giant warrior general, shockwave rumble" },

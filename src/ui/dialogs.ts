@@ -243,16 +243,17 @@ export function openCredits(sc: Phaser.Scene) {
       ['기획 · 디렉션', '캐로트'],
       ['개발 · 밸런스 · UI', 'Claude (Anthropic)'],
       ['아트', 'Gemini 생성 원화 → 수묵 담채 보정'],
+      ['음악 · 효과음', 'ElevenLabs Music · Sound Effects'],
       ['엔진', 'Phaser 3 · TypeScript · Vite'],
       ['글꼴', 'Gowun Batang · Noto Sans KR (OFL)'],
       ['원전', '정사 삼국지 · 삼국지연의 (재해석)'],
     ];
     lines.forEach(([a, b], i) => {
-      const y = py + 100 + i * 40;
+      const y = py + 96 + i * 36;
       sc.add.text(W / 2 - 16, y, a, { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(1, 0.5);
       sc.add.text(W / 2 + 16, y, b, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
     });
-    sc.add.rectangle(W / 2, py + 100 + 3 * 40, 2, 270, C.verm, 0.6);
+    sc.add.rectangle(W / 2, py + 96 + 3.5 * 36, 2, 7 * 36 + 28, C.verm, 0.6);
     new UiButton(sc, W / 2, py + PH - 36, 160, 40, '닫기', () => m.close(), { size: 15, depth: 5 });
   });
   m.onKey((k) => {
