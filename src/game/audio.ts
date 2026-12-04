@@ -85,8 +85,23 @@ export function setVolumeStep(kind: 'bgm' | 'sfx', step: number) {
   if (kind === 'bgm' && current) (current.snd as Phaser.Sound.WebAudioSound).setVolume(BGM[current.key].vol * gain('bgm'));
 }
 
-/** 단계 → 실제 배율(귀에 맞춰 제곱 곡선) */
+/** 켜기/끄기. 끄면 음량 단계는 그대로 두고 소리만 0 */
+export function soundOn(kind: 'bgm' | 'sfx'): boolean {
+  const s = loadSave().settings;
+  return (kind === 'bgm' ? s.bgmOn : s.sfxOn) !== false;
+}
+
+export function setSoundOn(kind: 'bgm' | 'sfx', on: boolean) {
+  const s = loadSave().settings;
+  if (kind === 'bgm') s.bgmOn = on;
+  else s.sfxOn = on;
+  writeSave();
+  if (kind === 'bgm' && current) (current.snd as Phaser.Sound.WebAudioSound).setVolume(BGM[current.key].vol * gain('bgm'));
+}
+
+/** 단계 → 실제 배율(귀에 맞춰 제곱 곡선). 꺼져 있으면 0 */
 function gain(kind: 'bgm' | 'sfx'): number {
+  if (!soundOn(kind)) return 0;
   const k = volumeStep(kind) / STEPS;
   return k * k;
 }
