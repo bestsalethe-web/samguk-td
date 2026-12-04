@@ -11,6 +11,7 @@ import { enemyIcon, ensureUnitAnims, preloadUnitSheets } from '../game/report';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures } from '../ui/theme';
 import { currentDiff, diffDef } from '../game/difficulty';
 import { deployPool, leadDeploy, restBrothers } from '../game/deploy';
+import { battleLevel, xpOf, xpSpan } from '../game/growth';
 
 const W = 1280;
 const H = 720;
@@ -143,7 +144,8 @@ export class PrepScene extends Phaser.Scene {
     const st = this.stage;
     const sv = loadSave();
     const h = gd.heroes[id];
-    const lvl = st.heroLevel ?? 1;
+    const bl = battleLevel(gd, st, id);
+    const lvl = bl.level;
     const g = 1 + gd.heroRules.levelGrowth * (lvl - 1);
     const wl = (sv.forge[id] ?? 0) > 0 && st.gear ? gd.gear.weapons[id]?.levels[(sv.forge[id] ?? 1) - 1] : null;
     const armorId = this.lo.armor[id];
@@ -157,6 +159,7 @@ export class PrepScene extends Phaser.Scene {
     const atk = (1 + (wl?.atk ?? 0) + lb.atk) * g * solo.atk;
     return {
       lvl,
+      bl,
       hp: Math.round(h.hp * g * solo.hp * bhp * (1 + lb.hp)),
       atk: `${Math.round(h.dmgMin * atk)}~${Math.round(h.dmgMax * atk)}`,
       aspd: h.attackSpeed,
@@ -401,7 +404,16 @@ export class PrepScene extends Phaser.Scene {
     this.portrait(id, x + 16, y + 48, 116, 150, 0.85, state === 'out');
     this.T(x + 146, y + 46, hd.name, 30, '#fff4d0', true, undefined, FONT_TITLE);
     this.T(x + 146 + this.measure(hd.name, 30) + 10, y + 60, hd.title, 15, CSS.dim, false, undefined, FONT_TITLE);
-    this.T(x + 146, y + 90, `${hd.role}  ·  무력 ${hd.might}  ·  Lv${s.lvl}`, 13, CSS.dim);
+    this.T(x + 146, y + 84, `${hd.role}  ·  무력 ${hd.might}  ·  Lv${s.lvl}`, 13, CSS.dim);
+    // 장수 성장: 누적 경험치·권장 보정/장별 상한 표시
+    if (gd.heroRules.growth && st.deploy) {
+      const xp = xpOf(id);
+      const sp = xpSpan(gd, xp);
+      const tag = s.bl.floored ? ` · 권장 보정 ${s.bl.own}→${s.lvl}` : s.bl.capped ? ` · 장 상한(누적 Lv${s.bl.own})` : '';
+      const pts = s.bl.own - 1;
+      const skill = pts > 0 ? ` · 스킬P ${pts}${Number(st.id.split('-')[0]) <= 1 ? '(2장 개방)' : ''}` : '';
+      this.T(x + 146, y + 103, `경험치 ${sp ? `${xp - sp[0]}/${sp[1] - sp[0]}` : '최대'}${tag}${skill}`, 11, s.bl.floored ? CSS.jade : CSS.mute);
+    }
     // 일기토 전리품 장착 창
     const lootN = ownedLoot(gd).length;
     const lootOn = Object.keys(heroLoot(gd, id)).length;
@@ -418,7 +430,7 @@ export class PrepScene extends Phaser.Scene {
     ];
     stats.forEach(([k, v, sub], i) => {
       const bx = x + 146 + (i % 2) * 126;
-      const byy = y + 114 + Math.floor(i / 2) * 44;
+      const byy = y + 120 + Math.floor(i / 2) * 44;
       this.R(bx, byy, 118, 38, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
       this.T(bx + 8, byy + 4, k, 11, CSS.mute);
       this.T(bx + 110, byy + 14, v, 17, CSS.paper, true, undefined, FONT_TITLE).setOrigin(1, 0);

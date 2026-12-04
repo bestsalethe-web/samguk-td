@@ -31,6 +31,8 @@ export interface SaveData {
   lootEquip?: Record<string, string>;
   /** 주장(主將, 기획안 v1.4 4-4): 3형제 중 1명. 캠페인 중 교체 불가. 옛 저장은 없음 → 이어하기 때 1회 선택 */
   mainHero?: string;
+  /** 장수별 누적 경험치(기획안 v1.4 4-5). 없으면 0 */
+  heroXp?: Record<string, number>;
   /** 오프닝을 한 번 봤는지(끝까지 보거나 건너뛰면 true → 다음 실행부터 바로 타이틀) */
   introSeen?: boolean;
 }

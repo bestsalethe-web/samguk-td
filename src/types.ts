@@ -201,6 +201,9 @@ export interface StageDef {
   baseLabel?: Pt;
   /** 맵 오브젝트(기획안 3-10). MVP는 의용군 모병소(recruit)만 */
   objects?: MapObjectDef[];
+  /** 맵 주민 생활 연출(장식, src/game/villagers.ts) */
+  villagers?: import('./game/villagers').VillagerDef[];
+  walkers?: import('./game/villagers').WalkerDef[];
   /** 쓸 수 있는 계책(stratagems.json 키) */
   stratagems?: string[];
   /** 영웅 장비 효과 적용(1-3) */
@@ -229,6 +232,19 @@ export interface DeployDef {
   reinforce?: { duration: number; cooldown: number; fromWave: number; level?: number };
   /** 남은 형제가 전투 중 합류(1-3): wave 시작 시, duelLeader를 일기토로 이기면 earlyWave 시작 시 */
   lateJoin?: { wave: number; earlyWave?: number; duelLeader?: string };
+}
+
+/** 장수 성장(heroes.json rules.growth, 기획안 v1.4 4-5) */
+export interface GrowthRules {
+  xpCurve: number[];
+  /** 장 번호 → 첫 클리어 경험치(배열이면 스테이지 순서별) */
+  stageXp: Record<string, number | number[]>;
+  share: { deployed: number; support: number; rest: number };
+  starBonus: number;
+  duelWin: number;
+  duelPerfect: number;
+  /** 장 번호 → 레벨 상한 */
+  cap: Record<string, number>;
 }
 
 /** 주장 제도 규칙(heroes.json rules.lead) */
@@ -387,6 +403,7 @@ export interface HeroRules {
   bond3DamageTaken: number;
   militia: { hp: number; dmgMin: number; dmgMax: number; attackSpeed: number; armor: number };
   lead?: LeadRules;
+  growth?: GrowthRules;
 }
 
 export interface SpriteMeta {

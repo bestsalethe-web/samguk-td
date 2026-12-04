@@ -5,6 +5,7 @@ import { C, CSS, FONT_TITLE, UiButton, ensureUiTextures, frame } from '../ui/the
 import { openResultDetail } from '../ui/resultDetail';
 import type { Telemetry } from '../game/telemetry';
 import type { GameData, Loadout } from '../types';
+import type { XpLine } from '../game/growth';
 import { loadSave } from '../game/save';
 import { itemIcon } from '../ui/itemIcons';
 
@@ -15,7 +16,7 @@ export class ResultScene extends Phaser.Scene {
     super('result');
   }
 
-  create(params: { summary: Summary; stageId: string; loadout?: Loadout; rewards?: string[] }) {
+  create(params: { summary: Summary; stageId: string; loadout?: Loadout; rewards?: string[]; xp?: XpLine[] | null }) {
     ensureUiTextures(this);
     const s = params.summary as Summary & Record<string, any>;
     const W = 1280;
@@ -77,6 +78,17 @@ export class ResultScene extends Phaser.Scene {
         this.tweens.add({ targets: bar, width: 358 * (h.damage / maxD), duration: 600, delay: 300 + i * 120, ease: 'Quad.Out' });
         this.add.text(rx + 494, ry, `피해 ${h.damage} · 처치 ${h.kills}${h.deaths ? ` · 전사 ${h.deaths}` : ''}`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(2);
       });
+    }
+
+    // 장수 성장: 첫 클리어 경험치(재도전은 0)
+    if (win && params.xp) {
+      const roleTag: Record<XpLine['role'], string> = { deployed: '', support: '(원군)', rest: '(후방)' };
+      const txt = params.xp.length
+        ? '經驗 · ' + params.xp.map((l) => `${l.name}${roleTag[l.role]} +${l.gain}${l.lvAfter > l.lvBefore ? ` ▲Lv${l.lvAfter}` : ''}`).join('   ')
+        : '經驗 · 이미 평정한 전장 — 경험치 없음';
+      const xt = this.add.text(W / 2, py + PH - 92, txt, { fontFamily: FONT, fontSize: '14px', color: params.xp.length ? CSS.jade : CSS.dim, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
+      xt.setAlpha(0);
+      this.tweens.add({ targets: xt, alpha: 1, delay: 900, duration: 400 });
     }
 
     const BY = py + PH - 52;
