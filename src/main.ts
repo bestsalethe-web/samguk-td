@@ -10,6 +10,7 @@ import { GameScene } from './scenes/GameScene';
 import { ResultScene } from './scenes/ResultScene';
 import { PrepScene } from './scenes/PrepScene';
 import { CodexScene } from './scenes/CodexScene';
+import { EndingScene } from './scenes/EndingScene';
 
 // 글자 선명도: 고해상도 화면에서 Phaser 텍스트를 2배 해상도로 렌더링
 const origText = Phaser.GameObjects.GameObjectFactory.prototype.text;
@@ -44,7 +45,7 @@ async function boot() {
     height: 720,
     backgroundColor: '#14110d',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [SplashScene, IntroScene, TitleScene, LeadScene, WorldMapScene, PrepScene, GameScene, ResultScene, CodexScene],
+    scene: [SplashScene, IntroScene, TitleScene, LeadScene, WorldMapScene, PrepScene, GameScene, ResultScene, CodexScene, EndingScene],
     callbacks: {
       preBoot: (g) => g.registry.set('gameData', data),
     },

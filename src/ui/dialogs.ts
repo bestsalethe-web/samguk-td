@@ -271,7 +271,12 @@ export function openCredits(sc: Phaser.Scene) {
       sc.add.text(W / 2 + 16, y, b, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
     });
     sc.add.rectangle(W / 2, py + 96 + 3.5 * 36, 2, 7 * 36 + 28, C.verm, 0.6);
-    new UiButton(sc, W / 2, py + PH - 36, 160, 40, '닫기', () => m.close(), { size: 15, depth: 5 });
+    // 데모판 엔딩 크레딧 다시 보기(끝나면 이 화면으로 복귀)
+    new UiButton(sc, W / 2 - 90, py + PH - 36, 160, 40, '엔딩 크레딧', () => {
+      m.close();
+      sc.scene.start('ending', { next: sc.scene.key });
+    }, { size: 15, depth: 5, tone: 'jade' });
+    new UiButton(sc, W / 2 + 90, py + PH - 36, 160, 40, '닫기', () => m.close(), { size: 15, depth: 5 });
   });
   m.onKey((k) => {
     if (k === 'Escape' || k === 'Enter') m.close();

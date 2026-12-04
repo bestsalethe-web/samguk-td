@@ -108,13 +108,25 @@ export class ResultScene extends Phaser.Scene {
     const order = gd.stages.filter((st) => !st.test).map((st) => st.id);
     const at = order.indexOf(params.stageId);
     const nextId = win && at >= 0 && at < order.length - 1 ? order[at + 1] : null;
-    btn(W / 2 + 60, 150, nextId ? `다음 출진 ${nextId}` : '출진 준비', () => {
+    // 1장 최종 전투(데모 마지막) 승리: 「출진 준비」 자리에 엔딩 크레딧. 처음 깨면 「천하 지도」도 엔딩을 거쳐 감
+    const finale = win && order.length > 0 && at === order.length - 1;
+    const toMap = { from: params.stageId };
+    const playEnding = () => {
       this.scene.stop('game');
-      this.scene.start('prep', nextId ? { stageId: nextId } : { stageId: params.stageId, loadout: params.loadout });
-    }, nextId ? 'jade' : 'ink');
+      this.scene.start('ending', { next: 'menu', nextData: toMap });
+    };
+    if (finale) {
+      const b = btn(W / 2 + 60, 150, '엔딩 크레딧', playEnding, 'jade');
+      this.tweens.add({ targets: b.bg, alpha: 0.6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    } else
+      btn(W / 2 + 60, 150, nextId ? `다음 출진 ${nextId}` : '출진 준비', () => {
+        this.scene.stop('game');
+        this.scene.start('prep', nextId ? { stageId: nextId } : { stageId: params.stageId, loadout: params.loadout });
+      }, nextId ? 'jade' : 'ink');
     btn(W / 2 + 240, 170, '천하 지도', () => {
+      if (finale && !loadSave().firsts['ending:demo']) return playEnding();
       this.scene.stop('game');
-      this.scene.start('menu', win ? { from: params.stageId } : {});
+      this.scene.start('menu', win ? toMap : {});
     }, win ? 'gold' : 'ink');
   }
 
