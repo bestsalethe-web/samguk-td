@@ -1,7 +1,14 @@
 import Phaser from 'phaser';
 import type { GameData, HeroDef, HeroSkillDef, Pt, ReinforcementDef, WeaponLevel } from '../types';
 import { PathLine, dist, rand } from './path';
-import { Blocker, DamageSource, Enemy, FONT, Soldier, Tower } from './entities';
+import { Blocker, DamageSource, Enemy, FONT, Soldier, Tower, UNIT_META } from './entities';
+import { C as C_THEME } from '../ui/theme';
+
+/** 의용병(원군 계책·격문·모병소) 그림: 막사 1단계 병사와 같은 시트 */
+const MILITIA_SPRITE = 'sprites/units/militia.json';
+const MILITIA_FOOT = 8;
+const C_JADE = C_THEME.jade;
+const C_JADE_HI = C_THEME.jadeHi;
 import { SkillFx } from './skillFx';
 
 // ───────────────────────── 실측 기록 ─────────────────────────
@@ -317,20 +324,44 @@ export class Militia implements Blocker {
   target: Enemy | null = null;
   atkCd = 0;
   life: number;
+  readonly maxLife: number;
   gfx: Phaser.GameObjects.Container;
   /** 피해 기록 주체. 없으면 격문 시전 영웅(유비). 모병소 의용병은 모병소 */
   owner: DamageSource | null = null;
+  sprite: Phaser.GameObjects.Sprite | null = null;
+  private faceLeft = false;
+  private lastX: number;
   private hpBar: Phaser.GameObjects.Rectangle;
   constructor(scene: Phaser.Scene, pos: Pt, hp: number, life: number, owner: DamageSource | null = null) {
     this.owner = owner;
     this.pos = { ...pos };
     this.post = { ...pos };
+    this.lastX = pos.x;
     this.hp = this.maxHp = hp;
-    this.life = life;
-    const body = scene.add.rectangle(0, 0, 12, 12, 0x6fbf6a).setStrokeStyle(2, 0x1f3b1c);
-    const bg = scene.add.rectangle(0, -11, 16, 3, 0x000000, 0.6);
-    this.hpBar = scene.add.rectangle(-8, -11, 16, 3, 0xbfe8a0).setOrigin(0, 0.5);
-    this.gfx = scene.add.container(pos.x, pos.y, [body, bg, this.hpBar]).setDepth(19);
+    this.life = this.maxLife = life;
+    const meta = UNIT_META[MILITIA_SPRITE];
+    const tex = meta ? `unit_${meta.key}` : '';
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    let top = -11;
+    if (meta && scene.textures.exists(tex)) {
+      // 막사 1단계 의용병과 같은 그림. 원군 표시: 발밑 비취색 테
+      parts.push(scene.add.ellipse(0, MILITIA_FOOT, 24, 9, C_JADE, 0.22).setStrokeStyle(1.5, C_JADE_HI, 0.85));
+      parts.push(scene.add.ellipse(0, MILITIA_FOOT, 18, 6, 0x000000, 0.3));
+      this.faceLeft = !!meta.faceLeft;
+      // 등에 꽂은 작은 비취 깃발(적 황건병과 구분)
+      const h = meta.displayHeightPx ?? 44;
+      parts.push(scene.add.rectangle(-9, MILITIA_FOOT - h * 0.62, 1.5, h * 0.62, 0x3a2a1c));
+      parts.push(scene.add.triangle(-8, MILITIA_FOOT - h * 0.93, 0, 0, 11, 4, 0, 9, C_JADE_HI).setOrigin(0, 0).setStrokeStyle(1, 0xe8c872, 0.9));
+      this.sprite = scene.add.sprite(0, MILITIA_FOOT, tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(meta.displayScale ?? 0.3);
+      parts.push(this.sprite);
+      top = MILITIA_FOOT - (meta.displayHeightPx ?? 44) - 4;
+    } else {
+      parts.push(scene.add.rectangle(0, 0, 12, 12, 0x6fbf6a).setStrokeStyle(2, 0x1f3b1c));
+    }
+    const bg = scene.add.rectangle(0, top, 18, 5, 0x14110d, 0.85).setStrokeStyle(1, 0x14110d, 0.6);
+    this.hpBar = scene.add.rectangle(-8, top, 16, 3, 0xbfe8a0).setOrigin(0, 0.5);
+    parts.push(bg, this.hpBar);
+    this.gfx = scene.add.container(pos.x, pos.y, parts).setDepth(19);
   }
   takeDamage(amount: number) {
     if (!this.alive) return;
@@ -340,6 +371,55 @@ export class Militia implements Blocker {
   }
   updateBar() {
     this.hpBar.width = 16 * Math.max(0, this.hp / this.maxHp);
+  }
+  /** 공격 1회 동작 */
+  playAttack(targetX: number) {
+    const spr = this.sprite;
+    if (!spr) return;
+    const key = `${spr.texture.key}_attack`;
+    if (!spr.scene.anims.exists(key)) return;
+    if (Math.abs(targetX - this.pos.x) > 2) spr.setFlipX((targetX < this.pos.x) !== this.faceLeft);
+    spr.play(key, true);
+    spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => spr.active && spr.stop().setFrame(0));
+  }
+  /** 위치 반영 + 걷기 동작. 남은 3초는 깜박여 곧 사라짐을 알림 */
+  sync() {
+    const spr = this.sprite;
+    if (spr) {
+      const dx = this.pos.x - this.lastX;
+      const walk = `${spr.texture.key}_walk`;
+      const attacking = spr.anims.isPlaying && spr.anims.currentAnim?.key.endsWith('_attack');
+      if (Math.abs(dx) > 0.2) {
+        spr.setFlipX((dx < 0) !== this.faceLeft);
+        if (!attacking && !(spr.anims.isPlaying && spr.anims.currentAnim?.key === walk) && spr.scene.anims.exists(walk)) spr.play(walk, true);
+      } else if (!attacking && spr.anims.isPlaying) {
+        spr.stop().setFrame(0);
+      }
+      this.lastX = this.pos.x;
+    }
+    this.gfx.setPosition(this.pos.x, this.pos.y);
+    this.gfx.setAlpha(this.life < 3 ? 0.55 + 0.45 * Math.abs(Math.sin(this.life * 6)) : 1);
+  }
+  /** 퇴장: 전사는 먹 번짐, 시간 만료는 흙먼지와 함께 흐려짐 */
+  vanish(killed: boolean) {
+    const sc = this.gfx.scene;
+    if (!sc) return;
+    const g = this.gfx;
+    const puffTex = sc.textures.exists('tfx_dot') ? 'tfx_dot' : null;
+    if (puffTex) {
+      const em = sc.add.particles(this.pos.x, this.pos.y + 4, puffTex, {
+        lifespan: { min: 300, max: 600 },
+        speed: { min: 12, max: 40 },
+        angle: { min: 180, max: 360 },
+        scale: { start: 1.4, end: 0.2 },
+        alpha: { start: killed ? 0.7 : 0.5, end: 0 },
+        tint: killed ? 0x2a2420 : 0xb8a888,
+        emitting: false,
+      }).setDepth(19);
+      em.explode(killed ? 10 : 7);
+      sc.time.delayedCall(700, () => em.destroy());
+    }
+    sc.tweens.add({ targets: g, alpha: 0, y: g.y - (killed ? 0 : 6), duration: killed ? 260 : 420, onComplete: () => g.destroy() });
   }
   release() {
     if (this.target) this.target.blockers = this.target.blockers.filter((b) => b !== this);
@@ -678,16 +758,17 @@ export class HeroSystem {
           if (m.atkCd <= 0 && src) {
             m.atkCd = rules.militia.attackSpeed;
             this.ctx.deal(src, m.target, rand(rules.militia.dmgMin, rules.militia.dmgMax), { skill: true });
+            m.playAttack(m.target.pos.x);
           }
         }
       } else this.moveTo(m, m.post, this.ctx.gd.rules.soldierSpeed * dt, 0);
-      m.gfx.setPosition(m.pos.x, m.pos.y);
+      m.sync();
     }
     if (this.militia.some((m) => !m.alive)) {
       for (const m of this.militia) {
         if (!m.alive) {
           m.release();
-          m.gfx.destroy();
+          m.vanish(m.hp <= 0);
         }
       }
       this.militia = this.militia.filter((m) => m.alive);

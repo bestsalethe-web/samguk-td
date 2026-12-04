@@ -7,6 +7,7 @@ import { DamageSource, Enemy, FONT } from './entities';
 import { C, CSS, FONT_TITLE } from '../ui/theme';
 import type { HeroSystem } from './hero';
 import { gradeOf } from './morale';
+import { FireLook, ensureStratTextures, fireField, fireVolley, reinforceArrive, sealStamp } from './stratFx';
 
 const W = 1280;
 const H = 720;
@@ -55,6 +56,9 @@ interface Slot {
   shade: Phaser.GameObjects.Rectangle;
   title: Phaser.GameObjects.Text;
   sub: Phaser.GameObjects.Text;
+  x: number;
+  y: number;
+  wasReady: boolean;
 }
 
 interface FireZone {
@@ -63,10 +67,16 @@ interface FireZone {
   total: number;
   slot: Slot;
   hitWaves: Set<number>;
-  objs: Phaser.GameObjects.GameObject[];
-  core: Phaser.GameObjects.Arc;
-  ring: Phaser.GameObjects.Arc;
-  emitter: Phaser.GameObjects.Particles.ParticleEmitter | null;
+  /** 불화살이 떨어진 뒤 생김 */
+  look: FireLook | null;
+  dying: boolean;
+  burnT: number;
+}
+
+interface Banner {
+  life: number;
+  total: number;
+  fx: { tick(k: number): void; end(): void };
 }
 
 export class StratagemSystem {
@@ -76,12 +86,17 @@ export class StratagemSystem {
   auto = false;
   private ctx: StratCtx;
   private zones: FireZone[] = [];
+  private banners: Banner[] = [];
+  private t = 0;
   private aim: Phaser.GameObjects.Arc;
+  private aimSnap: Phaser.GameObjects.Container;
+  private aimSpin: Phaser.GameObjects.Graphics;
   private aimLabel: Phaser.GameObjects.Text;
 
   constructor(ctx: StratCtx, ids: string[]) {
     this.ctx = ctx;
     const sc = ctx.scene;
+    ensureStratTextures(sc);
     const usable = ids.filter((id) => ctx.gd.stratagems[id]?.implemented).slice(0, ctx.gd.stratagemSlots);
     usable.forEach((id, i) => {
       const def = ctx.gd.stratagems[id];
@@ -98,7 +113,7 @@ export class StratagemSystem {
       sc.add.text(x + 26, y + 24, id === 'fire' ? '火' : id === 'reinforce' ? '援' : def.name[0], { fontFamily: FONT_TITLE, fontSize: '16px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(88);
       const title = sc.add.text(x + 46, y + 24, def.name, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(88);
       const sub = sc.add.text(x + CARD_W / 2, y + 52, '', { fontFamily: FONT, fontSize: '12px', color: CSS.paper, align: 'center' }).setOrigin(0.5).setDepth(88);
-      const slot: Slot = { id, def, cd: 0, src: new StratSource(id, def.name), bg, shade, title, sub };
+      const slot: Slot = { id, def, cd: 0, src: new StratSource(id, def.name), bg, shade, title, sub, x, y, wasReady: true };
       bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
         ev.stopPropagation();
         this.select(slot);
@@ -107,6 +122,14 @@ export class StratagemSystem {
     });
     this.aim = sc.add.circle(0, 0, 10, 0xff7a3a, 0.12).setStrokeStyle(3, 0xffb070, 0.95).setDepth(95).setVisible(false);
     this.aimLabel = sc.add.text(0, 0, '', { fontFamily: FONT, fontSize: '14px', color: '#ffe9a8', fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setOrigin(0.5).setDepth(95).setVisible(false);
+    // 조준: 화공 = 회전하는 점선 테, 원군 = 길에 붙는 지점 표시
+    this.aimSpin = sc.add.graphics().setDepth(95).setVisible(false);
+    this.aimSnap = sc.add.container(0, 0).setDepth(95).setVisible(false);
+    this.aimSnap.add([
+      sc.add.ellipse(0, 0, 44, 18, 0x6fbf6a, 0.25).setStrokeStyle(2, 0xbfe8a0, 0.95),
+      sc.add.rectangle(10, -20, 2, 34, 0x3a2a1c),
+      sc.add.rectangle(11, -36, 14, 12, 0x3f6e45).setOrigin(0, 0.5).setStrokeStyle(1, 0xe8c872),
+    ]);
     sc.input.on('pointermove', (p: Phaser.Input.Pointer) => this.moveAim({ x: p.worldX, y: p.worldY }));
   }
 
@@ -135,6 +158,9 @@ export class StratagemSystem {
     this.targeting = slot;
     const r = slot.id === 'fire' ? slot.def.radius ?? 120 : 40;
     this.aim.setRadius(r).setFillStyle(slot.id === 'fire' ? 0xff5a1a : 0x6fbf6a, 0.14).setStrokeStyle(3, slot.id === 'fire' ? 0xffb070 : 0xbfe8a0, 0.95).setVisible(true);
+    this.aimSpin.setVisible(slot.id === 'fire');
+    const ap = this.ctx.scene.input.activePointer;
+    this.moveAim({ x: ap.worldX, y: ap.worldY });
     this.aimLabel.setText(slot.id === 'fire' ? '화공: 클릭한 곳에 불' : '원군: 길 위를 클릭').setVisible(true);
     this.ctx.toast(`${slot.def.name}: 맵을 클릭해 사용 (ESC·카드 다시 누르면 취소)`, 3);
   }
@@ -143,12 +169,39 @@ export class StratagemSystem {
     this.targeting = null;
     this.aim.setVisible(false);
     this.aimLabel.setVisible(false);
+    this.aimSpin.setVisible(false);
+    this.aimSnap.setVisible(false);
   }
 
   private moveAim(p: Pt) {
     if (!this.targeting) return;
     this.aim.setPosition(p.x, p.y);
     this.aimLabel.setPosition(p.x, p.y - this.aim.radius - 14);
+    this.aimSpin.setPosition(p.x, p.y);
+    if (this.targeting.id === 'reinforce') {
+      const near = this.nearestGround(p);
+      const ok = !!near && near.d <= (this.targeting.def.snap ?? 120);
+      this.aimSnap.setVisible(ok);
+      if (ok && near) this.aimSnap.setPosition(near.pt.x, near.pt.y);
+      this.aim.setStrokeStyle(3, ok ? 0xbfe8a0 : 0xe0604f, 0.95);
+    }
+  }
+
+  /** 조준 점선 테 회전(렌더 프레임마다) */
+  private drawAimSpin() {
+    if (!this.aimSpin.visible) return;
+    const g = this.aimSpin;
+    const r = this.aim.radius;
+    g.clear();
+    g.lineStyle(2, 0xffe0a0, 0.9);
+    const n = 18;
+    const off = (this.ctx.scene.time.now / 1400) % (Math.PI * 2);
+    for (let i = 0; i < n; i++) {
+      const a0 = off + (i / n) * Math.PI * 2;
+      g.beginPath();
+      g.arc(0, 0, r + 6, a0, a0 + (Math.PI * 2) / n / 2);
+      g.strokePath();
+    }
   }
 
   /** 맵 클릭: 대기 중인 계책 사용. 처리했으면 true */
@@ -190,14 +243,16 @@ export class StratagemSystem {
       const n = slot.def.militia ?? 3;
       const life = slot.def.duration ?? 15;
       this.ctx.heroSys.spawnMilitia(near.pt, near.pt, n, life, slot.src);
-      this.reinforceFx(near.pt);
-      this.ctx.float(near.pt, `의용병 ${n}명 ${life}초`, '#bfe8a0');
+      this.reinforceFx(near.pt, n, life);
+      this.ctx.float({ x: near.pt.x, y: near.pt.y + 30 }, `의용병 ${n}명 ${life}초`, '#bfe8a0');
     } else if (slot.id === 'fire') {
       this.spawnFire(slot, p);
     } else return false;
     slot.cd = slot.def.cooldown;
+    slot.wasReady = false;
     slot.src.log.uses++;
     sfx(this.ctx.scene, 'stratagem');
+    this.cardFlash(slot);
     return true;
   }
 
@@ -206,54 +261,55 @@ export class StratagemSystem {
     const sc = this.ctx.scene;
     const r = slot.def.radius ?? 120;
     const total = slot.def.duration ?? 5;
-    const glow = sc.textures.exists('fx_glow') ? sc.add.image(p.x, p.y, 'fx_glow').setTint(0xff6a1a).setBlendMode(Phaser.BlendModes.ADD).setScale((r * 2.4) / 64).setAlpha(0.75).setDepth(16) : null;
-    const core = sc.add.circle(p.x, p.y, r, 0xd9441a, 0.3).setDepth(16);
-    const ring = sc.add.circle(p.x, p.y, r).setStrokeStyle(5, 0xffb040, 1).setDepth(16);
-    const objs: Phaser.GameObjects.GameObject[] = [core, ring];
-    if (glow) objs.push(glow);
-    let emitter: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
-    if (sc.textures.exists('fx_spark')) {
-      emitter = sc.add
-        .particles(p.x, p.y, 'fx_spark', {
-          emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, 0, r * 0.95), quantity: 1 } as Phaser.Types.GameObjects.Particles.EmitZoneData,
-          lifespan: { min: 380, max: 750 },
-          speedY: { min: -110, max: -40 },
-          speedX: { min: -15, max: 15 },
-          scale: { start: 1.5, end: 0.2 },
-          alpha: { start: 1, end: 0 },
-          tint: [0xffe066, 0xff9a2a, 0xff4a1a],
-          blendMode: 'ADD',
-          frequency: 14,
-          quantity: 2,
-        })
-        .setDepth(35);
-      objs.push(emitter);
-    }
-    // 착화 순간: 크게 번쩍 + 큰 글씨
-    sc.cameras.main.shake(180, 0.006);
-    const boom = sc.add.circle(p.x, p.y, r, 0xffe066, 0.55).setDepth(36).setScale(0.3);
-    sc.tweens.add({ targets: boom, scale: 1.15, alpha: 0, duration: 420, onComplete: () => boom.destroy() });
-    const txt = sc.add
-      .text(p.x, p.y - r - 8, '火攻  화공!', { fontFamily: FONT, fontSize: '34px', color: '#ffcf5a', fontStyle: 'bold', stroke: '#5a1008', strokeThickness: 8 })
-      .setOrigin(0.5)
-      .setDepth(140)
-      .setScale(1.8);
-    sc.tweens.add({ targets: txt, scale: 1, duration: 220, ease: 'Back.Out' });
-    sc.tweens.add({ targets: txt, alpha: 0, y: txt.y - 24, delay: 1100, duration: 500, onComplete: () => txt.destroy() });
-    this.zones.push({ pos: { ...p }, life: total, total, slot, hitWaves: new Set(), objs, core, ring, emitter });
+    const z: FireZone = { pos: { ...p }, life: total, total, slot, hitWaves: new Set(), look: null, dying: false, burnT: 0 };
+    sealStamp(sc, p.x, Math.max(70, p.y - r * 0.65 - 40), '火', '화공', 0xb23a2e, 0xff8a3a);
+    // 불화살 일제 사격 → 착화. 피해 판정은 시전 즉시(기존과 같음), 그림만 0.4초 뒤 불이 붙음
+    fireVolley(sc, p, r, () => {
+      if (z.life <= 0) return;
+      z.look = fireField(sc, p, r);
+      if (z.dying) z.look.dying();
+    });
+    this.zones.push(z);
   }
 
-  private reinforceFx(p: Pt) {
+  private reinforceFx(p: Pt, n: number, life: number) {
     const sc = this.ctx.scene;
-    const c = sc.add.circle(p.x, p.y, 50, 0x6fbf6a, 0.35).setStrokeStyle(4, 0xbfe8a0).setDepth(36).setScale(0.3);
-    sc.tweens.add({ targets: c, scale: 1.2, alpha: 0, duration: 500, onComplete: () => c.destroy() });
-    const t = sc.add.text(p.x, p.y - 46, '원군 호출!', { fontFamily: FONT, fontSize: '24px', color: '#d8f5b8', fontStyle: 'bold', stroke: '#1f3b1c', strokeThickness: 6 }).setOrigin(0.5).setDepth(140);
-    sc.tweens.add({ targets: t, alpha: 0, y: t.y - 20, delay: 900, duration: 400, onComplete: () => t.destroy() });
+    sealStamp(sc, p.x, Math.max(70, p.y - 96), '援', '원군 호출', 0x3f6e45, 0xbfe8a0);
+    const posts: Pt[] = [];
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      posts.push({ x: p.x + Math.cos(a) * 22, y: p.y + Math.sin(a) * 14 });
+    }
+    this.banners.push({ life, total: life, fx: reinforceArrive(sc, p, posts) });
+  }
+
+  /** 카드 사용 순간: 테두리 번쩍 + 위로 퍼지는 빛 */
+  private cardFlash(slot: Slot) {
+    const sc = this.ctx.scene;
+    const f = sc.add.rectangle(slot.x, slot.y, CARD_W, CARD_H, 0xfff1c8, 0.55).setOrigin(0).setDepth(89).setBlendMode(Phaser.BlendModes.ADD);
+    sc.tweens.add({ targets: f, alpha: 0, duration: 380, onComplete: () => f.destroy() });
+  }
+
+  /** 쿨타임 끝: 금빛 띠가 카드를 훑고 지나감 */
+  private cardReady(slot: Slot) {
+    const sc = this.ctx.scene;
+    const glint = sc.add.rectangle(slot.x - 20, slot.y + CARD_H / 2, 18, CARD_H + 10, 0xfff1c8, 0.5).setAngle(14).setDepth(89).setBlendMode(Phaser.BlendModes.ADD);
+    const mask = sc.make.graphics({ x: 0, y: 0 }, false).fillRect(slot.x, slot.y, CARD_W, CARD_H);
+    glint.setMask(mask.createGeometryMask());
+    sc.tweens.add({ targets: glint, x: slot.x + CARD_W + 20, duration: 520, ease: 'Sine.InOut', onComplete: () => { glint.destroy(); mask.destroy(); } });
+    sc.tweens.add({ targets: slot.title, scale: 1.12, duration: 140, yoyo: true });
   }
 
   // ───────── 루프 ─────────
   tick(dt: number) {
+    this.t += dt;
     for (const s of this.slots) if (s.cd > 0) s.cd = Math.max(0, s.cd - dt);
+    for (const b of this.banners) {
+      b.life -= dt;
+      b.fx.tick(b.life / b.total);
+      if (b.life <= 0) b.fx.end();
+    }
+    this.banners = this.banners.filter((b) => b.life > 0);
     for (const z of this.zones) {
       z.life -= dt;
       const def = z.slot.def;
@@ -272,18 +328,21 @@ export class StratagemSystem {
       }
       for (const e of inside) this.ctx.deal(z.slot.src, e, (def.dps ?? 40) * dt);
       const k = Math.max(0, z.life / z.total);
-      z.core.setAlpha(0.22 + 0.12 * Math.sin(z.life * 18) * k + 0.1 * k);
-      z.ring.setAlpha(0.4 + 0.6 * k);
-      if (z.life <= 1 && z.emitter) z.emitter.stop();
+      z.burnT -= dt;
+      if (z.look) {
+        z.look.update(k, this.t);
+        if (z.burnT <= 0) for (const e of inside) z.look.burn(e.pos);
+      }
+      if (z.burnT <= 0) z.burnT = 0.12;
+      if (z.life <= 1 && !z.dying) {
+        z.dying = true;
+        z.look?.dying();
+      }
     }
     if (this.zones.some((z) => z.life <= 0)) {
       for (const z of this.zones) {
         if (z.life > 0) continue;
-        for (const o of z.objs) {
-          const f = o as Phaser.GameObjects.GameObject & { alpha?: number };
-          if (typeof f.alpha === 'number') this.ctx.scene.tweens.add({ targets: o, alpha: 0, duration: 300, onComplete: () => o.destroy() });
-          else o.destroy();
-        }
+        z.look?.end();
       }
       this.zones = this.zones.filter((z) => z.life > 0);
     }
@@ -292,8 +351,11 @@ export class StratagemSystem {
 
   /** 카드 표시 갱신(렌더 프레임마다) */
   refresh() {
+    this.drawAimSpin();
     this.slots.forEach((s, i) => {
       const ready = s.cd <= 0;
+      if (ready && !s.wasReady) this.cardReady(s);
+      s.wasReady = ready;
       const k = ready ? 0 : s.cd / s.def.cooldown;
       s.shade.height = CARD_H * k;
       const sel = this.targeting === s;
