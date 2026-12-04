@@ -284,8 +284,11 @@ export class Militia implements Blocker {
   atkCd = 0;
   life: number;
   gfx: Phaser.GameObjects.Container;
+  /** 피해 기록 주체. 없으면 격문 시전 영웅(유비). 모병소 의용병은 모병소 */
+  owner: DamageSource | null = null;
   private hpBar: Phaser.GameObjects.Rectangle;
-  constructor(scene: Phaser.Scene, pos: Pt, hp: number, life: number) {
+  constructor(scene: Phaser.Scene, pos: Pt, hp: number, life: number, owner: DamageSource | null = null) {
+    this.owner = owner;
     this.pos = { ...pos };
     this.post = { ...pos };
     this.hp = this.maxHp = hp;
@@ -354,6 +357,17 @@ export class HeroSystem {
     for (const r of reinf) {
       if (!this.ctx.gd.heroes[r.hero]) continue;
       this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, r.hero, r.level ?? level, spots[0], r));
+    }
+  }
+
+  /** 맵 오브젝트(모병소) 의용병: 집결지 둘레에 n명 배치 */
+  spawnMilitia(from: Pt, at: Pt, n: number, life: number, owner: DamageSource) {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const post = { x: at.x + Math.cos(a) * 22, y: at.y + Math.sin(a) * 14 };
+      const m = new Militia(this.ctx.scene, from, this.rules.militia.hp, life, owner);
+      m.post = post;
+      this.militia.push(m);
     }
   }
 
@@ -626,9 +640,10 @@ export class HeroSystem {
         else {
           m.inContact = true;
           m.atkCd -= dt;
-          if (m.atkCd <= 0 && owner) {
+          const src = m.owner ?? owner;
+          if (m.atkCd <= 0 && src) {
             m.atkCd = rules.militia.attackSpeed;
-            this.ctx.deal(owner, m.target, rand(rules.militia.dmgMin, rules.militia.dmgMax), { skill: true });
+            this.ctx.deal(src, m.target, rand(rules.militia.dmgMin, rules.militia.dmgMax), { skill: true });
           }
         }
       } else this.moveTo(m, m.post, this.ctx.gd.rules.soldierSpeed * dt, 0);
