@@ -9,6 +9,10 @@ const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
 app.setName('SamgukDefense');
+// STOVE DRM Maker로 감싼 exe에서는 Chromium 하위 프로세스(GPU·오디오)가 막혀 화면·소리가 안 나올 수 있다.
+// 오디오는 본체 프로세스에서 처리하고 GPU 샌드박스는 끈다(STOVE 실행 인수 없이도 동작하도록).
+app.commandLine.appendSwitch('disable-features', 'AudioServiceOutOfProcess');
+app.commandLine.appendSwitch('disable-gpu-sandbox');
 const DEBUG = !app.isPackaged || process.env.SAMGUK_DEBUG === '1';
 const DIST = path.join(__dirname, '..', 'dist');
 
