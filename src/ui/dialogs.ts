@@ -249,7 +249,7 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
 /** 크레딧 */
 export function openCredits(sc: Phaser.Scene) {
   const PW = 560;
-  const PH = 440;
+  const PH = 376;
   const px = W / 2 - PW / 2;
   const py = H / 2 - PH / 2;
   const m = new Modal(sc, () => {
