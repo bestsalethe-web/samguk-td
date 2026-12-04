@@ -67,6 +67,10 @@ export class Hero implements Blocker, DamageSource {
   private hpBar: Phaser.GameObjects.Rectangle;
   private ring: Phaser.GameObjects.Ellipse;
   private sprite: Phaser.GameObjects.Sprite | null = null;
+  /** 스킬 잔상 연출용(읽기 전용) */
+  get spriteObj(): Phaser.GameObjects.Sprite | null {
+    return this.sprite;
+  }
   private body: Phaser.GameObjects.Shape | null = null;
   private scene: Phaser.Scene;
 
@@ -667,7 +671,7 @@ export class HeroSystem {
     s.cd = Number(d.cooldown ?? 0);
     h.log.casts[d.name] = (h.log.casts[d.name] ?? 0) + 1;
     h.playAnim(d.kind === 'flurry' || d.kind === 'sweep' ? 'attack' : 'skill');
-    this.fx.callout(h.pos, d.name, colorNum(h.def.color));
+    this.fx.callout(h.pos, d.name, colorNum(h.def.color), h.spriteObj);
     switch (d.kind) {
       case 'flurry': {
         const t = this.flurryTarget(h, s)!;
