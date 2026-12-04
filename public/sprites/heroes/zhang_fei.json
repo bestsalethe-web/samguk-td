@@ -1,0 +1,51 @@
+{
+  "key": "zhang_fei",
+  "image": "zhang_fei_sheet.png",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "origin": {
+    "x": 0.5,
+    "y": 0.984375
+  },
+  "facing": "lower-right (왼쪽 이동 시 setFlipX(true))",
+  "anims": [
+    {
+      "key": "zhang_fei_idle",
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "frameRate": 6,
+      "repeat": -1
+    },
+    {
+      "key": "zhang_fei_attack",
+      "frames": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    },
+    {
+      "key": "zhang_fei_skill",
+      "frames": [
+        8,
+        9,
+        10,
+        11
+      ],
+      "frameRate": 8,
+      "repeat": 0
+    }
+  ],
+  "source": "zhang_fei_actions_v01.png",
+  "idleHeightPx": 154,
+  "displayHeightPx": 118,
+  "displayScale": 0.766,
+  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이"
+}

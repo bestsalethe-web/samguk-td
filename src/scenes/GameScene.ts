@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import type { GameData, Pt, StageDef, TowerDef } from '../types';
 import { PathLine, dist, rand } from '../game/path';
-import { Enemy, FONT, Projectile, Soldier, Tower } from '../game/entities';
+import { Blocker, DamageSource, Enemy, FONT, Projectile, Soldier, Tower } from '../game/entities';
 import { Telemetry } from '../game/telemetry';
+import { Hero, HeroSystem } from '../game/hero';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
 
@@ -16,6 +17,19 @@ const W = 1280;
 const H = 720;
 const HUD_H = 48;
 const STEP = 1 / 60;
+
+interface HeroCard {
+  hero: Hero;
+  bg: Phaser.GameObjects.Rectangle;
+  title: Phaser.GameObjects.Text;
+  status: Phaser.GameObjects.Text;
+  hpBar: Phaser.GameObjects.Rectangle;
+  btns: { bg: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text; skill: number }[];
+  reinf: { bg: Phaser.GameObjects.Rectangle; text: Phaser.GameObjects.Text } | null;
+}
+
+const CARD_W = 176;
+const CARD_H = 104;
 
 export class GameScene extends Phaser.Scene {
   private gd!: GameData;
@@ -38,6 +52,12 @@ export class GameScene extends Phaser.Scene {
   private projectiles: Projectile[] = [];
   private tele!: Telemetry;
   private dmgMult = 1;
+  private heroSys!: HeroSystem;
+  private selHero: Hero | null = null;
+  private placing: Hero | null = null; // 원군 배치 대기
+  private noHeroes = false;
+  private cards: HeroCard[] = [];
+  private autoBtn!: Phaser.GameObjects.Text;
 
   // UI
   private hudText!: Phaser.GameObjects.Text;
@@ -78,12 +98,24 @@ export class GameScene extends Phaser.Scene {
     this.tele = new Telemetry(this.stage.id);
     this.dmgMult = this.stage.heroStandInDamageMult ?? this.gd.rules.heroStandInDamageMult ?? 1;
     this.tele.damageMult = this.dmgMult;
+    const q = new URLSearchParams(location.search);
+    this.noHeroes = q.get('noheroes') === '1'; // 비교 실측용: 영웅 없이
+    this.selHero = null;
+    this.placing = null;
+    this.cards = [];
     (window as unknown as { __td: unknown }).__td = this; // 자동 테스트·콘솔 디버그용
+  }
+
+  preload() {
+    for (const [id, meta] of Object.entries(this.gd.sprites)) {
+      if (meta.url && !this.textures.exists(`hero_${id}`)) this.load.spritesheet(`hero_${id}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
+    }
   }
 
   create() {
     this.drawMap();
     this.buildHud();
+    this.setupHeroes();
     this.rangeCircle = this.add.circle(0, 0, 10, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.5).setDepth(5).setVisible(false);
     this.toastText = this.add
       .text(W / 2, HUD_H + 24, '', { fontFamily: FONT, fontSize: '18px', color: '#ffe9a8', backgroundColor: '#000000aa', padding: { x: 10, y: 5 } })
@@ -91,11 +123,29 @@ export class GameScene extends Phaser.Scene {
       .setDepth(100)
       .setVisible(false);
     this.input.keyboard?.on('keydown-SPACE', () => this.togglePause());
-    this.input.keyboard?.on('keydown-ESC', () => this.closePanel());
-    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length === 0) this.closePanel();
+    this.input.keyboard?.on('keydown-ESC', () => {
+      this.closePanel();
+      this.selectHero(null);
+      this.placing = null;
     });
-    this.toast(`${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 깃발을 눌러 출진`);
+    this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => this.onKey(ev));
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (over.length > 0) return;
+      const pt = { x: Phaser.Math.Clamp(p.worldX, 20, W - 20), y: Phaser.Math.Clamp(p.worldY, HUD_H + 20, H - 20) };
+      if (this.placing) {
+        this.heroSys.summon(this.placing, pt);
+        this.placing = null;
+      } else if (this.selHero && !this.panel) {
+        this.heroSys.moveHero(this.selHero, pt);
+        this.showHeroRange(this.selHero);
+      }
+      this.closePanel();
+    });
+    this.toast(
+      this.heroSys.heroes.length
+        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 왼쪽 깃발로 출진`
+        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 깃발을 눌러 출진`,
+    );
   }
 
   // ───────────────────────── 맵 ─────────────────────────
@@ -172,6 +222,12 @@ export class GameScene extends Phaser.Scene {
     btn(W - 92, '기록 저장', () => this.downloadLog());
     this.speedBtn = btn(W - 196, `${this.speed}배속`, () => this.cycleSpeed());
     this.pauseBtn = btn(W - 290, '일시정지', () => this.togglePause());
+    this.autoBtn = btn(W - 384, '스킬 수동', () => this.toggleAutoSkill());
+  }
+
+  private toggleAutoSkill() {
+    this.heroSys.autoSkill = !this.heroSys.autoSkill;
+    this.autoBtn.setText(this.heroSys.autoSkill ? '스킬 자동' : '스킬 수동');
   }
 
   private updateHud() {
@@ -214,6 +270,171 @@ export class GameScene extends Phaser.Scene {
     if (secs < 9999) this.time.delayedCall(secs * 1000, () => this.toastText.setVisible(false));
   }
 
+  // ───────────────────────── 영웅 ─────────────────────────
+  private setupHeroes() {
+    // 스프라이트 애니메이션 등록(있을 때만)
+    for (const [id, meta] of Object.entries(this.gd.sprites)) {
+      if (!this.textures.exists(`hero_${id}`)) continue;
+      for (const a of meta.anims) {
+        const name = a.key.split('_').pop();
+        const key = `hero_${id}_${name}`;
+        if (!this.anims.exists(key))
+          this.anims.create({ key, frames: this.anims.generateFrameNumbers(`hero_${id}`, { frames: a.frames }), frameRate: a.frameRate, repeat: a.repeat });
+      }
+    }
+    this.heroSys = new HeroSystem({
+      scene: this,
+      gd: this.gd,
+      paths: this.paths,
+      enemies: () => this.enemies,
+      towers: () => this.towers,
+      waveNumber: () => this.waveIdx + 1,
+      deal: (src, e, raw, opts) => this.dealDamage(src, e, opts?.ignoreArmor ? raw : raw * (1 - e.def.armor), !!opts?.skill),
+      float: (p, t, c) => this.floatText(p, t, c),
+      toast: (m, secs) => this.toast(m, secs),
+    });
+    const q = new URLSearchParams(location.search);
+    if (q.get('autoskill') === '1') this.heroSys.autoSkill = true;
+    this.autoBtn.setText(this.heroSys.autoSkill ? '스킬 자동' : '스킬 수동');
+    if (this.noHeroes || !this.stage.heroes?.length) return;
+    const mid = this.paths[0].pointAt(this.paths[0].length * 0.55);
+    const spots = this.stage.heroSpots?.length ? this.stage.heroSpots : [mid];
+    this.heroSys.setup(this.stage.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
+    this.tele.heroes = this.heroSys.heroes.map((h) => h.log);
+    for (const h of this.heroSys.heroes) {
+      h.gfx.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        ev.stopPropagation();
+        this.selectHero(this.selHero === h ? null : h);
+      });
+    }
+    this.buildCards();
+  }
+
+  private selectHero(h: Hero | null) {
+    this.selHero?.setSelected(false);
+    this.selHero = h && h.present ? h : null;
+    this.selHero?.setSelected(true);
+    if (this.selHero) {
+      this.closePanel();
+      this.showHeroRange(this.selHero);
+      this.toast(`${this.selHero.name} 선택 · 이동할 곳을 클릭 (ESC 취소)`, 2);
+    } else this.rangeCircle.setVisible(false);
+  }
+
+  private showHeroRange(h: Hero) {
+    this.rangeCircle.setPosition(h.post.x, h.post.y).setRadius(this.gd.heroRules.engageRange).setVisible(true);
+  }
+
+  private onKey(ev: KeyboardEvent) {
+    const heroes = this.heroSys.heroes;
+    const n = Number(ev.key);
+    if (n >= 1 && n <= heroes.length) {
+      const h = heroes[n - 1];
+      if (h.present) this.selectHero(this.selHero === h ? null : h);
+      else if (h.reinforcement) this.beginReinforce(h);
+      return;
+    }
+    const k = ev.key.toLowerCase();
+    if ((k === 'q' || k === 'w') && this.selHero) this.castSkill(this.selHero, k === 'q' ? 0 : 1);
+  }
+
+  private castSkill(h: Hero, idx: number) {
+    const s = h.actives[idx];
+    if (!s || this.phase === 'over') return;
+    const why = this.heroSys.cast(h, s);
+    if (why) this.toast(`${s.def.name}: ${why}`, 1.5);
+  }
+
+  private beginReinforce(h: Hero) {
+    const st = this.heroSys.reinforceState(h);
+    if (!st.ok) {
+      this.toast(st.label, 1.5);
+      return;
+    }
+    this.selectHero(null);
+    this.placing = h;
+    this.toast(`${h.name} 원군: 배치할 곳을 클릭`, 3);
+  }
+
+  /** 영웅 카드: 화면 오른쪽 위 세로 배치(기획안 1-3 차용 금지: 좌하단 영웅+주문 바 배치 회피) */
+  private buildCards() {
+    const x0 = W - CARD_W - 10;
+    this.heroSys.heroes.forEach((h, i) => {
+      const y0 = HUD_H + 8 + i * (CARD_H + 6);
+      const color = typeof h.def.color === 'number' ? h.def.color : parseInt(h.def.color.replace('#', ''), 16);
+      const bg = this.add.rectangle(x0, y0, CARD_W, CARD_H, 0x15171a, 0.9).setOrigin(0).setStrokeStyle(2, color).setDepth(85).setInteractive({ useHandCursor: true });
+      bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+        ev.stopPropagation();
+        if (h.present) this.selectHero(this.selHero === h ? null : h);
+        else if (h.reinforcement) this.beginReinforce(h);
+      });
+      const title = this.add.text(x0 + 8, y0 + 5, '', { fontFamily: FONT, fontSize: '14px', color: '#f2d27a', fontStyle: 'bold' }).setDepth(86);
+      const status = this.add.text(x0 + 8, y0 + 24, '', { fontFamily: FONT, fontSize: '11px', color: '#cfc9b8' }).setDepth(86);
+      this.add.rectangle(x0 + 8, y0 + 42, CARD_W - 16, 5, 0x000000, 0.7).setOrigin(0, 0.5).setDepth(86);
+      const hpBar = this.add.rectangle(x0 + 8, y0 + 42, CARD_W - 16, 5, 0x9fe07a).setOrigin(0, 0.5).setDepth(86);
+      const btns: HeroCard['btns'] = [];
+      h.actives.forEach((sk, k) => {
+        const bx = x0 + 6 + k * ((CARD_W - 12) / 2);
+        const bw = (CARD_W - 12) / 2 - 4;
+        const b = this.add.rectangle(bx, y0 + 52, bw, 24, 0x2c3036).setOrigin(0).setDepth(86).setInteractive({ useHandCursor: true });
+        const t = this.add.text(bx + bw / 2, y0 + 64, '', { fontFamily: FONT, fontSize: '11px', color: '#f2efe6', align: 'center' }).setOrigin(0.5).setDepth(87);
+        b.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+          ev.stopPropagation();
+          this.castSkill(h, k);
+        });
+        btns.push({ bg: b, text: t, skill: k });
+        void sk;
+      });
+      const passives = h.skills.filter((sk) => !sk.def.active).map((sk) => sk.def.name).join('·');
+      this.add.text(x0 + 8, y0 + 82, `패시브 ${passives}`, { fontFamily: FONT, fontSize: '10px', color: '#8f8a7c' }).setDepth(86);
+      let reinf: HeroCard['reinf'] = null;
+      if (h.reinforcement) {
+        const rb = this.add.rectangle(x0 + 6, y0 + 52, CARD_W - 12, 24, 0x5a3a1a).setOrigin(0).setDepth(88).setInteractive({ useHandCursor: true });
+        const rt = this.add.text(x0 + CARD_W / 2, y0 + 64, '', { fontFamily: FONT, fontSize: '12px', color: '#ffe9a8' }).setOrigin(0.5).setDepth(89);
+        rb.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+          ev.stopPropagation();
+          this.beginReinforce(h);
+        });
+        reinf = { bg: rb, text: rt };
+      }
+      this.cards.push({ hero: h, bg, title, status, hpBar, btns, reinf });
+    });
+  }
+
+  private updateCards() {
+    for (const c of this.cards) {
+      const h = c.hero;
+      const bondTxt = h.present && h.alive && h.bond >= 2 ? ` · 결속 ${h.bond}인` : '';
+      c.title.setText(`${h.name} Lv${h.level}${h.reinforcement ? ' (원군)' : ''}${bondTxt}`);
+      let st: string;
+      if (!h.present) st = '대기 중';
+      else if (!h.alive) st = h.reinforcement ? '전사(귀환)' : `부활 ${Math.ceil(h.respawnT)}초`;
+      else st = `HP ${Math.ceil(h.hp)}/${h.maxHp} · ${h.ordered ? '이동' : h.inContact ? '교전' : '대기'}`;
+      if (h.warGod > 0) st += ` · 무신 +${Math.round(h.warGod * 100)}%`;
+      c.status.setText(st);
+      c.hpBar.width = (CARD_W - 16) * (h.present ? Math.max(0, h.hp / h.maxHp) : 0);
+      c.bg.setFillStyle(this.selHero === h ? 0x2a2f38 : 0x15171a, 0.9);
+      const keys = ['Q', 'W'];
+      for (const b of c.btns) {
+        const sk = h.actives[b.skill];
+        const why = this.heroSys.canCast(h, sk);
+        const ready = !why;
+        b.bg.setFillStyle(ready ? 0x3a5a3a : 0x2c3036);
+        b.text.setText(`${sk.def.name}\n${sk.cd > 0 ? `${Math.ceil(sk.cd)}초` : ready ? `준비(${keys[b.skill]})` : why}`);
+        b.text.setFontSize(10);
+        b.bg.setVisible(!c.reinf || h.present);
+        b.text.setVisible(!c.reinf || h.present);
+      }
+      if (c.reinf) {
+        const rs = this.heroSys.reinforceState(h);
+        c.reinf.bg.setVisible(!h.present);
+        c.reinf.text.setVisible(!h.present);
+        c.reinf.bg.setFillStyle(rs.ok ? 0x8a5a1a : 0x3a2a1a);
+        c.reinf.text.setText(this.placing === h ? '배치할 곳 클릭' : rs.label);
+      }
+    }
+  }
+
   // ───────────────────────── 건설 패널 ─────────────────────────
   private closePanel() {
     this.panel?.destroy();
@@ -224,6 +445,8 @@ export class GameScene extends Phaser.Scene {
   private onSlot(i: number) {
     if (this.phase === 'over') return;
     this.closePanel();
+    this.selectHero(null);
+    this.placing = null;
     const s = this.stage.slots[i];
     const tower = this.towers[i];
     const rows: { label: string; enabled: boolean; cb: () => void; hover?: () => void }[] = [];
@@ -376,6 +599,8 @@ export class GameScene extends Phaser.Scene {
       killGold: 0,
       earlyCallBonus: bonus,
       goldAtStart: this.gold,
+      towerDamage: 0,
+      heroDamage: 0,
     });
   }
 
@@ -410,6 +635,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.updateHud();
+    this.updateCards();
   }
 
   /** 고정 스텝 시뮬레이션 1회 */
@@ -440,6 +666,8 @@ export class GameScene extends Phaser.Scene {
 
     this.tickEnemies(dt);
     this.tickTowers(dt, combat);
+    this.heroSys.tick(dt, combat);
+    if (this.heroSys.autoSkill) this.heroSys.autoReinforce();
     this.tickProjectiles(dt);
     this.cleanup();
 
@@ -451,6 +679,21 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.enemies) {
       if (!e.alive || e.done) continue;
       if (e.unblockableFor > 0) e.unblockableFor -= dt;
+      if (e.slowT > 0) e.slowT -= dt;
+      if (e.bleedT > 0) {
+        e.bleedT -= dt;
+        if (e.bleedSrc) this.dealDamage(e.bleedSrc, e, e.bleedDps * dt, true);
+        if (!e.alive) continue;
+      }
+      // 장비 일갈: 공포 → 경로 역주행, 저지·공격 불가
+      if (e.fearT > 0) {
+        e.fearT -= dt;
+        if (e.blockers.length) e.releaseBlockers();
+        e.d = Math.max(0, e.d - e.moveSpeed * dt);
+        e.pos = e.path.pointAt(e.d);
+        e.sync();
+        continue;
+      }
 
       // 태평도 도사: 주변 아군 회복
       if (e.def.healAura) {
@@ -466,7 +709,8 @@ export class GameScene extends Phaser.Scene {
         e.meleeCd -= dt;
         if (e.meleeCd <= 0) {
           e.meleeCd = e.def.meleeInterval;
-          contact[0].takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * (e.def.vsSoldierMult ?? 1));
+          const b = contact[0];
+          b.takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * (b.isHero ? 1 : e.def.vsSoldierMult ?? 1));
         }
         if (e.def.breakBlockAfter && e.blockedTime >= e.def.breakBlockAfter) {
           e.unblockableFor = 4;
@@ -474,13 +718,13 @@ export class GameScene extends Phaser.Scene {
           e.releaseBlockers();
         }
       } else {
-        e.d += e.def.speed * dt;
+        e.d += e.moveSpeed * dt;
         e.pos = e.path.pointAt(e.d);
         // 투석병: 이동하며 사거리 내 병사 공격
         if (e.def.ranged) {
           e.rangedCd -= dt;
           if (e.rangedCd <= 0) {
-            const s = this.nearestSoldier(e.pos, e.def.ranged.range);
+            const s = this.nearestBlocker(e.pos, e.def.ranged.range);
             if (s) {
               e.rangedCd = e.def.meleeInterval;
               s.takeDamage(rand(e.def.meleeMin, e.def.meleeMax));
@@ -493,18 +737,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private nearestSoldier(p: Pt, range: number): Soldier | null {
-    let best: Soldier | null = null;
+  /** 투석병 원거리 대상: 병사·영웅·의용병 중 가장 가까운 대상 */
+  private nearestBlocker(p: Pt, range: number): Blocker | null {
+    let best: Blocker | null = null;
     let bd = range;
-    for (const t of this.towers) {
-      if (!t) continue;
-      for (const s of t.soldiers) {
-        if (!s.alive) continue;
-        const d = dist(s.pos, p);
-        if (d <= bd) {
-          bd = d;
-          best = s;
-        }
+    const all: Blocker[] = [...this.heroSys.blockers()];
+    for (const t of this.towers) if (t) all.push(...t.soldiers);
+    for (const s of all) {
+      if (!s.alive) continue;
+      const d = dist(s.pos, p);
+      if (d <= bd) {
+        bd = d;
+        best = s;
       }
     }
     return best;
@@ -515,6 +759,7 @@ export class GameScene extends Phaser.Scene {
     for (const t of this.towers) {
       if (!t) continue;
       if (combat) t.log.activeTime += dt;
+      if (t.hasteT > 0) t.hasteT -= dt;
       if (t.def.family === 'archer') {
         const range = t.def.range ?? 0;
         // 가장 앞선 적 우선
@@ -532,7 +777,7 @@ export class GameScene extends Phaser.Scene {
         if (target) {
           if (combat) t.log.busyTime += dt;
           if (t.cd <= 0) {
-            t.cd = t.def.attackSpeed;
+            t.cd = t.interval;
             const pr = new Projectile(this, t, target, t.rollDamage() * this.dmgMult, this.gd.rules.projectileSpeed);
             target.pending += this.arrowDamage(pr.damage, target);
             this.projectiles.push(pr);
@@ -579,7 +824,7 @@ export class GameScene extends Phaser.Scene {
     if (!s.target) {
       let best: Enemy | null = null;
       for (const e of this.enemies) {
-        if (!e.alive || e.done || e.unblockableFor > 0) continue;
+        if (!e.alive || e.done || e.unblockableFor > 0 || e.fearT > 0) continue;
         if (dist(e.pos, rally) > block) continue;
         if (!best) best = e;
         else if (e.blockers.length < best.blockers.length) best = e;
@@ -598,7 +843,7 @@ export class GameScene extends Phaser.Scene {
         s.inContact = true;
         s.atkCd -= dt;
         if (s.atkCd <= 0) {
-          s.atkCd = t.def.attackSpeed;
+          s.atkCd = t.interval;
           let dmg = t.rollDamage() * this.dmgMult * (1 - s.target.def.armor);
           if (s.target.def.cavalry && t.def.cavalryBonus) dmg *= 1 + t.def.cavalryBonus;
           this.dealDamage(t, s.target, dmg);
@@ -638,13 +883,22 @@ export class GameScene extends Phaser.Scene {
     return raw * (1 - e.def.armor) * (1 - (e.def.archerReduction ?? 0));
   }
 
-  private dealDamage(t: Tower, e: Enemy, amount: number) {
+  /** 피해 적용(방어 반영 후 값) + 출처별 기록 */
+  private dealDamage(src: DamageSource, e: Enemy, amount: number, skill = false): number {
     const dealt = e.takeDamage(amount, this.now);
-    t.log.damage += dealt;
+    src.log.damage += dealt;
+    const w = this.tele.waves[e.wave];
+    if (w) {
+      if (src.sourceKind === 'hero') w.heroDamage += dealt;
+      else w.towerDamage += dealt;
+    }
+    if (src instanceof Hero && skill) src.log.skillDamage += dealt;
     if (!e.alive && !e.done) {
-      t.log.kills++;
+      if (src instanceof Hero) this.heroSys.onKill(src);
+      else src.log.kills++;
       this.kill(e);
     }
+    return dealt;
   }
 
   private kill(e: Enemy) {

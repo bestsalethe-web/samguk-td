@@ -1,9 +1,33 @@
 {
  "id": "1-2",
  "name": "청주 구원",
- "note": "경로 2개. 원본 웨이브. 공성 타워·영웅·원군 미구현 → 피해 배율 ×2.8 임시 보정",
- "heroStandInDamageMult": 2.8,
- "_heroStandInDamageMult": "1-2 전용 임시 보정. 2.0 자동 플레이 패배 → 2.5 → 플레이 피드백(난이도 조금 높음)으로 2.8",
+ "note": "경로 2개. 원본 웨이브. 유비+관우 Lv2 + 장비 원군(30초). 공성 타워 미구현, 타워 배율 ×1.0",
+ "heroes": [
+  "liu_bei",
+  "guan_yu"
+ ],
+ "heroSpots": [
+  {
+   "x": 550,
+   "y": 400
+  },
+  {
+   "x": 640,
+   "y": 300
+  }
+ ],
+ "heroLevel": 2,
+ "reinforcements": [
+  {
+   "hero": "zhang_fei",
+   "duration": 30,
+   "cooldown": 90,
+   "fromWave": 2,
+   "level": 2
+  }
+ ],
+ "_reinforcements": "기획안 3-1: 1-2 장비 원군 30초 소환. cooldown 90초(소환 시점부터)·W2부터 사용은 추정",
+ "_heroes": "출전 영웅·시작 위치·레벨. 원군은 카드의 원군 호출 버튼(또는 숫자키 3) → 맵 클릭",
  "startGold": 250,
  "lives": 20,
  "towerTierCap": 3,

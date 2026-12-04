@@ -5,6 +5,23 @@ import type { TowerLog, UnitLog } from './telemetry';
 
 let uidSeq = 1;
 
+/** 적을 길막기하는 아군(병사·영웅·의용병) 공통 */
+export interface Blocker {
+  pos: Pt;
+  alive: boolean;
+  inContact: boolean;
+  target: Enemy | null;
+  /** 근접 공격 피해 (vsSoldier=적의 대 병사 배율 적용 대상 여부) */
+  takeDamage(amount: number): void;
+  readonly isHero?: boolean;
+}
+
+/** 피해 출처(타워·영웅·의용병) 기록 */
+export interface DamageSource {
+  log: { damage: number; kills: number };
+  readonly sourceKind: 'tower' | 'hero';
+}
+
 // ───────────────────────── 적 ─────────────────────────
 export class Enemy {
   readonly uid = uidSeq++;
@@ -18,7 +35,7 @@ export class Enemy {
   pos: Pt;
   alive = true;
   done = false; // 처치 또는 이탈
-  blockers: Soldier[] = [];
+  blockers: Blocker[] = [];
   blockedTime = 0;
   unblockableFor = 0;
   meleeCd = 0;
@@ -27,6 +44,13 @@ export class Enemy {
   dwell = 0;
   firstHitT: number | null = null;
   pending = 0; // 비행 중인 화살 피해(과잉 타격 방지)
+  // 영웅 스킬 상태이상
+  fearT = 0; // 공포: 경로 역주행
+  slowT = 0;
+  slowPct = 0;
+  bleedT = 0;
+  bleedDps = 0;
+  bleedSrc: DamageSource | null = null;
   log: UnitLog | null = null;
   gfx: Phaser.GameObjects.Container;
   private body: Phaser.GameObjects.Shape;
@@ -55,6 +79,10 @@ export class Enemy {
     const parts: Phaser.GameObjects.GameObject[] = [this.body, barBg, this.hpBar];
     if (big) parts.push(scene.add.text(0, 0, def.name[0], { fontSize: `${r}px`, color: '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5));
     this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(20);
+  }
+
+  get moveSpeed(): number {
+    return this.def.speed * (this.slowT > 0 ? 1 - this.slowPct : 1);
   }
 
   get blocked(): boolean {
@@ -103,7 +131,7 @@ const ENEMY_COLORS: Record<string, number> = {
 };
 
 // ───────────────────────── 병사 ─────────────────────────
-export class Soldier {
+export class Soldier implements Blocker {
   readonly tower: Tower;
   readonly post: Pt;
   pos: Pt;
@@ -171,8 +199,11 @@ export class Soldier {
 }
 
 // ───────────────────────── 타워 ─────────────────────────
-export class Tower {
+export class Tower implements DamageSource {
   readonly uid = uidSeq++;
+  readonly sourceKind = 'tower' as const;
+  hasteT = 0; // 유비 격문: 공속 증가
+  hastePct = 0;
   readonly slot: number;
   readonly pos: Pt;
   key: string;
@@ -260,6 +291,11 @@ export class Tower {
 
   rollDamage(): number {
     return rand(this.def.dmgMin, this.def.dmgMax);
+  }
+
+  /** 격문 버프 반영 공격 간격 */
+  get interval(): number {
+    return this.def.attackSpeed / (this.hasteT > 0 ? 1 + this.hastePct : 1);
   }
 
   destroy() {

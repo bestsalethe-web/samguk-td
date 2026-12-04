@@ -20,9 +20,19 @@ export class ResultScene extends Phaser.Scene {
     const util = (v: number | null) => (v == null ? '-' : `${v}%`);
     const left: string[] = [
       `플레이 ${s.playSeconds}초 (전투 ${s.combatSeconds}초)`,
-      `잔여 금 ${s.goldLeft} · 순지출 ${s.goldSpent} · 영웅 대체 피해 배율 ×${s.heroStandInDamageMult}`,
+      `잔여 금 ${s.goldLeft} · 순지출 ${s.goldSpent}${s.heroStandInDamageMult !== 1 ? ` · 타워 임시 배율 ×${s.heroStandInDamageMult}` : ''}`,
       `평균 킬존 체류 ${s.killZoneDwellAvg}초  (모델 가정 15초)`,
-      `가동률  궁병 ${util(s.utilization.archer)} · 병영 ${util(s.utilization.barracks)}  (모델 가정 65%)`,
+      `가동률  궁병 ${util(s.utilization.archer)} · 병영 ${util(s.utilization.barracks)} · 영웅 ${util(s.utilization.hero)}  (가정 타워 65%·영웅 50%)`,
+      `영웅 DPS 비중  W3 이후 ${util(s.heroShare.w3plus)} · 전체 ${util(s.heroShare.all)}  (1장 상한 55%, 모델 39~51%)`,
+      ...(s.heroes.length
+        ? [
+            '[영웅]  가동률 · 피해(스킬) · 처치 · 사망 · 교전 DPS',
+            ...s.heroes.map(
+              (h) =>
+                `${h.name} Lv${h.level}${h.reinforcement ? ` 원군×${h.summons}` : ''}  ${util(h.utilization)} · ${h.damage}(${h.skillDamage}) · ${h.kills} · ${h.deaths} · ${h.dpsWhileBusy}`,
+            ),
+          ]
+        : ['[영웅] 없음']),
       '',
       '[적 종류별]  등장/처치/이탈 · 평균 체류 · 평균 생존',
       ...s.enemyTypes.map((t) => `${t.name}  ${t.spawned}/${t.killed}/${t.leaked} · ${t.avgDwell}초 · ${t.avgLife}초`),
@@ -39,7 +49,7 @@ export class ResultScene extends Phaser.Scene {
       '[타워별]  가동률 · 피해 · 처치 · 가동 중 DPS',
       ...s.towers.map((t) => `부지${t.slot} ${t.name}  ${t.utilization}% · ${t.damage} · ${t.kills} · ${t.dpsWhileBusy}`),
     ];
-    const style = { fontFamily: FONT, fontSize: '14px', color: '#e8e4d8', lineSpacing: 4 };
+    const style = { fontFamily: FONT, fontSize: '13px', color: '#e8e4d8', lineSpacing: 3 };
     this.add.text(70, 120, left.join('\n'), style);
     this.add.text(660, 120, right.slice(0, 30).join('\n'), style);
 

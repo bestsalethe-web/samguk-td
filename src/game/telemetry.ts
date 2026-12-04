@@ -1,4 +1,5 @@
-// 실측 기록: 킬존 체류 시간, 타워 가동률, 적장·보스 처치 소요 시간
+// 실측 기록: 킬존 체류 시간, 타워·영웅 가동률, 영웅 DPS 비중, 적장·보스 처치 소요 시간
+import type { HeroLog } from './hero';
 export interface WaveLog {
   wave: number;
   startT: number;
@@ -10,6 +11,8 @@ export interface WaveLog {
   killGold: number;
   earlyCallBonus: number;
   goldAtStart: number;
+  towerDamage: number;
+  heroDamage: number;
 }
 
 export interface TowerLog {
@@ -58,6 +61,7 @@ export class Telemetry {
   towers: TowerLog[] = [];
   types: Record<string, TypeAgg> = {};
   units: UnitLog[] = [];
+  heroes: HeroLog[] = [];
   result: 'win' | 'lose' | 'quit' | 'playing' = 'playing';
   livesLeft = 0;
   goldLeft = 0;
@@ -113,6 +117,32 @@ export class Telemetry {
       dpsOnUnit: u.endT != null && u.firstHitT != null && u.result === 'killed' ? r1(u.hp / Math.max(0.1, u.endT - u.firstHitT)) : null,
       dwell: r1(u.dwell),
     }));
+    // 영웅 DPS 비중: 기획안 4장 정의(W3 이후 평균) + 전체
+    const share = (ws: WaveLog[]) => {
+      const h = ws.reduce((a, w) => a + w.heroDamage, 0);
+      const t = ws.reduce((a, w) => a + w.towerDamage, 0);
+      return h + t > 0 ? pct(h / (h + t)) : null;
+    };
+    const heroRows = this.heroes.map((h) => ({
+      id: h.id,
+      name: h.name,
+      level: h.level,
+      reinforcement: h.reinforcement,
+      deployedSeconds: r1(h.deployedTime),
+      utilization: h.deployedTime > 0 ? pct(h.busyTime / h.deployedTime) : null,
+      deadSeconds: r1(h.deadTime),
+      deaths: h.deaths,
+      damage: Math.round(h.damage),
+      skillDamage: Math.round(h.skillDamage),
+      kills: h.kills,
+      dpsWhileBusy: h.busyTime > 0 ? r1((h.damage - h.skillDamage) / h.busyTime) : 0,
+      damageTaken: Math.round(h.damageTaken),
+      healing: Math.round(h.healing),
+      casts: h.casts,
+      summons: h.summons,
+    }));
+    const dep = this.heroes.filter((h) => !h.reinforcement);
+    const depT = dep.reduce((a, h) => a + h.deployedTime, 0);
     return {
       stageId: this.stageId,
       result: this.result,
@@ -124,7 +154,9 @@ export class Telemetry {
       goldSpent: this.goldSpent,
       heroStandInDamageMult: this.damageMult,
       killZoneDwellAvg: allCount ? r1(allDwell / allCount) : 0,
-      utilization: { archer: byFamily('archer'), barracks: byFamily('barracks') },
+      utilization: { archer: byFamily('archer'), barracks: byFamily('barracks'), hero: depT > 0 ? pct(dep.reduce((a, h) => a + h.busyTime, 0) / depT) : null },
+      heroShare: { w3plus: share(this.waves.filter((w) => w.wave >= 3)), all: share(this.waves) },
+      heroes: heroRows,
       waves: this.waves.map((w) => ({ ...w, duration: w.endT != null ? r1(w.endT - w.startT) : null })),
       enemyTypes: typeRows,
       towers: towerRows,

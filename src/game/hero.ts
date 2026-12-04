@@ -1,0 +1,763 @@
+import Phaser from 'phaser';
+import type { GameData, HeroDef, HeroSkillDef, Pt, ReinforcementDef } from '../types';
+import { PathLine, dist, rand } from './path';
+import { Blocker, DamageSource, Enemy, FONT, Soldier, Tower } from './entities';
+
+// ───────────────────────── 실측 기록 ─────────────────────────
+export interface HeroLog {
+  id: string;
+  name: string;
+  level: number;
+  reinforcement: boolean;
+  deployedTime: number; // 전투 중(적 존재) 출전 시간. 사망 대기 포함
+  busyTime: number; // 적과 교전(근접 접촉) 시간
+  deadTime: number;
+  deaths: number;
+  damage: number; // 평타 + 스킬 + 의용병
+  skillDamage: number;
+  kills: number;
+  damageTaken: number;
+  healing: number;
+  casts: Record<string, number>;
+  summons: number;
+}
+
+/** 스킬 1개의 런타임 상태 */
+export interface SkillState {
+  def: HeroSkillDef;
+  level: number; // 1~3
+  cd: number;
+}
+
+const lv = (v: unknown, level: number): number => {
+  if (Array.isArray(v)) return Number(v[Math.min(level, v.length) - 1]);
+  return Number(v);
+};
+
+const colorNum = (c: number | string): number => (typeof c === 'number' ? c : parseInt(c.replace('#', ''), 16));
+
+// ───────────────────────── 영웅 ─────────────────────────
+export class Hero implements Blocker, DamageSource {
+  readonly isHero = true;
+  readonly sourceKind = 'hero' as const;
+  readonly id: string;
+  readonly def: HeroDef;
+  readonly level: number;
+  readonly maxHp: number;
+  readonly atkMult: number;
+  readonly reinforcement: ReinforcementDef | null;
+  hp: number;
+  pos: Pt;
+  post: Pt;
+  alive = true;
+  present: boolean; // 원군은 소환 중에만 true
+  presentT = 0; // 원군 남은 시간
+  callCd = 0; // 원군 재호출 대기
+  respawnT = 0;
+  target: Enemy | null = null;
+  inContact = false;
+  ordered = false; // 이동 명령 수행 중(교전 안 함)
+  atkCd = 0;
+  bond = 1; // 결속 인원(자기 포함)
+  warGod = 0; // 무신 누적 공격 보너스
+  skills: SkillState[];
+  log: HeroLog;
+  gfx: Phaser.GameObjects.Container;
+  private hpBar: Phaser.GameObjects.Rectangle;
+  private ring: Phaser.GameObjects.Ellipse;
+  private sprite: Phaser.GameObjects.Sprite | null = null;
+  private body: Phaser.GameObjects.Shape | null = null;
+  private scene: Phaser.Scene;
+
+  constructor(scene: Phaser.Scene, gd: GameData, id: string, level: number, spot: Pt, reinforcement: ReinforcementDef | null) {
+    this.scene = scene;
+    this.id = id;
+    this.def = gd.heroes[id];
+    this.level = level;
+    this.reinforcement = reinforcement;
+    const g = 1 + gd.heroRules.levelGrowth * (level - 1);
+    this.maxHp = Math.round(this.def.hp * g);
+    this.atkMult = g;
+    this.hp = this.maxHp;
+    this.pos = { ...spot };
+    this.post = { ...spot };
+    this.present = !reinforcement;
+    this.skills = this.def.skills.map((d) => ({ def: d, level: 1, cd: 0 }));
+    this.log = {
+      id,
+      name: this.def.name,
+      level,
+      reinforcement: !!reinforcement,
+      deployedTime: 0,
+      busyTime: 0,
+      deadTime: 0,
+      deaths: 0,
+      damage: 0,
+      skillDamage: 0,
+      kills: 0,
+      damageTaken: 0,
+      healing: 0,
+      casts: {},
+      summons: 0,
+    };
+
+    const color = colorNum(this.def.color);
+    const meta = gd.sprites[id];
+    const useSprite = !!meta && scene.textures.exists(`hero_${id}`);
+    let top = -26; // HP 바 높이(머리 위)
+    this.ring = scene.add.ellipse(0, useSprite ? 10 : 0, useSprite ? 44 : 36, useSprite ? 18 : 36, 0xffffff, 0).setStrokeStyle(2, 0xffe27a, 0.9).setVisible(false);
+    const parts: Phaser.GameObjects.GameObject[] = [this.ring];
+    if (meta && useSprite) {
+      // 동작 스프라이트: 발 기준점을 영웅 위치(+12px)에 맞춤
+      const scale = (meta.displayScale ?? 0.5) * (gd.heroRules.spriteScale ?? 1);
+      parts.push(scene.add.ellipse(0, 12, 34, 12, 0x000000, 0.3));
+      this.sprite = scene.add.sprite(0, 12, `hero_${id}`, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(scale);
+      this.playAnim('idle');
+      parts.push(this.sprite);
+      top = 12 - 205 * scale - 4;
+    } else {
+      // 임시 도형: 금색 테두리 원 + 이름 첫 글자
+      this.body = scene.add.circle(0, 0, 15, color).setStrokeStyle(3, 0xf2d27a);
+      parts.push(this.body, scene.add.text(0, 0, this.def.name[0], { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5));
+    }
+    const barBg = scene.add.rectangle(0, top, 34, 5, 0x000000, 0.7);
+    this.hpBar = scene.add.rectangle(-17, top, 34, 5, 0x9fe07a).setOrigin(0, 0.5);
+    parts.push(barBg, this.hpBar);
+    this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(22).setSize(44, useSprite ? 70 : 40).setVisible(this.present);
+    this.gfx.setInteractive({ useHandCursor: true });
+  }
+
+  get name() {
+    return this.def.name;
+  }
+
+  skill(kind: string): SkillState | undefined {
+    return this.skills.find((s) => s.def.kind === kind);
+  }
+
+  get actives(): SkillState[] {
+    return this.skills.filter((s) => s.def.active);
+  }
+
+  /** 결속·무신 반영 공격 배율 */
+  attackBonus(rules: GameData['heroRules']): number {
+    const b = this.bond >= 3 ? rules.bond3Atk : this.bond === 2 ? rules.bond2Atk : 0;
+    return 1 + b + this.warGod;
+  }
+
+  /** 취권 반영 공격 간격 */
+  interval(): number {
+    const d = this.skill('drunken');
+    if (d && this.hp / this.maxHp <= Number(d.def.threshold)) return this.def.attackSpeed / (1 + lv(d.def.haste, d.level));
+    return this.def.attackSpeed;
+  }
+
+  bondDR = 0;
+
+  takeDamage(amount: number) {
+    if (!this.alive || !this.present) return;
+    const d = this.skill('drunken');
+    if (d && this.hp / this.maxHp <= Number(d.def.threshold) && Math.random() < lv(d.def.dodge, d.level)) return;
+    const dmg = amount * (1 - this.def.armor) * (1 - this.bondDR);
+    this.hp -= dmg;
+    this.log.damageTaken += dmg;
+    this.updateBar();
+    if (this.hp <= 0) this.die();
+  }
+
+  heal(amount: number): number {
+    if (!this.alive || !this.present) return 0;
+    const h = Math.min(amount, this.maxHp - this.hp);
+    this.hp += h;
+    this.updateBar();
+    return h;
+  }
+
+  die() {
+    this.alive = false;
+    this.hp = 0;
+    this.inContact = false;
+    this.releaseTarget();
+    this.log.deaths++;
+    this.gfx.setAlpha(0.25);
+    this.updateBar();
+  }
+
+  releaseTarget() {
+    if (this.target) this.target.blockers = this.target.blockers.filter((b) => b !== this);
+    this.target = null;
+    this.inContact = false;
+  }
+
+  updateBar() {
+    const r = Math.max(0, this.hp / this.maxHp);
+    this.hpBar.width = 34 * r;
+    this.hpBar.fillColor = r > 0.5 ? 0x9fe07a : r > 0.25 ? 0xe0c04a : 0xe05a4a;
+  }
+
+  setSelected(on: boolean) {
+    this.ring.setVisible(on);
+  }
+
+  playAnim(name: 'idle' | 'attack' | 'skill') {
+    if (!this.sprite) {
+      if (name !== 'idle' && this.body) this.scene.tweens.add({ targets: this.body, scale: { from: name === 'skill' ? 1.5 : 1.2, to: 1 }, duration: 180 });
+      return;
+    }
+    const key = `hero_${this.id}_${name}`;
+    if (!this.scene.anims.exists(key)) return;
+    this.sprite.play(key, true);
+    if (name !== 'idle') this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.sprite?.play(`hero_${this.id}_idle`, true));
+  }
+
+  face(x: number) {
+    if (this.sprite && Math.abs(x - this.pos.x) > 1) this.sprite.setFlipX(x < this.pos.x);
+  }
+
+  sync() {
+    this.gfx.setPosition(this.pos.x, this.pos.y);
+  }
+}
+
+// ───────────────────────── 의용병(격문 소환) ─────────────────────────
+export class Militia implements Blocker {
+  pos: Pt;
+  post: Pt;
+  hp: number;
+  maxHp: number;
+  alive = true;
+  inContact = false;
+  target: Enemy | null = null;
+  atkCd = 0;
+  life: number;
+  gfx: Phaser.GameObjects.Container;
+  private hpBar: Phaser.GameObjects.Rectangle;
+  constructor(scene: Phaser.Scene, pos: Pt, hp: number, life: number) {
+    this.pos = { ...pos };
+    this.post = { ...pos };
+    this.hp = this.maxHp = hp;
+    this.life = life;
+    const body = scene.add.rectangle(0, 0, 12, 12, 0x6fbf6a).setStrokeStyle(2, 0x1f3b1c);
+    const bg = scene.add.rectangle(0, -11, 16, 3, 0x000000, 0.6);
+    this.hpBar = scene.add.rectangle(-8, -11, 16, 3, 0xbfe8a0).setOrigin(0, 0.5);
+    this.gfx = scene.add.container(pos.x, pos.y, [body, bg, this.hpBar]).setDepth(19);
+  }
+  takeDamage(amount: number) {
+    if (!this.alive) return;
+    this.hp -= amount;
+    this.updateBar();
+    if (this.hp <= 0) this.alive = false;
+  }
+  updateBar() {
+    this.hpBar.width = 16 * Math.max(0, this.hp / this.maxHp);
+  }
+  release() {
+    if (this.target) this.target.blockers = this.target.blockers.filter((b) => b !== this);
+    this.target = null;
+    this.inContact = false;
+  }
+}
+
+// ───────────────────────── 영웅 시스템 ─────────────────────────
+export interface HeroCtx {
+  scene: Phaser.Scene;
+  gd: GameData;
+  paths: PathLine[];
+  enemies(): Enemy[];
+  towers(): (Tower | null)[];
+  waveNumber(): number; // 시작된 웨이브(1부터, 준비 중 0)
+  /** 피해 적용 + 기록. 방어 적용 전 원 피해를 넘김 */
+  deal(src: DamageSource, e: Enemy, raw: number, opts?: { skill?: boolean; ignoreArmor?: boolean }): number;
+  float(p: Pt, s: string, color: string): void;
+  toast(msg: string, secs?: number): void;
+}
+
+export class HeroSystem {
+  heroes: Hero[] = [];
+  militia: Militia[] = [];
+  autoSkill = false;
+  private ctx: HeroCtx;
+  private bondGfx: Phaser.GameObjects.Graphics;
+  private fx: Phaser.GameObjects.Graphics;
+  private fxT = 0;
+
+  constructor(ctx: HeroCtx) {
+    this.ctx = ctx;
+    this.bondGfx = ctx.scene.add.graphics().setDepth(18);
+    this.fx = ctx.scene.add.graphics().setDepth(35);
+  }
+
+  get rules() {
+    return this.ctx.gd.heroRules;
+  }
+
+  /** 스테이지 정의로 영웅 배치 */
+  setup(ids: string[], spots: Pt[], level: number, reinf: ReinforcementDef[]) {
+    ids.forEach((id, i) => {
+      if (!this.ctx.gd.heroes[id]) return;
+      this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, id, level, spots[i] ?? spots[0], null));
+    });
+    for (const r of reinf) {
+      if (!this.ctx.gd.heroes[r.hero]) continue;
+      this.heroes.push(new Hero(this.ctx.scene, this.ctx.gd, r.hero, r.level ?? level, spots[0], r));
+    }
+  }
+
+  get deployed(): Hero[] {
+    return this.heroes.filter((h) => h.present);
+  }
+
+  /** 투석병 등 원거리 공격 대상(영웅·의용병) */
+  blockers(): Blocker[] {
+    return [...this.heroes.filter((h) => h.present && h.alive), ...this.militia.filter((m) => m.alive)];
+  }
+
+  moveHero(h: Hero, to: Pt) {
+    if (!h.present) return;
+    h.post = { ...to };
+    if (!h.alive) {
+      h.pos = { ...to };
+      h.sync();
+      return;
+    }
+    h.releaseTarget();
+    h.ordered = true;
+  }
+
+  /** 원군 사용 가능 여부와 사유 */
+  reinforceState(h: Hero): { ok: boolean; label: string } {
+    const r = h.reinforcement;
+    if (!r) return { ok: false, label: '' };
+    if (h.present) return { ok: false, label: `원군 ${Math.ceil(h.presentT)}초` };
+    if (this.ctx.waveNumber() < r.fromWave) return { ok: false, label: `원군 W${r.fromWave}부터` };
+    if (h.callCd > 0) return { ok: false, label: `원군 대기 ${Math.ceil(h.callCd)}초` };
+    return { ok: true, label: `원군 호출(${r.duration}초)` };
+  }
+
+  summon(h: Hero, at: Pt): boolean {
+    const r = h.reinforcement;
+    if (!r || !this.reinforceState(h).ok) return false;
+    h.present = true;
+    h.presentT = r.duration;
+    h.callCd = r.cooldown;
+    h.alive = true;
+    h.hp = h.maxHp;
+    h.updateBar();
+    h.pos = { ...at };
+    h.post = { ...at };
+    h.ordered = false;
+    h.respawnT = 0;
+    h.gfx.setVisible(true).setAlpha(1).setScale(1.6);
+    this.ctx.scene.tweens.add({ targets: h.gfx, scale: 1, duration: 250 });
+    h.log.summons++;
+    h.sync();
+    this.ctx.toast(`${h.name} 원군 합류 (${r.duration}초)`, 2);
+    return true;
+  }
+
+  private dismiss(h: Hero) {
+    h.releaseTarget();
+    h.present = false;
+    h.gfx.setVisible(false);
+    for (const s of h.skills) s.cd = 0;
+  }
+
+  // ───────── 루프 ─────────
+  tick(dt: number, combat: boolean) {
+    const rules = this.rules;
+    // 결속
+    const dep = this.deployed.filter((h) => h.alive);
+    for (const h of this.heroes) {
+      h.bond = 1;
+      if (!h.present || !h.alive) continue;
+      h.bond = 1 + dep.filter((o) => o !== h && dist(o.pos, h.pos) <= rules.bondRadius).length;
+      h.bondDR = h.bond >= 3 ? rules.bond3DamageTaken : 0;
+    }
+    this.drawBonds(dep);
+
+    for (const h of this.heroes) {
+      if (h.reinforcement) {
+        if (!h.present) {
+          if (h.callCd > 0) h.callCd = Math.max(0, h.callCd - dt);
+          continue;
+        }
+        if (h.callCd > 0) h.callCd = Math.max(0, h.callCd - dt);
+        h.presentT -= dt;
+        if (h.presentT <= 0) {
+          this.dismiss(h);
+          continue;
+        }
+      }
+      if (!h.present) continue;
+      if (combat) h.log.deployedTime += dt;
+      for (const s of h.skills) if (s.cd > 0) s.cd = Math.max(0, s.cd - dt);
+      if (!h.alive) {
+        if (combat) h.log.deadTime += dt;
+        h.respawnT -= dt;
+        if (h.respawnT <= 0 && !h.reinforcement) this.revive(h);
+        else if (h.respawnT <= 0 && h.reinforcement) this.dismiss(h);
+        continue;
+      }
+      this.tickHero(h, dt, combat);
+      this.passives(h, dt);
+      if (this.autoSkill) this.autoCast(h);
+    }
+    this.tickMilitia(dt);
+    // 스킬 이펙트 잔상
+    if (this.fxT > 0) {
+      this.fxT -= dt;
+      if (this.fxT <= 0) this.fx.clear();
+    }
+  }
+
+  private revive(h: Hero) {
+    h.alive = true;
+    h.hp = h.maxHp;
+    h.pos = { ...h.post };
+    h.gfx.setAlpha(1);
+    h.updateBar();
+    h.sync();
+  }
+
+  private findTarget(center: Pt, range: number, self: Blocker): Enemy | null {
+    let best: Enemy | null = null;
+    for (const e of this.ctx.enemies()) {
+      if (!e.alive || e.done || e.unblockableFor > 0 || e.fearT > 0) continue;
+      if (dist(e.pos, center) > range) continue;
+      if (e.blockers.includes(self)) return e;
+      if (!best) best = e;
+      else if (e.blockers.length < best.blockers.length) best = e;
+      else if (e.blockers.length === best.blockers.length && e.d > best.d) best = e;
+    }
+    return best;
+  }
+
+  private assistTarget(h: Hero): Enemy | null {
+    const reach = this.rules.engageRange * 1.6;
+    for (const o of this.heroes) {
+      if (o === h || !o.present || !o.alive || !o.inContact || !o.target) continue;
+      if (dist(o.target.pos, h.post) <= reach) return o.target;
+    }
+    return null;
+  }
+
+  private tickHero(h: Hero, dt: number, combat: boolean) {
+    const rules = this.rules;
+    const step = h.def.speed * dt;
+    h.inContact = false;
+    if (h.ordered) {
+      this.moveTo(h, h.post, step, 0);
+      if (dist(h.pos, h.post) < 1) h.ordered = false;
+      h.sync();
+      return;
+    }
+    const t = h.target;
+    if (t && (!t.alive || t.done || t.unblockableFor > 0 || t.fearT > 0 || dist(t.pos, h.post) > rules.engageRange * 1.6)) h.releaseTarget();
+    if (!h.target) {
+      // 사거리 안 적이 없으면 근처 형제가 붙잡은 적을 지원(협공)
+      const e = this.findTarget(h.post, rules.engageRange, h) ?? this.assistTarget(h);
+      if (e) {
+        h.target = e;
+        if (!e.blockers.includes(h)) e.blockers.push(h);
+      }
+    }
+    if (h.target) {
+      const d = dist(h.pos, h.target.pos);
+      if (d > rules.meleeRange) this.moveTo(h, h.target.pos, step, rules.meleeRange - 4);
+      else {
+        h.inContact = true;
+        if (combat) h.log.busyTime += dt;
+        h.atkCd -= dt;
+        if (h.atkCd <= 0) {
+          h.atkCd = h.interval();
+          h.face(h.target.pos.x);
+          h.playAnim('attack');
+          const raw = rand(h.def.dmgMin, h.def.dmgMax) * h.atkMult * h.attackBonus(rules);
+          this.ctx.deal(h, h.target, raw);
+        }
+      }
+    } else {
+      this.moveTo(h, h.post, step, 0);
+    }
+    h.sync();
+  }
+
+  private moveTo(u: { pos: Pt } & Partial<Pick<Hero, 'face'>>, to: Pt, step: number, stopAt: number) {
+    const d = dist(u.pos, to);
+    if (d <= stopAt + 0.5) return;
+    u.face?.(to.x);
+    const k = Math.min(step, d - stopAt) / d;
+    u.pos = { x: u.pos.x + (to.x - u.pos.x) * k, y: u.pos.y + (to.y - u.pos.y) * k };
+  }
+
+  private passives(h: Hero, dt: number) {
+    const aura = h.skill('heal_aura');
+    if (aura) {
+      const r = Number(aura.def.radius);
+      const pct = lv(aura.def.pctPerSec, aura.level) * dt;
+      let healed = 0;
+      for (const o of this.heroes) if (o.present && o.alive && dist(o.pos, h.pos) <= r) healed += o.heal(o.maxHp * pct);
+      for (const t of this.ctx.towers()) {
+        if (!t) continue;
+        for (const s of t.soldiers) healed += this.healSoldier(s, h.pos, r, pct);
+      }
+      for (const m of this.militia) {
+        if (m.alive && dist(m.pos, h.pos) <= r && m.hp < m.maxHp) {
+          const a = Math.min(m.maxHp * pct, m.maxHp - m.hp);
+          m.hp += a;
+          m.updateBar();
+          healed += a;
+        }
+      }
+      h.log.healing += healed;
+    }
+  }
+
+  private healSoldier(s: Soldier, c: Pt, r: number, pct: number): number {
+    if (!s.alive || s.hp >= s.maxHp || dist(s.pos, c) > r) return 0;
+    const a = Math.min(s.maxHp * pct, s.maxHp - s.hp);
+    s.hp += a;
+    s.updateBar();
+    return a;
+  }
+
+  /** 처치 알림(무신 누적) */
+  onKill(src: DamageSource) {
+    if (!(src instanceof Hero)) return;
+    src.log.kills++;
+    const wg = src.skill('war_god');
+    if (wg) src.warGod = Math.min(lv(wg.def.max, wg.level), src.warGod + Number(wg.def.perKill));
+  }
+
+  private tickMilitia(dt: number) {
+    const rules = this.rules;
+    const owner = this.heroes.find((h) => h.skill('rally'));
+    for (const m of this.militia) {
+      m.life -= dt;
+      if (!m.alive || m.life <= 0) {
+        m.alive = false;
+        continue;
+      }
+      if (m.target && (!m.target.alive || m.target.done || m.target.unblockableFor > 0 || m.target.fearT > 0 || dist(m.target.pos, m.post) > 140)) m.release();
+      if (!m.target) {
+        const e = this.findTarget(m.post, 90, m);
+        if (e && e.blockers.length < 4) {
+          m.target = e;
+          if (!e.blockers.includes(m)) e.blockers.push(m);
+        }
+      }
+      m.inContact = false;
+      if (m.target) {
+        const d = dist(m.pos, m.target.pos);
+        if (d > 20) this.moveTo(m, m.target.pos, this.ctx.gd.rules.soldierSpeed * dt, 18);
+        else {
+          m.inContact = true;
+          m.atkCd -= dt;
+          if (m.atkCd <= 0 && owner) {
+            m.atkCd = rules.militia.attackSpeed;
+            this.ctx.deal(owner, m.target, rand(rules.militia.dmgMin, rules.militia.dmgMax), { skill: true });
+          }
+        }
+      } else this.moveTo(m, m.post, this.ctx.gd.rules.soldierSpeed * dt, 0);
+      m.gfx.setPosition(m.pos.x, m.pos.y);
+    }
+    if (this.militia.some((m) => !m.alive)) {
+      for (const m of this.militia) {
+        if (!m.alive) {
+          m.release();
+          m.gfx.destroy();
+        }
+      }
+      this.militia = this.militia.filter((m) => m.alive);
+    }
+  }
+
+  private drawBonds(dep: Hero[]) {
+    const g = this.bondGfx;
+    g.clear();
+    for (let i = 0; i < dep.length; i++) {
+      for (let j = i + 1; j < dep.length; j++) {
+        if (dist(dep[i].pos, dep[j].pos) <= this.rules.bondRadius) {
+          g.lineStyle(dep[i].bond >= 3 ? 3 : 2, 0xf2d27a, dep[i].bond >= 3 ? 0.55 : 0.3);
+          g.lineBetween(dep[i].pos.x, dep[i].pos.y, dep[j].pos.x, dep[j].pos.y);
+        }
+      }
+    }
+  }
+
+  // ───────── 스킬 ─────────
+  private enemiesNear(c: Pt, r: number): Enemy[] {
+    return this.ctx.enemies().filter((e) => e.alive && !e.done && dist(e.pos, c) <= r);
+  }
+
+  /** 사용 가능 여부: null 이면 가능, 문자열이면 불가 사유 */
+  canCast(h: Hero, s: SkillState): string | null {
+    if (!h.present) return '출전 전';
+    if (!h.alive) return '부활 대기';
+    if (s.cd > 0) return `대기 ${Math.ceil(s.cd)}초`;
+    const d = s.def;
+    switch (d.kind) {
+      case 'flurry':
+        return this.flurryTarget(h, s) ? null : '대상 없음';
+      case 'cleave':
+        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : '대상 없음';
+      case 'roar':
+        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : '대상 없음';
+      case 'sweep':
+        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : '대상 없음';
+      case 'rally':
+        return null;
+      default:
+        return '패시브';
+    }
+  }
+
+  private flurryTarget(h: Hero, s: SkillState): Enemy | null {
+    if (h.target && h.target.alive && dist(h.target.pos, h.pos) <= Number(s.def.range)) return h.target;
+    const near = this.enemiesNear(h.pos, Number(s.def.range));
+    return near.sort((a, b) => b.maxHp - a.maxHp)[0] ?? null;
+  }
+
+  cast(h: Hero, s: SkillState): string | null {
+    const why = this.canCast(h, s);
+    if (why) return why;
+    const d = s.def;
+    const bonus = h.attackBonus(this.rules);
+    s.cd = Number(d.cooldown ?? 0);
+    h.log.casts[d.name] = (h.log.casts[d.name] ?? 0) + 1;
+    h.playAnim(d.kind === 'flurry' || d.kind === 'sweep' ? 'attack' : 'skill');
+    this.fx.clear();
+    this.fxT = 0.35;
+    switch (d.kind) {
+      case 'flurry': {
+        const t = this.flurryTarget(h, s)!;
+        const hits = Number(d.hits ?? 3);
+        const per = (lv(d.total, s.level) / hits) * bonus;
+        for (let k = 0; k < hits; k++) {
+          if (t.alive && !t.done) this.ctx.deal(h, t, per, { skill: true });
+        }
+        this.fx.lineStyle(3, 0xffffff, 0.9).strokeCircle(t.pos.x, t.pos.y, 18);
+        break;
+      }
+      case 'cleave': {
+        const r = Number(d.radius);
+        const near = this.enemiesNear(h.pos, r);
+        const aim = h.target && near.includes(h.target) ? h.target : near.sort((a, b) => b.d - a.d)[0];
+        const dir = Math.atan2(aim.pos.y - h.pos.y, aim.pos.x - h.pos.x);
+        const half = (Number(d.arc) / 2) * (Math.PI / 180);
+        const dmg = lv(d.damage, s.level) * bonus;
+        const bleed = lv(d.bleed, s.level) * bonus;
+        const secs = Number(d.bleedSecs);
+        for (const e of near) {
+          const a = Math.atan2(e.pos.y - h.pos.y, e.pos.x - h.pos.x);
+          const diff = Math.abs(Phaser.Math.Angle.Wrap(a - dir));
+          if (diff > half && dist(e.pos, h.pos) > 20) continue;
+          this.ctx.deal(h, e, dmg, { skill: true });
+          if (e.alive) {
+            e.bleedT = secs;
+            e.bleedDps = bleed / secs;
+            e.bleedSrc = h;
+          }
+        }
+        this.fx.fillStyle(0x7fd0a0, 0.35).slice(h.pos.x, h.pos.y, r, dir - half, dir + half, false).fillPath();
+        h.face(aim.pos.x);
+        break;
+      }
+      case 'roar': {
+        const r = Number(d.radius);
+        for (const e of this.enemiesNear(h.pos, r)) {
+          e.fearT = e.def.kind === '보스' ? Number(d.bossFear) : lv(d.fear, s.level);
+          e.releaseBlockers();
+        }
+        this.fx.lineStyle(4, 0xf2d27a, 0.8).strokeCircle(h.pos.x, h.pos.y, r);
+        this.ctx.float(h.pos, '일갈!', '#ffe27a');
+        break;
+      }
+      case 'sweep': {
+        const r = Number(d.radius);
+        const dmg = lv(d.damage, s.level) * bonus;
+        for (const e of this.enemiesNear(h.pos, r)) {
+          this.ctx.deal(h, e, dmg, { skill: true });
+          if (e.alive) {
+            e.slowT = Number(d.slowSecs);
+            e.slowPct = lv(d.slow, s.level);
+          }
+        }
+        this.fx.fillStyle(0x8fa0e0, 0.3).fillCircle(h.pos.x, h.pos.y, r);
+        break;
+      }
+      case 'rally': {
+        const n = lv(d.militia, s.level);
+        const life = Number(d.duration);
+        const offs = [
+          { x: -22, y: -14 },
+          { x: 22, y: -14 },
+          { x: -22, y: 16 },
+          { x: 22, y: 16 },
+        ];
+        for (let k = 0; k < n; k++) {
+          const o = offs[k % offs.length];
+          this.militia.push(new Militia(this.ctx.scene, { x: h.post.x + o.x, y: h.post.y + o.y }, this.rules.militia.hp, life));
+        }
+        const r = Number(d.radius);
+        for (const t of this.ctx.towers()) {
+          if (t && dist(t.pos, h.pos) <= r) {
+            t.hasteT = life;
+            t.hastePct = lv(d.towerHaste, s.level);
+          }
+        }
+        this.fx.lineStyle(3, 0x9fe07a, 0.7).strokeCircle(h.pos.x, h.pos.y, r);
+        this.ctx.float(h.pos, '격문!', '#bff0a0');
+        break;
+      }
+    }
+    return null;
+  }
+
+  /** 자동 스킬(테스트·자동 플레이용 토글) */
+  private autoCast(h: Hero) {
+    for (const s of h.actives) {
+      if (this.canCast(h, s)) continue;
+      const d = s.def;
+      const near = (r: number) => this.enemiesNear(h.pos, r);
+      const hasBig = (es: Enemy[]) => es.some((e) => e.def.kind !== '일반');
+      let go = false;
+      switch (d.kind) {
+        case 'flurry':
+          go = !!h.target && h.inContact;
+          break;
+        case 'cleave': {
+          const es = near(Number(d.radius));
+          go = es.length >= 2 || hasBig(es);
+          break;
+        }
+        case 'sweep': {
+          const es = near(Number(d.radius));
+          go = es.length >= 2 || hasBig(es);
+          break;
+        }
+        case 'roar': {
+          const es = near(Number(d.radius));
+          go = es.length >= 4 || (hasBig(es) && h.inContact);
+          break;
+        }
+        case 'rally':
+          go = near(Number(d.radius)).length >= 3;
+          break;
+      }
+      if (go) this.cast(h, s);
+    }
+  }
+
+  /** 자동 원군: 출전 영웅들 중심에 소환 */
+  autoReinforce() {
+    for (const h of this.heroes) {
+      if (!h.reinforcement || !this.reinforceState(h).ok) continue;
+      if (this.ctx.enemies().length < 5) continue;
+      const base = this.heroes.filter((o) => !o.reinforcement && o.alive);
+      if (!base.length) continue;
+      const c = { x: base.reduce((s, o) => s + o.post.x, 0) / base.length, y: base.reduce((s, o) => s + o.post.y, 0) / base.length + 30 };
+      this.summon(h, c);
+    }
+  }
+}

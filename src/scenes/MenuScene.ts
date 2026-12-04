@@ -13,7 +13,7 @@ export class MenuScene extends Phaser.Scene {
     this.add.rectangle(W / 2, 360, W, 720, 0x1d1f22);
     this.add.text(W / 2, 90, '삼국 수성전 · 도원의 맹세', { fontFamily: FONT, fontSize: '40px', color: '#f2d27a' }).setOrigin(0.5);
     this.add
-      .text(W / 2, 140, '1단계 프로토타입 (회색 박스) · 타워 2계열(궁병·병영) · 데이터 JSON 분리 · 실측 기록', {
+      .text(W / 2, 140, 'MVP 개발판 (회색 박스) · 영웅 3형제 · 타워 2계열(궁병·병영) · 데이터 JSON 분리 · 실측 기록', {
         fontFamily: FONT,
         fontSize: '17px',
         color: '#bdb8a8',
@@ -39,7 +39,7 @@ export class MenuScene extends Phaser.Scene {
       .text(
         W / 2,
         640,
-        '조작: 부지 클릭 → 건설·업그레이드·판매 / 왼쪽 깃발 클릭 → 출진·조기 호출(남은 초당 +2금) / 스페이스 일시정지\n밸런스 조정: 저장소 public/data/*.json 수정 → 자동 재배포',
+        '조작: 영웅 클릭(숫자키 1·2) → 맵 클릭으로 이동, 스킬 Q·W 또는 카드 버튼 / 원군 카드 버튼(숫자키 3) → 맵 클릭\n부지 클릭 → 건설·업그레이드·판매 / 왼쪽 깃발 → 출진·조기 호출 / 스페이스 일시정지 · 밸런스: public/data/*.json',
         { fontFamily: FONT, fontSize: '15px', color: '#8f8a7c', align: 'center', lineSpacing: 6 },
       )
       .setOrigin(0.5);

@@ -1,8 +1,23 @@
 {
  "id": "1-1",
  "name": "탁현 의병",
- "note": "원본 웨이브(ch1_game_data.json). 영웅·일기토 미구현 → 타워 피해 배율 ×2.3 임시 보정",
- "heroStandInDamageMult": 2.3,
+ "note": "원본 웨이브(ch1_game_data.json). 영웅 유비+관우 Lv1 출전, 타워 임시 배율 제거(×1.0)",
+ "heroes": [
+  "liu_bei",
+  "guan_yu"
+ ],
+ "heroSpots": [
+  {
+   "x": 440,
+   "y": 420
+  },
+  {
+   "x": 620,
+   "y": 330
+  }
+ ],
+ "heroLevel": 1,
+ "_heroes": "출전 영웅(heroes.json id), 시작 위치, 스테이지 영웅 레벨(밸런스 시트 v0.3 1장 예상 레벨 1/2/3)",
  "startGold": 250,
  "lives": 20,
  "towerTierCap": 2,

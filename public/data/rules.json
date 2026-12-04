@@ -8,6 +8,6 @@
   "projectileSpeed": 650,
   "soldierSpeed": 120,
   "_프로토타입_추정": "projectileSpeed, soldierSpeed",
-  "heroStandInDamageMult": 2.0,
-  "_heroStandInDamageMult": "영웅 미구현 임시 보정. 타워·병사 피해 배율. 2.0 = 1÷(1-영웅 DPS 비중 51%, 1-1 기준). 영웅 구현 후 1.0으로 되돌림. 스테이지 JSON에 같은 키를 넣으면 그 스테이지만 덮어씀"
+  "heroStandInDamageMult": 1.0,
+  "_heroStandInDamageMult": "영웅 미구현 시절 임시 타워·병사 피해 배율. 영웅 구현(MVP)으로 1.0 복귀. 스테이지 JSON에 같은 키를 넣으면 그 스테이지만 덮어씀(실측 비교용)"
 }
