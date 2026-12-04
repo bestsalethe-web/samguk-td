@@ -234,7 +234,7 @@ export class PrepScene extends Phaser.Scene {
     for (const r of reinf) slots.push({ id: r, reinf: true });
     for (const r of late) slots.push({ id: r, late: true });
     const lj = ld?.d.lateJoin;
-    const lateLabel = lj ? (lj.earlyWave && lj.duelLeader ? `W${lj.wave} 합류 · ${gd.enemies[lj.duelLeader]?.name ?? '적장'} 일기토 승리 시 W${lj.earlyWave}` : `W${lj.wave} 합류`) : '';
+    const lateLabel = lj ? (lj.earlyWave && lj.duelLeader ? `W${lj.wave} 합류 (${gd.enemies[lj.duelLeader]?.name ?? '적장'} 일기토 승 W${lj.earlyWave})` : `W${lj.wave} 합류`) : '';
     slots.forEach((sl, i) => {
       const x = 36 + i * (slotW + 10);
       const y = fy + 46;
