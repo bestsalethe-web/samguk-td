@@ -6,6 +6,7 @@ import type { Pt } from '../types';
 import type { PathLine } from './path';
 import { FONT } from './entities';
 import { FONT_TITLE } from '../ui/theme';
+import { tl } from '../i18n';
 
 const W = 1280;
 const PREVIEW_MS = 3000;
@@ -152,7 +153,7 @@ export class ScoutSystem {
     seal.fillStyle(red, 1).fillRoundedRect(-CW / 2 + 7, -CH / 2 + 6, 24, 24, 3);
     seal.lineStyle(1.2, 0xf3e9d2, 0.8).strokeRoundedRect(-CW / 2 + 9, -CH / 2 + 8, 20, 20, 2);
     const sealTx = sc.add.text(-CW / 2 + 19, -CH / 2 + 18, air ? '空' : '斥', { fontFamily: FONT_TITLE, fontSize: '15px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
-    const head = sc.add.text(-CW / 2 + 36, -CH / 2 + 5, air ? '척후·공중 ▸' : '척후 보고 ▸', { fontFamily: FONT, fontSize: '11px', color: '#e8c872', fontStyle: 'bold' });
+    const head = sc.add.text(-CW / 2 + 36, -CH / 2 + 5, air ? tl('척후·공중 ▸') : tl('척후 보고 ▸'), { fontFamily: FONT, fontSize: '11px', color: '#e8c872', fontStyle: 'bold' });
     const icons = sc.add.text(-CW / 2 + 36, -CH / 2 + 19, '', { fontFamily: FONT, fontSize: '10px', color: '#f3e9d2', fixedWidth: CW - 40 });
     const hint = sc.add.text(0, -CH / 2 - 12, '', { fontFamily: FONT, fontSize: '11px', color: '#e8c872', fontStyle: 'bold', stroke: '#14110d', strokeThickness: 4 }).setOrigin(0.5);
     const top = sc.add.zone(0, -CH / 2 + 17, CW, 34).setInteractive({ useHandCursor: true });
@@ -169,7 +170,7 @@ export class ScoutSystem {
       bgfx.lineStyle(2, 0xe8c872, 1).strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 6);
     };
     drawBtn(false);
-    const btnTx = sc.add.text(0, -6, '출진', { fontFamily: FONT_TITLE, fontSize: '17px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
+    const btnTx = sc.add.text(0, -6, tl('출진'), { fontFamily: FONT_TITLE, fontSize: '17px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
     const label = sc.add.text(0, 10, '', { fontFamily: FONT, fontSize: '10px', color: '#f3e9d2' }).setOrigin(0.5);
     const glow = sc.add.graphics();
     glow.lineStyle(3, 0xffe9a8, 1).strokeRoundedRect(-bw / 2 - 3, -bh / 2 - 3, bw + 6, bh + 6, 8);
@@ -222,7 +223,7 @@ export class ScoutSystem {
     const lines = this.ctx.intel(e.paths);
     const body = sc.add.text(0, 0, lines.slice(1).join('\n'), { fontFamily: FONT, fontSize: '15px', color: '#231f1c', lineSpacing: 5, wordWrap: { width: 330 } });
     const head = sc.add.text(0, 0, lines[0], { fontFamily: FONT, fontSize: '16px', color: '#7a1f1a', fontStyle: 'bold' });
-    const foot = sc.add.text(0, 0, '아래 「출진」 단추를 누르면 바로 출진', { fontFamily: FONT, fontSize: '13px', color: '#5a4a30', fontStyle: 'bold' });
+    const foot = sc.add.text(0, 0, tl('아래 「출진」 단추를 누르면 바로 출진'), { fontFamily: FONT, fontSize: '13px', color: '#5a4a30', fontStyle: 'bold' });
     const w = Math.max(head.width, body.width, foot.width) + 36;
     const h = head.height + body.height + foot.height + 40;
     // 죽간: 세로 대쪽 + 위아래 끈
@@ -261,11 +262,11 @@ export class ScoutSystem {
       if (!act) continue;
       const has = e.paths.some((i) => next.has(i));
       e.label.setText(label);
-      e.icons.setText(has ? this.ctx.icons(e.paths) || '적 있음' : '적 없음');
+      e.icons.setText(has ? this.ctx.icons(e.paths) || tl('적 있음') : tl('적 없음'));
       e.flag.setAlpha(has ? 1 : 0.7);
       e.glow.setVisible(has);
       const open = this.tipEntry === e && now - this.tipAt < ARM_MS;
-      e.hint.setText(open ? '경로 표시 중' : '');
+      e.hint.setText(open ? tl('경로 표시 중') : '');
     }
     if (!act && this.tip) this.closeTip();
     if (this.tip && now - this.tipAt > ARM_MS + 3000) this.closeTip();

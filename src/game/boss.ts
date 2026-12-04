@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import type { Pt } from '../types';
 import type { Enemy, Tower } from './entities';
 import { FONT } from './entities';
+import { tl } from '../i18n';
 
 export interface BossLog {
   name: string;
@@ -82,7 +83,7 @@ export class BossSystem {
     for (const s of this.stuns) {
       s.left -= dt;
       s.t.stunT = Math.max(0, s.left);
-      s.text.setText(`낙뢰 정지 ${Math.ceil(Math.max(0, s.left))}초`);
+      s.text.setText(tl('낙뢰 정지 {0}초', [Math.ceil(Math.max(0, s.left))]));
       if (s.left <= 0) {
         s.overlay.destroy();
         s.t.gfx.setAlpha(1);
@@ -119,7 +120,7 @@ export class BossSystem {
     const p = b.e.pos;
     const ring = sc.add.circle(p.x, p.y, 70, 0x9fd8f0, 0.25).setStrokeStyle(4, 0xd8f4ff).setDepth(36).setScale(0.3);
     sc.tweens.add({ targets: ring, scale: 1.3, alpha: 0, duration: 600, onComplete: () => ring.destroy() });
-    this.shout(b.e, '부적 망령 소환!', '#bfe8ff');
+    this.shout(b.e, tl('부적 망령 소환!'), '#bfe8ff');
   }
 
   /** 낙뢰: 가장 강한 타워(단계 → 누적 피해 순, 정지 중 제외) 1기 정지 */
@@ -161,8 +162,8 @@ export class BossSystem {
     const overlay = sc.add.container(t.pos.x, t.pos.y, [box, bolt, text]).setDepth(30);
     sc.tweens.add({ targets: bolt, alpha: { from: 1, to: 0.3 }, duration: 300, yoyo: true, repeat: -1 });
     this.stuns.push({ t, left: secs, overlay, text });
-    this.shout(b.e, '천공장군 낙뢰!', '#cfdcff');
-    this.ctx.toast(`장각 낙뢰: ${t.def.name} ${secs}초 정지`, 2.5);
+    this.shout(b.e, tl('천공장군 낙뢰!'), '#cfdcff');
+    this.ctx.toast(tl('장각 낙뢰: {0} {1}초 정지', [t.def.name, secs]), 2.5);
   }
 
   /** 타워가 판매되면 정지 표시 정리 */
@@ -188,7 +189,7 @@ export class BossSystem {
     b.log.rallyUsed = true;
     b.log.rallyHealed = Math.round(healed);
     sc.cameras.main.flash(300, 240, 210, 90);
-    this.shout(b.e, '황천당립! 황건 전군 회복', '#ffe066');
-    this.ctx.toast(`장각 「황천당립」: 맵의 모든 적 체력 ${Math.round(pct * 100)}% 회복`, 3);
+    this.shout(b.e, tl('황천당립! 황건 전군 회복'), '#ffe066');
+    this.ctx.toast(tl('장각 「황천당립」: 맵의 모든 적 체력 {0}% 회복', [Math.round(pct * 100)]), 3);
   }
 }

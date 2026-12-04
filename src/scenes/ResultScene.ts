@@ -8,6 +8,7 @@ import type { GameData, Loadout } from '../types';
 import type { XpLine } from '../game/growth';
 import { loadSave } from '../game/save';
 import { itemIcon } from '../ui/itemIcons';
+import { tl } from '../i18n';
 
 type Summary = ReturnType<Telemetry['summary']>;
 
@@ -35,7 +36,7 @@ export class ResultScene extends Phaser.Scene {
     // 결과 인장 + 제목
     this.add.rectangle(W / 2, py + 62, 84, 84, win ? C.verm : 0x3a3026).setStrokeStyle(2, 0xf3e9d2, 0.7).setDepth(2).setAngle(-4);
     this.add.text(W / 2, py + 62, win ? '勝' : '敗', { fontFamily: FONT_TITLE, fontSize: '52px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(3).setAngle(-4);
-    this.add.text(W / 2, py + 130, `${s.stageId} ${win ? '승리' : '패배'}`, { fontFamily: FONT_TITLE, fontSize: '34px', color: win ? CSS.gold : CSS.verm, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
+    this.add.text(W / 2, py + 130, `${s.stageId} ${win ? tl('승리') : tl('패배')}`, { fontFamily: FONT_TITLE, fontSize: '34px', color: win ? CSS.gold : CSS.verm, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
     if (win) {
       for (let k = 0; k < 3; k++) {
         const st = this.add.text(W / 2 + (k - 1) * 52, py + 182, '★', { fontFamily: FONT, fontSize: '46px', color: k < stars ? CSS.gold : '#3a3026', stroke: '#14110d', strokeThickness: 4 }).setOrigin(0.5).setDepth(2);
@@ -51,10 +52,10 @@ export class ResultScene extends Phaser.Scene {
     const mm = Math.floor(s.playSeconds / 60);
     const ss = Math.round(s.playSeconds % 60);
     const tiles: [string, string][] = [
-      ['남은 생명', `${s.livesLeft ?? 0}`],
-      ['처치', `${kills}`],
-      ['전투 시간', `${mm}:${String(ss).padStart(2, '0')}`],
-      ['잔여 금', `${s.goldLeft}`],
+      [tl('남은 생명'), `${s.livesLeft ?? 0}`],
+      [tl('처치'), `${kills}`],
+      [tl('전투 시간'), `${mm}:${String(ss).padStart(2, '0')}`],
+      [tl('잔여 금'), `${s.goldLeft}`],
     ];
     const TW = 200;
     tiles.forEach(([k, v], i) => {
@@ -69,7 +70,7 @@ export class ResultScene extends Phaser.Scene {
     const heroes = (s.heroes ?? []) as { name: string; level: number; damage: number; kills: number; deaths: number; reinforcement?: boolean }[];
     if (heroes.length) {
       const hy = py + 384;
-      this.add.text(W / 2, hy, '戰功 · 영웅 전공', { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
+      this.add.text(W / 2, hy, tl('戰功 · 영웅 전공'), { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
       const maxD = Math.max(1, ...heroes.map((h) => h.damage));
       heroes.forEach((h, i) => {
         const ry = hy + 32 + i * 30;
@@ -78,7 +79,7 @@ export class ResultScene extends Phaser.Scene {
         this.add.rectangle(rx + 120, ry, 360, 10, C.hpBg).setOrigin(0, 0.5).setStrokeStyle(1, C.gold, 0.35).setDepth(2);
         const bar = this.add.rectangle(rx + 121, ry, 0, 8, C.verm).setOrigin(0, 0.5).setDepth(3);
         this.tweens.add({ targets: bar, width: 358 * (h.damage / maxD), duration: 600, delay: 300 + i * 120, ease: 'Quad.Out' });
-        this.add.text(rx + 494, ry, `피해 ${h.damage} · 처치 ${h.kills}${h.deaths ? ` · 전사 ${h.deaths}` : ''}`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(2);
+        this.add.text(rx + 494, ry, tl('피해 {0} · 처치 {1}{2}', [h.damage, h.kills, h.deaths ? tl(' · 전사 {0}', [h.deaths]) : '']), { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(2);
       });
     }
 
@@ -86,10 +87,10 @@ export class ResultScene extends Phaser.Scene {
     if (win && params.xp) {
       // 남은 형제: 원군 스테이지(1-2)는 「원군」, 조건부 합류 스테이지(1-3)는 「합류」
       const dep = (this.registry.get('gameData') as GameData).stages.find((st) => st.id === params.stageId)?.deploy;
-      const roleTag: Record<XpLine['role'], string> = { deployed: '', support: dep?.lateJoin && !dep.reinforce ? '(합류)' : '(원군)', rest: '(후방)' };
+      const roleTag: Record<XpLine['role'], string> = { deployed: '', support: dep?.lateJoin && !dep.reinforce ? tl('(합류)') : tl('(원군)'), rest: tl('(후방)') };
       const txt = params.xp.length
         ? '經驗 · ' + params.xp.map((l) => `${l.name}${roleTag[l.role]} +${l.gain}${l.lvAfter > l.lvBefore ? ` ▲Lv${l.lvAfter}` : ''}`).join('   ')
-        : '經驗 · 이미 평정한 전장 — 경험치 없음';
+        : tl('經驗 · 이미 평정한 전장 — 경험치 없음');
       const xt = this.add.text(W / 2, py + PH - 92, txt, { fontFamily: FONT, fontSize: '14px', color: params.xp.length ? CSS.jade : CSS.dim, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2);
       xt.setAlpha(0);
       this.tweens.add({ targets: xt, alpha: 1, delay: 900, duration: 400 });
@@ -98,8 +99,8 @@ export class ResultScene extends Phaser.Scene {
     const BY = py + PH - 52;
     const btn = (x: number, w: number, label: string, cb: () => void, tone: 'ink' | 'gold' | 'jade' = 'ink') => new UiButton(this, x, BY, w, 44, label, cb, { depth: 3, tone, size: 16 });
     // 상세 기록(실측 텔레메트리): 표·카드형 모달
-    btn(W / 2 - 300, 150, '상세 기록', () => openResultDetail(this, s));
-    btn(W / 2 - 120, 150, '다시 하기', () => {
+    btn(W / 2 - 300, 150, tl('상세 기록'), () => openResultDetail(this, s));
+    btn(W / 2 - 120, 150, tl('다시 하기'), () => {
       this.scene.stop('game');
       this.scene.start('game', { stageId: params.stageId, loadout: params.loadout });
     }, win ? 'ink' : 'gold');
@@ -116,14 +117,14 @@ export class ResultScene extends Phaser.Scene {
       this.scene.start('ending', { next: 'menu', nextData: toMap });
     };
     if (finale) {
-      const b = btn(W / 2 + 60, 150, '엔딩 크레딧', playEnding, 'jade');
+      const b = btn(W / 2 + 60, 150, tl('엔딩 크레딧'), playEnding, 'jade');
       this.tweens.add({ targets: b.bg, alpha: 0.6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     } else
-      btn(W / 2 + 60, 150, nextId ? `다음 출진 ${nextId}` : '출진 준비', () => {
+      btn(W / 2 + 60, 150, nextId ? tl('다음 출진 {0}', [nextId]) : tl('출진 준비'), () => {
         this.scene.stop('game');
         this.scene.start('prep', nextId ? { stageId: nextId } : { stageId: params.stageId, loadout: params.loadout });
       }, nextId ? 'jade' : 'ink');
-    btn(W / 2 + 240, 170, '천하 지도', () => {
+    btn(W / 2 + 240, 170, tl('천하 지도'), () => {
       if (finale && !loadSave().firsts['ending:demo']) return playEnding();
       this.scene.stop('game');
       this.scene.start('menu', win ? toMap : {});
@@ -135,12 +136,12 @@ export class ResultScene extends Phaser.Scene {
     const gd = this.registry.get('gameData') as GameData;
     const items: { icon: string | null; text: string; hi: boolean }[] = lines.map((ln) => {
       const loot = Object.entries(gd.loot?.items ?? {}).find(([, it]) => ln.includes(`「${it.name}」`));
-      if (loot) return { icon: loot[0], text: `전리품 「${loot[1].name}」 획득`, hi: true };
-      if (ln.startsWith('장비 해금')) return { icon: Object.keys(gd.gear.armors).map((a) => `armor_${a}`)[0] ?? null, text: '장비 해금 · 무기 단련 · 갑옷', hi: true };
-      if (ln.includes('병장기 +')) return { icon: 'armament', text: ln, hi: false };
+      if (loot) return { icon: loot[0], text: tl('전리품 「{0}」 획득', [loot[1].name]), hi: true };
+      if (ln.startsWith(tl('장비 해금'))) return { icon: Object.keys(gd.gear.armors).map((a) => `armor_${a}`)[0] ?? null, text: tl('장비 해금 · 무기 단련 · 갑옷'), hi: true };
+      if (/\+\d/.test(ln)) return { icon: 'armament', text: ln, hi: false };
       return { icon: null, text: ln, hi: false };
     });
-    items.push({ icon: 'armament', text: `보유 병장기 ${armament}`, hi: false });
+    items.push({ icon: 'armament', text: tl('보유 병장기 {0}', [armament]), hi: false });
     const c = this.add.container(cx, cy).setDepth(2);
     const IC = 34;
     let x = 0;

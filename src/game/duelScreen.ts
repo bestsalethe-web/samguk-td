@@ -6,6 +6,7 @@ import { C, CSS, FONT, FONT_TITLE } from '../ui/theme';
 import type { Hero } from './hero';
 import type { DuelOutcome, DuelParams } from './duelRules';
 import { goodAt, perfectAt } from './duelRules';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -21,9 +22,9 @@ const FOE_X = 980;
 const FEET_Y = 560;
 
 const JUDGE = [
-  { txt: '미스', css: '#a8a8a8', glyph: '失' },
-  { txt: '굿', css: CSS.jade, glyph: '中' },
-  { txt: '퍼펙트!', css: CSS.gold, glyph: '絶' },
+  { txt: tl('미스'), css: '#a8a8a8', glyph: '失' },
+  { txt: tl('굿'), css: CSS.jade, glyph: '中' },
+  { txt: tl('퍼펙트!'), css: CSS.gold, glyph: '絶' },
 ];
 
 type GO = Phaser.GameObjects.GameObject;
@@ -127,7 +128,7 @@ export class DuelScreen {
 
     // ── 이름판 ──
     this.plate(HERO_X, hero.name, hero.def.title, hero.def.might, colorOf(hero.def.color), false);
-    this.plate(FOE_X, foe.def.name, '적장', foe.def.power ?? 0, CRIMSON, true);
+    this.plate(FOE_X, foe.def.name, tl('적장'), foe.def.power ?? 0, CRIMSON, true);
 
     // ── 상·하단 장막(레터박스) ──
     const top = sc.add.rectangle(W / 2, 0, W, 132, 0x000000, 1).setOrigin(0.5, 0);
@@ -149,7 +150,7 @@ export class DuelScreen {
     sc.tweens.add({ targets: title, scale: { from: 2.2, to: 1 }, alpha: { from: 0, to: 1 }, duration: 380, ease: 'Back.Out' });
     sc.tweens.add({ targets: seal, scale: { from: 3, to: 1 }, angle: { from: -40, to: -8 }, alpha: { from: 0, to: 1 }, delay: 300, duration: 260, ease: 'Back.Out' });
     this.hint = sc.add
-      .text(CX, 110, auto ? `자동 결투 · 승률 ${Math.round(p.autoWin * 100)}%` : `링이 금색 원에 닿는 순간 클릭 · 스페이스   퍼펙트 2점 · 굿 1점 · ${p.rounds}합 ${p.target}점이면 승리`, {
+      .text(CX, 110, auto ? tl('자동 결투 · 승률 {0}%', [Math.round(p.autoWin * 100)]) : tl('링이 금색 원에 닿는 순간 클릭 · 스페이스   퍼펙트 2점 · 굿 1점 · {0}합 {1}점이면 승리', [p.rounds, p.target]), {
         fontFamily: FONT,
         fontSize: '15px',
         color: CSS.dim,
@@ -206,15 +207,15 @@ export class DuelScreen {
       // 득점 게이지(만점 기준, 목표선 표시)
       const gx = 120;
       const gw = 300;
-      this.add(sc.add.text(gx, H - 70, '기세', { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0, 0.5));
+      this.add(sc.add.text(gx, H - 70, tl('기세'), { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0, 0.5));
       this.add(sc.add.rectangle(gx, H - 42, gw, 14, C.hpBg, 0.9).setOrigin(0, 0.5).setStrokeStyle(1.5, C.gold, 0.8));
       this.gaugeFill = sc.add.rectangle(gx + 2, H - 42, 0, 10, GOLD).setOrigin(0, 0.5);
       this.add(this.gaugeFill);
       const tx = gx + 2 + (gw - 4) * (p.target / (p.rounds * 2));
       this.add(sc.add.rectangle(tx, H - 42, 3, 22, C.vermHi));
-      this.add(sc.add.text(tx, H - 62, `승리 ${p.target}`, { fontFamily: FONT, fontSize: '12px', color: CSS.verm }).setOrigin(0.5));
-      this.add(sc.add.text(gx + gw, H - 62, `대승 ${p.rounds * 2}`, { fontFamily: FONT, fontSize: '12px', color: CSS.gold }).setOrigin(1, 0.5));
-      this.add(sc.add.text(W - 120, H - 50, `무력차 ${p.diff >= 0 ? '+' : ''}${p.diff}\n퍼펙트창 ${Math.round(p.perfectMs)}→${Math.round(perfectAt(p, p.rounds - 1))}ms`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim, align: 'right' }).setOrigin(1, 0.5));
+      this.add(sc.add.text(tx, H - 62, tl('승리 {0}', [p.target]), { fontFamily: FONT, fontSize: '12px', color: CSS.verm }).setOrigin(0.5));
+      this.add(sc.add.text(gx + gw, H - 62, tl('대승 {0}', [p.rounds * 2]), { fontFamily: FONT, fontSize: '12px', color: CSS.gold }).setOrigin(1, 0.5));
+      this.add(sc.add.text(W - 120, H - 50, tl('무력차 {0}{1}\n퍼펙트창 {2}→{3}ms', [p.diff >= 0 ? '+' : '', p.diff, Math.round(p.perfectMs), Math.round(perfectAt(p, p.rounds - 1))]), { fontFamily: FONT, fontSize: '13px', color: CSS.dim, align: 'right' }).setOrigin(1, 0.5));
     }
   }
 
@@ -264,7 +265,7 @@ export class DuelScreen {
     const sb = sc.add.text(foe ? -128 : 128, -16, sub, { fontFamily: FONT, fontSize: '15px', color: foe ? CSS.verm : CSS.jade }).setOrigin(foe ? 0 : 1, 0.5);
     const barBg = sc.add.rectangle(foe ? 118 : -118, 20, 200, 8, 0x000000, 0.8).setOrigin(foe ? 1 : 0, 0.5);
     const bar = sc.add.rectangle(foe ? 118 : -118, 20, 200 * (might / 100), 8, foe ? C.vermHi : GOLD).setOrigin(foe ? 1 : 0, 0.5);
-    const mt = sc.add.text(foe ? -128 : 128, 20, `무력 ${might}`, { fontFamily: FONT, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(foe ? 0 : 1, 0.5);
+    const mt = sc.add.text(foe ? -128 : 128, 20, tl('무력 {0}', [might]), { fontFamily: FONT, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(foe ? 0 : 1, 0.5);
     const c = sc.add.container(x, y, [g, nm, sb, barBg, bar, mt]);
     this.add(c);
     sc.tweens.add({ targets: c, x: { from: foe ? W + 200 : -200, to: x }, duration: 360, delay: 120, ease: 'Cubic.Out' });
@@ -310,7 +311,7 @@ export class DuelScreen {
   announceRound(round: number) {
     const sc = this.sc;
     sfx(sc, 'duel_round');
-    this.roundText.setText(this.auto ? '' : `${round + 1}합 / ${this.p.rounds}합`);
+    this.roundText.setText(this.auto ? '' : tl('{0}합 / {1}합', [round + 1, this.p.rounds]));
     const kanji = ['一', '二', '三', '四', '五'][round] ?? `${round + 1}`;
     const t = sc.add.text(CX, CY, `第${kanji}合`, { fontFamily: FONT_TITLE, fontSize: '72px', color: CSS.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 10 }).setOrigin(0.5);
     this.add(t);
@@ -357,7 +358,7 @@ export class DuelScreen {
     }
     if (this.gaugeFill) sc.tweens.add({ targets: this.gaugeFill, width: (300 - 4) * Math.min(1, score / (this.p.rounds * 2)), duration: 260 });
     this.exchange(j);
-    const timing = errMs == null ? '입력 없음' : errMs < 0 ? `빠름 ${Math.round(-errMs)}ms` : `늦음 ${Math.round(errMs)}ms`;
+    const timing = errMs == null ? tl('입력 없음') : errMs < 0 ? tl('빠름 {0}ms', [Math.round(-errMs)]) : tl('늦음 {0}ms', [Math.round(errMs)]);
     const jd = JUDGE[j];
     const g = sc.add.text(CX, CY - 150, jd.glyph, { fontFamily: FONT_TITLE, fontSize: '120px', color: jd.css, fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0.22);
     const t = sc.add

@@ -4,9 +4,10 @@ import type { GameData } from '../types';
 import { FONT } from '../game/entities';
 import { brothers } from '../game/deploy';
 import { setLead } from '../game/save';
-import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures } from '../ui/theme';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, fitText } from '../ui/theme';
 import { openConfirm } from '../ui/dialogs';
 import { isModalOpen } from '../ui/modal';
+import { tl, josa } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -70,8 +71,8 @@ export class LeadScene extends Phaser.Scene {
     // 머리글
     this.add.rectangle(W / 2 - 236, 52, 40, 40, C.verm).setStrokeStyle(1, 0xf3e9d2, 0.5);
     this.add.text(W / 2 - 236, 52, '主', { fontFamily: FONT_TITLE, fontSize: '26px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5);
-    this.add.text(W / 2 - 200, 34, '桃園結義 · 주전 선택', { fontFamily: FONT_TITLE, fontSize: '30px', color: CSS.gold, fontStyle: 'bold' });
-    this.add.text(W / 2, 92, '세 형제 중 의병을 이끌 주전(主戰)을 고르세요. 주전은 모든 전투에 반드시 출전합니다.', { fontFamily: FONT, fontSize: '15px', color: CSS.dim }).setOrigin(0.5);
+    this.add.text(W / 2 - 200, 34, tl('桃園結義 · 주전 선택'), { fontFamily: FONT_TITLE, fontSize: '30px', color: CSS.gold, fontStyle: 'bold' });
+    this.add.text(W / 2, 92, tl('세 형제 중 의병을 이끌 주전(主戰)을 고르세요. 주전은 모든 전투에 반드시 출전합니다.'), { fontFamily: FONT, fontSize: '15px', color: CSS.dim }).setOrigin(0.5);
 
     for (const [id, meta] of Object.entries(this.gd.sprites)) {
       if (!this.ids.includes(id) || !this.textures.exists(`hero_${id}`)) continue;
@@ -84,7 +85,7 @@ export class LeadScene extends Phaser.Scene {
     this.fxTextures();
     const x0 = W / 2 - (this.ids.length * CW + (this.ids.length - 1) * GAP) / 2;
     this.ids.forEach((id, i) => this.card(id, x0 + i * (CW + GAP), i));
-    this.add.text(W / 2, 610, '주전은 이 천하 평정(캠페인) 동안 바꿀 수 없습니다. 바꾸려면 「새로 시작」으로 처음부터 다시 시작합니다.', { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setOrigin(0.5);
+    this.add.text(W / 2, 610, tl('주전은 이 천하 평정(캠페인) 동안 바꿀 수 없습니다. 바꾸려면 「새로 시작」으로 처음부터 다시 시작합니다.'), { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setOrigin(0.5);
     this.btn = new UiButton(this, W / 2, 660, 320, 50, '', () => this.confirm(), { depth: 5, tone: 'verm', size: 18 });
     this.paint();
     // 선택 장수 무예 시연: 공격·스킬 동작을 번갈아 반복
@@ -139,20 +140,21 @@ export class LeadScene extends Phaser.Scene {
       });
     } else this.add.circle(x + CW / 2, CY + 120, 60, col);
     // 이름·역할
-    this.add.text(x + 22, CY + 240, `${h.name}`, { fontFamily: FONT_TITLE, fontSize: '28px', color: CSS.gold, fontStyle: 'bold' });
-    this.add.text(x + 22 + 28 * h.name.length + 8, CY + 252, `${h.title} · ${h.role}`, { fontFamily: FONT, fontSize: '14px', color: CSS.dim });
+    const nm = this.add.text(x + 22, CY + 240, `${h.name}`, { fontFamily: FONT_TITLE, fontSize: '28px', color: CSS.gold, fontStyle: 'bold' });
+    const roleT = this.add.text(x + 22 + nm.width + 8, CY + 252, `${h.title} · ${h.role}`, { fontFamily: FONT, fontSize: '14px', color: CSS.dim });
     const stars = bn?.stars ?? 2;
-    this.add.text(x + CW - 22, CY + 248, `난이도 ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}`, { fontFamily: FONT, fontSize: '13px', color: stars === 1 ? '#bfe8a0' : stars === 2 ? CSS.gold : '#f0a38f' }).setOrigin(1, 0);
-    this.add.text(x + 22, CY + 284, `체력 ${h.hp} · 공격 ${h.dmgMin}~${h.dmgMax} · 무력 ${h.might}`, { fontFamily: FONT, fontSize: '13px', color: CSS.paper });
+    const diffT = this.add.text(x + CW - 22, CY + 248, tl('난이도 {0}{1}', ['★'.repeat(stars), '☆'.repeat(3 - stars)]), { fontFamily: FONT, fontSize: '13px', color: stars === 1 ? '#bfe8a0' : stars === 2 ? CSS.gold : '#f0a38f' }).setOrigin(1, 0);
+    fitText(roleT, CW - 44 - nm.width - 8 - diffT.width - 8);
+    this.add.text(x + 22, CY + 284, tl('체력 {0} · 공격 {1}~{2} · 무력 {3}', [h.hp, h.dmgMin, h.dmgMax, h.might]), { fontFamily: FONT, fontSize: '13px', color: CSS.paper });
     // 주전기
     const g = this.add.graphics();
     g.lineStyle(1, C.gold, 0.4).lineBetween(x + 22, CY + 312, x + CW - 22, CY + 312);
     this.add.rectangle(x + 22, CY + 324, 22, 22, C.verm).setOrigin(0);
     this.add.text(x + 33, CY + 335, '旗', { fontFamily: FONT_TITLE, fontSize: '13px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5);
-    this.add.text(x + 52, CY + 324, `주전기 「${bn?.name ?? '-'}」`, { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.gold, fontStyle: 'bold' });
+    this.add.text(x + 52, CY + 324, tl('주전기 「{0}」', [bn?.name ?? '-']), { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.gold, fontStyle: 'bold' });
     this.add.text(x + 22, CY + 354, bn?.desc ?? '', { fontFamily: FONT, fontSize: '13px', color: CSS.paper, wordWrap: { width: CW - 44, useAdvancedWrap: true }, lineSpacing: 3 });
     this.add.text(x + 22, CY + 400, `${bn?.role ?? ''}`, { fontFamily: FONT, fontSize: '13px', color: '#bfe8a0' });
-    this.add.text(x + 22, CY + 424, `첫 전투(탁현)는 주전 단독 출전 · 단기 보정 공격 ×${solo ?? 1}`, { fontFamily: FONT, fontSize: '12px', color: CSS.mute });
+    fitText(this.add.text(x + 22, CY + 424, tl('첫 전투(탁현)는 주전 단독 출전 · 단기 보정 공격 ×{0}', [solo ?? 1]), { fontFamily: FONT, fontSize: '12px', color: CSS.mute }), CW - 44);
     this.cards.push({ id, bg, frame: fr, sprite, base, aura, ring, fx, x, col });
   }
 
@@ -268,14 +270,14 @@ export class LeadScene extends Phaser.Scene {
       }
     });
     const h = this.gd.heroes[this.ids[this.sel]];
-    this.btn?.text.setText(`${h.name}을(를) 주전으로`.replace('을(를)', /[가-힣]$/.test(h.name) && (h.name.charCodeAt(h.name.length - 1) - 0xac00) % 28 ? '을' : '를'));
+    this.btn?.text.setText(tl('{0}{1} 주전으로', [h.name, josa(h.name, '을', '를')]));
   }
 
   private confirm() {
     if (this.done || isModalOpen(this)) return;
     const id = this.ids[this.sel];
     const h = this.gd.heroes[id];
-    openConfirm(this, '주전 결정', `${h.name}${(h.name.charCodeAt(h.name.length - 1) - 0xac00) % 28 ? '을' : '를'} 주전으로 삼습니다.\n주전은 모든 전투에 출전하며 이 캠페인 동안 바꿀 수 없습니다.`, '도원결의', () => {
+    openConfirm(this, tl('주전 결정'), tl('{0}{1} 주전으로 삼습니다.\n주전은 모든 전투에 출전하며 이 캠페인 동안 바꿀 수 없습니다.', [h.name, josa(h.name, '을', '를')]), tl('도원결의'), () => {
       this.done = true;
       setLead(id);
       sfx(this, 'wave_start');

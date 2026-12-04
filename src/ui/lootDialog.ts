@@ -6,6 +6,7 @@ import { Modal } from './modal';
 import { itemIcon } from './itemIcons';
 import { equipLoot, heroLoot, ownedLoot } from '../game/loot';
 import { loadSave } from '../game/save';
+import { tl, josa } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -13,8 +14,7 @@ const SLOTS: LootSlot[] = ['weapon', 'armor', 'treasure'];
 
 /** 와/과 */
 function withJosa(word: string): string {
-  const c = word.charCodeAt(word.length - 1);
-  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 ? '과' : '와';
+  return josa(word, '과', '와');
 }
 
 /**
@@ -33,8 +33,8 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
     const owned = ownedLoot(gd);
     const sv = loadSave();
     frame(sc, px, py, PW, PH, { depth: 1, alpha: 0.97 });
-    sc.add.text(W / 2, py + 34, `戰利品  전리품 — ${hero.name}`, { fontFamily: FONT_TITLE, fontSize: '24px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5);
-    sc.add.text(W / 2, py + 64, '일기토에서 적장을 이기면 그 적장의 고유 장비를 얻습니다 · 장수당 부위별 1개 · 모든 스테이지 적용', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5);
+    sc.add.text(W / 2, py + 34, tl('戰利品  전리품 — {0}', [hero.name]), { fontFamily: FONT_TITLE, fontSize: '24px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5);
+    sc.add.text(W / 2, py + 64, tl('일기토에서 적장을 이기면 그 적장의 고유 장비를 얻습니다 · 장수당 부위별 1개 · 모든 스테이지 적용'), { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5);
     // 부위 3칸
     SLOTS.forEach((slot, i) => {
       const cw = 240;
@@ -52,12 +52,12 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
         sc.add.text(cx + 74, cy + 64, v.item.desc, { fontFamily: FONT, fontSize: '12px', color: CSS.jade, wordWrap: { width: cw - 84 } });
       } else {
         const lockArmor = slot === 'armor' && o.armorTaken;
-        sc.add.text(cx + cw / 2, cy + 54, lockArmor ? `${o.armorTaken} 착용 중` : '비어 있음', { fontFamily: FONT, fontSize: '14px', color: CSS.mute }).setOrigin(0.5);
+        sc.add.text(cx + cw / 2, cy + 54, lockArmor ? tl('{0} 착용 중', [o.armorTaken]) : tl('비어 있음'), { fontFamily: FONT, fontSize: '14px', color: CSS.mute }).setOrigin(0.5);
       }
     });
     // 전리품 목록(획득 전 항목은 흐리게 + 획득 조건)
     const ly = py + 200;
-    sc.add.text(px + 30, ly, '보유 전리품', { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' });
+    sc.add.text(px + 30, ly, tl('보유 전리품'), { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' });
     const all = Object.entries(gd.loot.items);
     all.forEach(([id, item], i) => {
       const ry = ly + 26 + i * 70;
@@ -73,11 +73,11 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
         sc.add.text(px + 62, ry + 31, have ? item.hanja : '?', { fontFamily: FONT_TITLE, fontSize: '24px', color: have ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setAngle(-6);
       }
       sc.add.text(px + 96, ry + 10, have ? `${item.name}  ·  ${gd.loot.slots[item.slot]}` : `??? · ${gd.loot.slots[item.slot]}`, { fontFamily: FONT_TITLE, fontSize: '17px', color: have ? CSS.paper : CSS.mute, fontStyle: 'bold' });
-      sc.add.text(px + 96, ry + 36, have ? `${item.desc}  —  ${item.lore}` : `적장 ${leader}${withJosa(leader)}의 일기토에서 승리하면 획득`, { fontFamily: FONT, fontSize: '12px', color: have ? CSS.jade : CSS.mute });
+      sc.add.text(px + 96, ry + 36, have ? `${item.desc}  —  ${item.lore}` : tl('적장 {0}{1}의 일기토에서 승리하면 획득', [leader, withJosa(leader)]), { fontFamily: FONT, fontSize: '12px', color: have ? CSS.jade : CSS.mute });
       if (!have) return;
       const onThis = wearer === heroId;
       const armorLock = item.slot === 'armor' && !onThis && !!o.armorTaken;
-      const label = onThis ? '해제' : wearer ? `${gd.heroes[wearer]?.name ?? ''}에게서 옮기기` : '장착';
+      const label = onThis ? tl('해제') : wearer ? tl('{0}에게서 옮기기', [gd.heroes[wearer]?.name ?? '']) : tl('장착');
       const b = new UiButton(sc, px + PW - 40, ry + 31, onThis ? 90 : wearer ? 160 : 90, 34, label, () => {
         if (armorLock) return;
         equipLoot(gd, id, onThis ? null : heroId);
@@ -86,12 +86,12 @@ export function openLoot(sc: Phaser.Scene, gd: GameData, heroId: string, o: { ar
       }, { origin: 'right', size: 13, depth: 9, tone: onThis ? 'jade' : 'gold' });
       if (armorLock) {
         b.setEnabled(false);
-        sc.add.text(px + PW - 40, ry + 56, `${o.armorTaken} 해제 후 장착`, { fontFamily: FONT, fontSize: '11px', color: CSS.verm }).setOrigin(1, 0.5);
+        sc.add.text(px + PW - 40, ry + 56, tl('{0} 해제 후 장착', [o.armorTaken]), { fontFamily: FONT, fontSize: '11px', color: CSS.verm }).setOrigin(1, 0.5);
       }
     });
-    new UiButton(sc, W / 2, py + PH - 34, 160, 40, '닫기', () => m.close(), { size: 15, depth: 9 });
+    new UiButton(sc, W / 2, py + PH - 34, 160, 40, tl('닫기'), () => m.close(), { size: 15, depth: 9 });
     // 도감 장비 탭으로(획득 전 장비까지 한눈에)
-    if (o.onCodex) new UiButton(sc, px + 30, py + PH - 34, 150, 36, '圖鑑 장비 도감', () => {
+    if (o.onCodex) new UiButton(sc, px + 30, py + PH - 34, 150, 36, tl('圖鑑 장비 도감'), () => {
       m.close();
       o.onCodex!();
     }, { origin: 'left', size: 13, depth: 9 });

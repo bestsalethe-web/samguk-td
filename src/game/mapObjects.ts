@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { MapObjectDef } from '../types';
 import type { DamageSource } from './entities';
 import { FONT } from './entities';
+import { tl } from '../i18n';
 
 const INK = 0x231f1c;
 const VERMILION = 0xb23a2e;
@@ -90,7 +91,7 @@ export class RecruitPost implements DamageSource {
       this.gauge.clear();
       this.gauge.fillStyle(INK, 0.45).slice(0, -6, 30, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac, false).fillPath();
       this.gauge.lineStyle(3, 0xe8c872, 0.9).strokeCircle(0, -6, 30);
-      this.label.setText(`${this.def.name} ${Math.ceil(this.cd)}초`);
+      this.label.setText(tl('{0} {1}초', [this.def.name, Math.ceil(this.cd)]));
     }
     if (st === this.state) return;
     this.state = st;
@@ -99,7 +100,7 @@ export class RecruitPost implements DamageSource {
     this.root.setAlpha(st === 'poor' ? 0.6 : 1);
     if (st !== 'cooldown') {
       this.gauge.clear();
-      this.label.setText(`${this.def.name} ${this.def.cost}금`);
+      this.label.setText(tl('{0} {1}금', [this.def.name, this.def.cost]));
     }
   }
 

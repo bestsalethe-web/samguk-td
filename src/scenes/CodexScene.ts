@@ -3,28 +3,29 @@ import type { GameData } from '../types';
 import { enemyIcon, ensureUnitAnims, preloadUnitSheets, reportBody, themedPanel } from '../game/report';
 import { gearUnlocked, loadSave } from '../game/save';
 import { itemIcon } from '../ui/itemIcons';
-import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, frame } from '../ui/theme';
+import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, fitText, frame } from '../ui/theme';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
 
 /** 도감 문구(다국어화 때 이 표만 옮기면 됨) */
 const TXT = {
-  tabUnits: (got: number, all: number) => `황건군 ${got}/${all}`,
-  tabGear: (got: number, all: number) => `장비 ${got}/${all}`,
-  hintUnits: '전투에서 처음 만난 적이 적 정보 카드로 등록됩니다',
-  hintGear: '무기 단련·갑옷·일기토 전리품으로 얻은 장비가 등록됩니다',
-  weapon: '무기',
-  armor: '갑옷',
-  heroWeapon: (hero: string) => `${hero}의 무기`,
-  forge: (lv: number, max: number) => `단련 ${lv}/${max}`,
-  owned: (n: number) => `보유 ${n}`,
-  lootTag: '전리품',
+  tabUnits: (got: number, all: number) => tl('황건군 {0}/{1}', [got, all]),
+  tabGear: (got: number, all: number) => tl('장비 {0}/{1}', [got, all]),
+  hintUnits: tl('전투에서 처음 만난 적이 적 정보 카드로 등록됩니다'),
+  hintGear: tl('무기 단련·갑옷·일기토 전리품으로 얻은 장비가 등록됩니다'),
+  weapon: tl('무기'),
+  armor: tl('갑옷'),
+  heroWeapon: (hero: string) => tl('{0}의 무기', [hero]),
+  forge: (lv: number, max: number) => tl('단련 {0}/{1}', [lv, max]),
+  owned: (n: number) => tl('보유 {0}', [n]),
+  lootTag: tl('전리품'),
   unknown: '???',
-  condUnlock: (stage: string) => `${stage} 클리어 시 해금`,
-  condLoot: (leader: string) => `적장 ${leader} 일기토 승리 시 획득`,
-  srcForge: '병장기로 단련',
-  srcArmor: (stage: string) => `${stage} 첫 클리어 보상`,
+  condUnlock: (stage: string) => tl('{0} 클리어 시 해금', [stage]),
+  condLoot: (leader: string) => tl('적장 {0} 일기토 승리 시 획득', [leader]),
+  srcForge: tl('병장기로 단련'),
+  srcArmor: (stage: string) => tl('{0} 첫 클리어 보상', [stage]),
 };
 
 interface GearEntry {
@@ -55,7 +56,7 @@ export function gearEntries(gd: GameData): GearEntry[] {
   for (const [lid, it] of Object.entries(gd.loot?.items ?? {})) {
     const have = !!sv.loot?.[lid];
     const leader = gd.enemies[it.leader]?.name ?? it.leader;
-    out.push({ icon: lid, name: it.name, cat: `${TXT.lootTag} · ${gd.loot.slots[it.slot]}`, desc: it.desc, src: have ? it.lore : TXT.condLoot(leader), have, status: have && sv.lootEquip?.[lid] ? `${gd.heroes[sv.lootEquip[lid]]?.name ?? ''} 장착 중` : '', loot: true });
+    out.push({ icon: lid, name: it.name, cat: `${TXT.lootTag} · ${gd.loot.slots[it.slot]}`, desc: it.desc, src: have ? it.lore : TXT.condLoot(leader), have, status: have && sv.lootEquip?.[lid] ? tl('{0} 장착 중', [gd.heroes[sv.lootEquip[lid]]?.name ?? '']) : '', loot: true });
   }
   return out;
 }
@@ -115,7 +116,7 @@ export class CodexScene extends Phaser.Scene {
       new UiButton(this, 100 + i * 176, 33, 166, 38, label, () => k !== tab && this.scene.restart({ ...data, tab: k }), { origin: 'left', size: 15, depth: 5, tone: k === tab ? 'gold' : 'ink' });
     });
     this.add.text(W - 28, 33, tab === 'units' ? TXT.hintUnits : TXT.hintGear, { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(1, 0.5);
-    new UiButton(this, 28, H - 40, 220, 42, '← 돌아가기 (ESC)', back, { origin: 'left', size: 16, depth: 5 });
+    new UiButton(this, 28, H - 40, 220, 42, tl('← 돌아가기 (ESC)'), back, { origin: 'left', size: 16, depth: 5 });
     this.input.keyboard?.on('keydown-ESC', () => (this.detail ? this.close() : back()));
     if (tab === 'gear') {
       this.drawGear(gear);
@@ -134,9 +135,9 @@ export class CodexScene extends Phaser.Scene {
       const accent = !seen ? C.ink3 : d.kind === '보스' ? C.vermHi : big ? C.goldHi : C.gold;
       const { bg } = frame(this, x, y, 226, 158, { depth: 1, alpha: seen ? 0.92 : 0.6, accent, fill: seen ? C.ink2 : C.ink });
       enemyIcon(this, k, d, x + 113, y + 62, big ? 30 : 27, seen).setDepth(3);
-      if (big && seen) this.add.text(x + 12, y + 10, d.kind, { fontFamily: FONT, fontSize: '12px', color: '#fbe3da', backgroundColor: d.kind === '보스' ? '#7a1f1f' : '#8a2a1f', padding: { x: 5, y: 2 } }).setDepth(3);
-      this.add.text(x + 113, y + 118, seen ? d.name : '???', { fontFamily: FONT_TITLE, fontSize: '20px', color: seen ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3);
-      this.add.text(x + 113, y + 141, seen ? `${d.kind}${d.power ? ` · 무력 ${d.power}` : ''}` : '미발견', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5).setDepth(3);
+      if (big && seen) this.add.text(x + 12, y + 10, tl(d.kind), { fontFamily: FONT, fontSize: '12px', color: '#fbe3da', backgroundColor: d.kind === '보스' ? '#7a1f1f' : '#8a2a1f', padding: { x: 5, y: 2 } }).setDepth(3);
+      fitText(this.add.text(x + 113, y + 118, seen ? d.name : '???', { fontFamily: FONT_TITLE, fontSize: '20px', color: seen ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3), 206);
+      this.add.text(x + 113, y + 141, seen ? `${tl(d.kind)}${d.power ? tl(' · 무력 {0}', [d.power]) : ''}` : tl('미발견'), { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5).setDepth(3);
       if (seen) {
         bg.setInteractive({ useHandCursor: true });
         bg.on('pointerover', () => bg.setFillStyle(C.ink3, 0.6));
@@ -180,9 +181,9 @@ export class CodexScene extends Phaser.Scene {
     dim.on('pointerdown', () => this.close());
     ui.add(dim);
     ui.add(themedPanel(this, px, py, pw, ph, gd.enemies[k].kind === '보스' ? C.vermHi : C.gold));
-    ui.add(this.add.text(px + 20, py + 23, '圖鑑 · 유닛', { fontFamily: FONT_TITLE, fontSize: '19px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
+    ui.add(this.add.text(px + 20, py + 23, tl('圖鑑 · 유닛'), { fontFamily: FONT_TITLE, fontSize: '19px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
     ui.add(this.add.container(px + 10, py + 58, body.objs));
-    ui.add(this.add.text(W / 2, py + ph - 24, '닫기 (클릭·ESC)', { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0.5));
+    ui.add(this.add.text(W / 2, py + ph - 24, tl('닫기 (클릭·ESC)'), { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0.5));
     this.detail = ui;
   }
 
