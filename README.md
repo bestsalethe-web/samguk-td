@@ -53,7 +53,7 @@
 | `gear.json` | 무기 단련 단계별 비용·효과, 찰갑, 병장기 보상, 별 기준, 해금 스테이지(`unlockAfter`) |
 | `heroes.json` | 영웅 스탯·스킬(레벨별 [Lv1, Lv2, Lv3]), 결속·부활·교전 반경·의용병, 스프라이트 표시 배율 |
 | `stages/*.json` 의 `stratagems`·`gear`·`heroPool` | 쓸 수 있는 계책, 장비 효과 적용 여부(1-3), 출진 준비에서 고를 영웅(1-3) |
-| `stages/*.json` | 시작 금·생명·단계 상한·출전 영웅·영웅 시작 위치·영웅 레벨·원군·경로 좌표·부지 좌표·웨이브·배경(`background`)·맵 오브젝트(`objects`). 경로·부지 좌표를 바꾸면 `scripts/build_maps_ai.py`로 배경을 다시 그려야 길 그림이 맞음 |
+| `stages/*.json` | 시작 금·생명·단계 상한·출전 영웅·영웅 시작 위치·영웅 레벨·원군·경로 좌표·부지 좌표·웨이브·배경(`background`)·맵 오브젝트(`objects`). 경로·부지 좌표를 바꾸면 `scripts/build_maps_v2.py`로 배경을 다시 그려야 길 그림이 맞음 |
 | `stages/index.json` | 메뉴에 표시할 스테이지 목록 |
 
 키가 `_` 로 시작하면 설명용 주석이라 게임이 무시합니다. JSON 문법이 틀리면 화면에 "데이터 로드 실패"가 뜹니다.
@@ -76,7 +76,8 @@ npm run build    # dist/ 생성
 npm run sim:duel # 일기토 승률 시뮬레이션(rules.json duel 값 그대로)
 npm run build && npm run sim:play -- 1-1 1-2 1-3 --runs 6   # 자동 플레이 봇 난이도 실측(전역 playwright 필요). 계책·스킬 자동
 npm run sim:play -- 1-3 --runs 4 --gear      # 1-3 장비 적용(관우·장비 단련 1 + 장비 찰갑). --nostrat = 계책 없이
-python3 scripts/build_maps_ai.py   # 맵 배경 재생성(혼합안: 길·부지는 절차 생성, 바닥·나무·건물·천막·바위·밭은 scripts/map_art/ AI 원본). build_maps.py = 전부 절차 생성(이전 방식)
+python3 scripts/build_maps_v2.py   # 맵 배경 재생성(현행 v2: 곡선 길·입체 석축 부지·숲 테두리·깊이 정렬·지형지물(map_terrain.py 배치 + map_terrain_ai.py Gemini 그림: map_art/village·small·land.png), build_maps_ai.py 위에 덧그림)
+# build_maps_ai.py = 이전 혼합안(scripts/map_art/ AI 원본 사용), build_maps.py = 전부 절차 생성
 ```
 
 구조: `src/scenes/PrepScene.ts`(출진 준비), `src/scenes/CodexScene.ts`(도감), `src/game/stratagems.ts`(계책), `src/game/boss.ts`(장각 스킬), `src/game/report.ts`(적정 보고), `src/game/scout.ts`(척후 깃발), `src/game/save.ts`(저장), `src/scenes/GameScene.ts`(전투 루프·UI·영웅 카드), `src/game/hero.ts`(영웅·스킬·결속·원군·의용병), `src/game/entities.ts`(적·타워·병사·투사체), `src/game/telemetry.ts`(실측 기록), `src/data.ts`(JSON 로드).
