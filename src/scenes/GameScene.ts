@@ -16,6 +16,8 @@ import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
 import { defaultLoadout, grantFirst, loadSave, settleWin, writeSave } from '../game/save';
+import { bannerOf, isSolo, leadDeploy, restBrothers } from '../game/deploy';
+import type { LeadBanner } from '../types';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
@@ -71,6 +73,10 @@ export class GameScene extends Phaser.Scene {
   private selHero: Hero | null = null;
   private placing: Hero | null = null; // 원군 배치 대기
   private noHeroes = false;
+  /** 주장기(주장 출전 시) */
+  private banner: LeadBanner | null = null;
+  /** 일기토로 이긴 적장 key(1-3 셋째 합류 조건) */
+  private duelWins = new Set<string>();
   private cards: HeroCard[] = [];
   private autoBtn!: UiButton;
   private morale!: MoraleSystem;
@@ -115,6 +121,10 @@ export class GameScene extends Phaser.Scene {
     this.rewardLines = [];
     this.paths = this.stage.paths.map((p) => new PathLine(p));
     this.gold = this.stage.startGold;
+    // 주장 제도(기획안 v1.4 4-4): 단독 출전 시작 금 +100, 주장기
+    this.banner = bannerOf(this.gd, this.stage, this.loadout)?.banner ?? null;
+    this.duelWins = new Set();
+    if (isSolo(this.stage, this.loadout)) this.gold += this.gd.heroRules.lead?.soloGold ?? 0;
     this.lives = this.stage.lives;
     this.now = 0;
     this.speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
@@ -478,6 +488,24 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ───────────────────────── 영웅 ─────────────────────────
+  /** 1-3 셋째 형제 합류: 정해진 웨이브 시작 시(조건 적장을 일기토로 이겼으면 earlyWave) */
+  private checkLateJoin(idx: number) {
+    const wave = idx + 1;
+    for (const h of this.heroSys.heroes) {
+      const lj = h.lateJoin;
+      if (!lj) continue;
+      const early = lj.earlyWave && lj.duelLeader && this.duelWins.has(lj.duelLeader);
+      if (wave < (early ? lj.earlyWave! : lj.wave)) continue;
+      const lead = this.heroSys.heroes.find((o) => o.present && o.alive) ?? this.heroSys.heroes[0];
+      const at = lead ? { x: lead.post.x + 40, y: lead.post.y + 30 } : h.post;
+      this.heroSys.joinLate(h, at);
+      this.burst(at, 0xf2d27a, 50);
+      this.toast(early ? `${h.name} 합류! 장보 일기토 승리로 앞당겨 도착 — 3형제 결속` : `${h.name} 합류! 장각 결전에 3형제가 모였다`, 4);
+      sfx(this, 'wave_start');
+      if (h.log) h.log.summons++;
+    }
+  }
+
   private setupHeroes() {
     // 스프라이트 애니메이션 등록(있을 때만)
     for (const [id, meta] of Object.entries(this.gd.sprites)) {
@@ -509,7 +537,27 @@ export class GameScene extends Phaser.Scene {
     if (this.noHeroes || !this.stage.heroes?.length) return;
     const mid = this.paths[0].pointAt(this.paths[0].length * 0.55);
     const spots = this.stage.heroSpots?.length ? this.stage.heroSpots : [mid];
-    this.heroSys.setup(this.loadout.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
+    const ld = leadDeploy(this.gd, this.stage);
+    if (ld) {
+      // 주장 제도: 주장 + 자유 슬롯, 남은 형제는 원군 또는 조건부 합류
+      const lr = this.gd.heroRules.lead;
+      const heroes = this.loadout.heroes;
+      const rest = restBrothers(this.gd, heroes);
+      const lvl = this.stage.heroLevel ?? 1;
+      const mult: Record<string, { atk?: number; hp?: number }> = {};
+      if (isSolo(this.stage, this.loadout) && lr) mult[heroes[0]] = { atk: lr.soloAtk[heroes[0]] ?? 1, hp: lr.soloHp };
+      if (this.banner?.hpMult) mult[heroes[0]] = { ...(mult[heroes[0]] ?? {}), hp: (mult[heroes[0]]?.hp ?? 1) * this.banner.hpMult };
+      const d = ld.d;
+      const reinf = d.reinforce ? rest.map((hero) => ({ hero, ...d.reinforce!, level: d.reinforce!.level ?? lvl })) : [];
+      const late = d.lateJoin && rest.length ? { ids: rest, ...d.lateJoin } : null;
+      // 시작 위치: 스테이지 기본 편성(heroes)에 있던 장수는 원래 자리, 나머지는 남은 자리 순서대로
+      const base = this.stage.heroes ?? [];
+      const free = spots.filter((_, k) => !heroes.some((h) => base.indexOf(h) === k));
+      let fi = 0;
+      const heroSpots = heroes.map((h) => (base.indexOf(h) >= 0 && spots[base.indexOf(h)] ? spots[base.indexOf(h)] : free[fi++] ?? spots[0]));
+      this.heroSys.setup(heroes, heroSpots, lvl, reinf, { mult, lead: ld.lead, late });
+      this.tele.lead = { lead: ld.lead, solo: isSolo(this.stage, this.loadout), heroes: [...heroes], rest };
+    } else this.heroSys.setup(this.loadout.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
     if (this.stage.gear) this.applyGear();
     this.tele.heroes = this.heroSys.heroes.map((h) => h.log);
     for (const h of this.heroSys.heroes) {
@@ -636,9 +684,13 @@ export class GameScene extends Phaser.Scene {
     for (const c of this.cards) {
       const h = c.hero;
       const bondTxt = h.present && h.alive && h.bond >= 2 ? ` · 결속 ${h.bond}인` : '';
-      c.title.setText(`${h.name} Lv${h.level}${h.reinforcement ? ' (원군)' : ''}${bondTxt}`);
+      c.title.setText(`${h.isLead ? '主 ' : ''}${h.name} Lv${h.level}${h.reinforcement ? ' (원군)' : ''}${bondTxt}`);
       let st: string;
-      if (h.benched) st = '일기토 패배 · 다음 웨이브 복귀';
+      if (h.lateJoin) {
+        const lj = h.lateJoin;
+        st = lj.earlyWave && lj.duelLeader ? `W${lj.wave} 합류 (일기토 승리 W${lj.earlyWave})` : `W${lj.wave} 합류`;
+        if (lj.earlyWave && lj.duelLeader && this.duelWins.has(lj.duelLeader)) st = `W${lj.earlyWave} 시작 때 합류`;
+      } else if (h.benched) st = '일기토 패배 · 다음 웨이브 복귀';
       else if (!h.present) st = '대기 중';
       else if (!h.alive) st = h.reinforcement ? '전사(귀환)' : `부활 ${Math.ceil(h.respawnT)}초`;
       else st = `HP ${Math.ceil(h.hp)}/${h.maxHp} · ${h.ordered ? '이동' : h.inContact ? '교전' : '대기'}`;
@@ -877,6 +929,7 @@ export class GameScene extends Phaser.Scene {
     this.waveIdx = idx;
     this.morale.ensure(idx);
     this.heroSys.returnBenched();
+    this.checkLateJoin(idx);
     this.phase = 'spawning';
     this.waveClock = 0;
     this.queue = [];
@@ -1347,6 +1400,8 @@ export class GameScene extends Phaser.Scene {
 
   /** 피해 적용(방어 반영 후 값) + 출처별 기록 */
   private dealDamage(src: DamageSource, e: Enemy, amount: number, skill = false): number {
+    // 관우 주장기: 영웅의 적장·보스 피해 +10%
+    if (this.banner?.leaderDmg && src instanceof Hero && (e.def.kind === '적장' || e.def.kind === '보스')) amount *= 1 + this.banner.leaderDmg;
     const dealt = e.takeDamage(amount, this.now);
     src.log.damage += dealt;
     const w = this.tele.waves[e.wave];
@@ -1367,7 +1422,7 @@ export class GameScene extends Phaser.Scene {
     e.done = true;
     if (!escaped) sfx(this, 'enemy_die');
     const wasFleeing = e.fleeing;
-    const gold = this.morale.goldFor(e, escaped);
+    const gold = Math.round(this.morale.goldFor(e, escaped) * (this.banner?.goldMult ?? 1));
     this.gold += gold;
     if (!escaped) this.morale.onKill(e);
     const wl = this.tele.waves[e.wave];
@@ -1414,9 +1469,11 @@ export class GameScene extends Phaser.Scene {
         toast: (m, secs) => this.toast(m, secs),
         heroRange: () => this.gd.heroRules.engageRange,
         canOpen: () => !this.modal && !this.reports.busy && this.phase !== 'over',
+        perfectBonus: (h) => (this.banner?.perfectMs && h.isLead ? this.banner.perfectMs : 0),
       },
       this.stage.duels ?? 0,
     );
+    if (this.banner?.moraleMult) this.morale.lossMult = this.banner.moraleMult;
   }
 
   /** 북잡이 이속 오라·장보 피해 감소 오라(중첩 없음, 가장 큰 값) */
@@ -1458,6 +1515,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     e.duelKilled = true;
+    this.duelWins.add(e.key);
     e.alive = false;
     if (e.log) e.log.result = 'killed';
     r.hero.log.kills++;
@@ -1495,7 +1553,7 @@ export class GameScene extends Phaser.Scene {
     r.cd = r.def.cooldown;
     r.uses++;
     const bonus = r.def.bonusHero && this.heroSys.heroes.some((h) => h.id === r.def.bonusHero && h.present && h.alive);
-    const n = bonus ? r.def.militiaBonus ?? r.def.militia : r.def.militia;
+    const n = (bonus ? r.def.militiaBonus ?? r.def.militia : r.def.militia) + (this.banner?.militiaAdd ?? 0);
     this.heroSys.spawnMilitia(r.pos, r.def.rally, n, r.def.duration, r);
     this.floatText(r.def.rally, `의용병 ${n}명 합류`, '#bfe8a0');
     this.toast(`${r.def.name}: 의용병 ${n}명 ${r.def.duration}초 합류${bonus ? ' (유비 출전 +2)' : ''} · -${r.def.cost}금`, 2);
@@ -1547,6 +1605,7 @@ export class GameScene extends Phaser.Scene {
       {
         scene: this,
         gd: this.gd,
+        militiaAdd: this.banner?.militiaAdd ?? 0,
         groundPaths: this.paths.filter((_, k) => !this.airPaths.has(k)),
         enemies: () => this.enemies,
         heroSys: this.heroSys,

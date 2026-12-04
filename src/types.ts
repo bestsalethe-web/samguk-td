@@ -213,6 +213,50 @@ export interface StageDef {
   enemyHpMult?: number;
   /** 실측용 스테이지(보상·도감 카드 없음) */
   test?: boolean;
+  /** 장수 투입 규칙(주장 제도, 기획안 v1.4 4-4). 있으면 heroes·heroPool·reinforcements 대신 사용 */
+  deploy?: DeployDef;
+}
+
+/** 스테이지 출전 규칙: 주장(1번 슬롯 고정) + 자유 슬롯, 남은 형제는 원군 또는 조건부 합류 */
+export interface DeployDef {
+  /** 정식 출전 인원(주장 포함) */
+  count: number;
+  /** 고를 수 있는 장수. 없으면 heroRules.lead.brothers */
+  pool?: string[];
+  /** 자유 슬롯 기본·추천 순서(주장 제외 후 앞에서부터) */
+  recommend?: string[];
+  /** 남은 형제를 원군으로(1-2) */
+  reinforce?: { duration: number; cooldown: number; fromWave: number; level?: number };
+  /** 남은 형제가 전투 중 합류(1-3): wave 시작 시, duelLeader를 일기토로 이기면 earlyWave 시작 시 */
+  lateJoin?: { wave: number; earlyWave?: number; duelLeader?: string };
+}
+
+/** 주장 제도 규칙(heroes.json rules.lead) */
+export interface LeadRules {
+  brothers: string[];
+  /** 단독 출전 보정: 공격 배율(영웅별), HP 배율, 시작 금 추가 */
+  soloAtk: Record<string, number>;
+  soloHp: number;
+  soloGold: number;
+  banners: Record<string, LeadBanner>;
+}
+
+/** 주장기(主將旗): 주장으로 출전 시 패시브 */
+export interface LeadBanner {
+  name: string;
+  desc: string;
+  role: string;
+  /** 난이도 체감 별(1 쉬움 ~ 3 어려움) */
+  stars: number;
+  /** 유비: 처치 금 배율, 원군·모병소 의용병 추가 */
+  goldMult?: number;
+  militiaAdd?: number;
+  /** 관우: 일기토 퍼펙트창 추가(ms), 영웅의 적장·보스 피해 추가 비율 */
+  perfectMs?: number;
+  leaderDmg?: number;
+  /** 장비: 적 사기 하락량 배율, 주장 HP 배율 */
+  moraleMult?: number;
+  hpMult?: number;
 }
 
 export interface StratagemDef {
@@ -323,6 +367,7 @@ export interface HeroRules {
   bond3Atk: number;
   bond3DamageTaken: number;
   militia: { hp: number; dmgMin: number; dmgMax: number; attackSpeed: number; armor: number };
+  lead?: LeadRules;
 }
 
 export interface SpriteMeta {

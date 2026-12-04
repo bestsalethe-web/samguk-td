@@ -33,13 +33,14 @@ export function goodAt(p: DuelParams, i: number): number {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export function duelParams(heroMight: number, leaderMight: number, r: DuelRules): DuelParams {
+export function duelParams(heroMight: number, leaderMight: number, r: DuelRules, perfectAdd = 0): DuelParams {
   const rawDiff = heroMight - leaderMight;
   const diff = Math.min(rawDiff, r.mightDiffCap);
   const short = diff >= r.shortRoundsDiff;
   const rounds = short ? r.shortRounds : r.rounds;
   const target = short ? r.shortTarget : r.target;
-  const perfectMs = clamp(r.perfectBase + r.perfectPerMight * diff, r.perfectMin, r.perfectMax);
+  // perfectAdd: 관우 주장기 등 보정(상한 적용 후 가산)
+  const perfectMs = clamp(r.perfectBase + r.perfectPerMight * diff, r.perfectMin, r.perfectMax) + perfectAdd;
   const goodMs = perfectMs * r.goodMult;
   const autoWin = clamp(r.autoBase + r.autoPerMight * diff, r.autoMin, r.autoMax);
   const ringSecs: number[] = [];

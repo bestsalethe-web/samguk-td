@@ -5,6 +5,7 @@ import { C, CSS, FONT, FONT_TITLE, ensureUiTextures, frame } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
 import { openConfirm, openCredits, openDifficulty, openSettings } from '../ui/dialogs';
 import { hasProgress, loadSave, newGame } from '../game/save';
+import { currentLead } from '../game/deploy';
 import { diffDef, currentDiff } from '../game/difficulty';
 
 const W = 1280;
@@ -113,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     if (hasProgress()) {
       const cleared = Object.keys(sv.stars).filter((k) => k !== 'boss').length;
-      this.items.push({ id: 'continue', label: '이어하기', sub: `${cleared}/3 전투 승리 · ${diffDef(this.gd, currentDiff()).name}` });
+      this.items.push({ id: 'continue', label: '이어하기', sub: `${cleared}/3 전투 승리 · ${diffDef(this.gd, currentDiff()).name}${currentLead(this.gd) ? ` · 주장 ${this.gd.heroes[currentLead(this.gd)!].name}` : ''}` });
     }
     this.items.push({ id: 'new', label: '새로 시작' }, { id: 'settings', label: '설정' }, { id: 'lang', label: '언어 · Language', sub: '한국어' }, { id: 'codex', label: '도감' }, { id: 'credits', label: '크레딧' }, { id: 'quit', label: '종료' });
     const x = 84;
@@ -177,6 +178,8 @@ export class TitleScene extends Phaser.Scene {
     const it = this.items[this.sel];
     switch (it.id) {
       case 'continue':
+        // 옛 저장(주장 없음)은 이어하기 때 주장 선택 1회
+        if (!currentLead(this.gd)) return this.go('lead', { next: 'menu' });
         return this.go('menu');
       case 'new':
         if (hasProgress())
@@ -209,7 +212,7 @@ export class TitleScene extends Phaser.Scene {
       mode: 'new',
       onPick: (d) => {
         newGame(d);
-        this.go('menu', { intro: true });
+        this.go('lead', { next: 'menu', nextData: { intro: true } });
       },
     });
   }

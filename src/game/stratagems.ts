@@ -26,6 +26,8 @@ export interface StratagemLog {
 }
 
 export interface StratCtx {
+  /** 원군 의용병 추가(유비 주장기) */
+  militiaAdd?: number;
   scene: Phaser.Scene;
   gd: GameData;
   groundPaths: PathLine[];
@@ -240,7 +242,7 @@ export class StratagemSystem {
         this.ctx.toast(`원군 호출: 길에서 ${snap}px 안을 클릭하세요`, 2);
         return false;
       }
-      const n = slot.def.militia ?? 3;
+      const n = (slot.def.militia ?? 3) + (this.ctx.militiaAdd ?? 0);
       const life = slot.def.duration ?? 15;
       this.ctx.heroSys.spawnMilitia(near.pt, near.pt, n, life, slot.src);
       this.reinforceFx(near.pt, n, life);
