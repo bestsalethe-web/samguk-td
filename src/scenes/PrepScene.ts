@@ -3,13 +3,11 @@ import type { GameData, Loadout, StageDef } from '../types';
 import { FAMILY_STYLE, FONT } from '../game/entities';
 import { defaultLoadout, forge, forgeCost, gearUnlocked, loadSave, resetForge, writeSave } from '../game/save';
 import { enemyIcon, ensureUnitAnims, preloadUnitSheets } from '../game/report';
-import { ensureUiTextures } from '../ui/theme';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures } from '../ui/theme';
+import { currentDiff, diffDef } from '../game/difficulty';
 
 const W = 1280;
 const H = 720;
-const GOLD = 0xc9a04a;
-
-type Btn = { bg: Phaser.GameObjects.Rectangle; t: Phaser.GameObjects.Text };
 
 /** 출진 준비(기획안 5-4·9장, v1.1 장비): 영웅 2명 · 계책 최대 3장 · 갑옷 장착·무기 단련 · 스테이지 첩보 */
 export class PrepScene extends Phaser.Scene {
@@ -18,6 +16,12 @@ export class PrepScene extends Phaser.Scene {
   private lo!: Loadout;
   private root: Phaser.GameObjects.Container | null = null;
   private msg = '';
+  private btns: UiButton[] = [];
+  private masks: Phaser.GameObjects.Graphics[] = [];
+  /** 상세 패널에 보이는 장수 */
+  private focus: string | null = null;
+  private tab: 'strat' | 'intel' = 'strat';
+  private page = 0;
 
   constructor() {
     super('prep');
@@ -28,6 +32,11 @@ export class PrepScene extends Phaser.Scene {
     this.stage = this.gd.stages.find((s) => s.id === p.stageId)!;
     this.lo = p.loadout ? JSON.parse(JSON.stringify(p.loadout)) : defaultLoadout(this.gd, this.stage);
     this.msg = '';
+    this.focus = null;
+    this.tab = 'strat';
+    this.page = 0;
+    this.btns = [];
+    this.masks = [];
   }
 
   preload() {
@@ -49,167 +58,432 @@ export class PrepScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('menu'));
   }
 
-  private btn(c: Phaser.GameObjects.Container, x: number, y: number, w: number, h: number, label: string, on: boolean, cb: () => void, color = 0x3a2a14, size = 14): Btn {
-    const bg = this.add.rectangle(x, y, w, h, on ? color : 0x2a2a2a).setOrigin(0).setStrokeStyle(2, on ? GOLD : 0x555555);
-    const t = this.add.text(x + w / 2, y + h / 2, label, { fontFamily: FONT, fontSize: `${size}px`, color: on ? '#fff4d0' : '#8a8a8a', fontStyle: 'bold', align: 'center' }).setOrigin(0.5);
-    if (on) {
-      bg.setInteractive({ useHandCursor: true });
-      bg.on('pointerover', () => bg.setStrokeStyle(3, 0xffffff));
-      bg.on('pointerout', () => bg.setStrokeStyle(2, GOLD));
-      bg.on('pointerdown', cb);
-    }
-    c.add([bg, t]);
-    return { bg, t };
+  // ───────── 그리기 도우미 (모두 this.root 컨테이너 또는 this.btns 에 모아 다시 그릴 때 정리) ─────────
+  private T(x: number, y: number, s: string, size = 14, color: string = CSS.paper, bold = false, wrap?: number, font = FONT) {
+    const t = this.add.text(x, y, s, { fontFamily: font, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', wordWrap: wrap ? { width: wrap, useAdvancedWrap: true } : undefined, lineSpacing: 3 });
+    this.root!.add(t);
+    return t;
   }
 
-  private txt(c: Phaser.GameObjects.Container, x: number, y: number, s: string, size = 14, color = '#f2efe6', bold = false, wrap?: number) {
-    const t = this.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal', wordWrap: wrap ? { width: wrap } : undefined, lineSpacing: 3 });
-    c.add(t);
-    return t;
+  private R(x: number, y: number, w: number, h: number, fill: number, alpha = 1) {
+    const r = this.add.rectangle(x, y, w, h, fill, alpha).setOrigin(0);
+    this.root!.add(r);
+    return r;
+  }
+
+  /** 칠기 패널 + 금 테두리 + (선택) 인장 제목 */
+  private panel(x: number, y: number, w: number, h: number, seal?: string, title?: string, accent: number = C.gold) {
+    const c = this.root!;
+    c.add(this.add.tileSprite(x, y, w, h, 'ui_lacquer').setOrigin(0).setAlpha(0.95));
+    c.add(this.add.rectangle(x, y, w, h, C.ink, 0.5).setOrigin(0));
+    const g = this.add.graphics();
+    drawFrame(g, x, y, w, h, accent);
+    c.add(g);
+    if (seal && title) {
+      c.add(this.add.rectangle(x + 16, y + 14, 24, 24, C.verm).setOrigin(0).setStrokeStyle(1, 0xf3e9d2, 0.5));
+      this.T(x + 28, y + 26, seal, 14, '#f8eedb', true, undefined, FONT_TITLE).setOrigin(0.5);
+      this.T(x + 50, y + 14, title, 17, CSS.gold, true, undefined, FONT_TITLE);
+    }
+  }
+
+  private B(x: number, y: number, w: number, h: number, label: string, cb: () => void, o: { tone?: 'ink' | 'gold' | 'jade' | 'verm'; size?: number; on?: boolean } = {}) {
+    const b = new UiButton(this, x + w / 2, y + h / 2, w, h, label, cb, { depth: 5, tone: o.tone ?? 'ink', size: o.size ?? 14 });
+    if (o.on === false) b.setEnabled(false);
+    this.btns.push(b);
+    return b;
+  }
+
+  /** 클릭 영역(투명) */
+  private hit(x: number, y: number, w: number, h: number, cb: () => void, hover?: Phaser.GameObjects.Rectangle) {
+    const z = this.add.rectangle(x, y, w, h, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true });
+    z.on('pointerdown', cb);
+    if (hover) {
+      z.on('pointerover', () => hover.setAlpha(1));
+      z.on('pointerout', () => hover.setAlpha(0));
+    }
+    this.root!.add(z);
+    return z;
+  }
+
+  /** 영웅 초상: 스프라이트 대기 프레임을 사각 틀 안에 잘라 표시(없으면 색 원) */
+  private portrait(id: string, x: number, y: number, w: number, h: number, scale: number, dim = false) {
+    const h0 = this.gd.heroes[id];
+    const col = typeof h0.color === 'number' ? h0.color : parseInt(h0.color.replace('#', ''), 16);
+    this.R(x, y, w, h, 0x120f0c, 0.9);
+    this.R(x, y + h - 4, w, 4, col);
+    if (this.textures.exists(`hero_${id}`)) {
+      const meta = this.gd.sprites[id];
+      const sp = this.add.sprite(x + w / 2, y + h - 6, `hero_${id}`, h0.idleFrame ?? 0).setOrigin(meta.origin.x, meta.origin.y).setScale((meta.displayScale ?? 0.5) * scale);
+      const mg = this.make.graphics({}, false).fillRect(x, y, w, h);
+      sp.setMask(mg.createGeometryMask());
+      this.masks.push(mg);
+      if (dim) sp.setTint(0x6a6258);
+      this.root!.add(sp);
+    } else this.root!.add(this.add.circle(x + w / 2, y + h / 2, Math.min(w, h) / 3, col));
+  }
+
+  private heroStats(id: string) {
+    const gd = this.gd;
+    const st = this.stage;
+    const sv = loadSave();
+    const h = gd.heroes[id];
+    const lvl = st.heroLevel ?? 1;
+    const g = 1 + gd.heroRules.levelGrowth * (lvl - 1);
+    const wl = (sv.forge[id] ?? 0) > 0 && st.gear ? gd.gear.weapons[id]?.levels[(sv.forge[id] ?? 1) - 1] : null;
+    const armorId = this.lo.armor[id];
+    const armor = armorId && st.gear ? gd.gear.armors[armorId] : null;
+    const atk = (1 + (wl?.atk ?? 0)) * g;
+    return {
+      lvl,
+      hp: Math.round(h.hp * g),
+      atk: `${Math.round(h.dmgMin * atk)}~${Math.round(h.dmgMax * atk)}`,
+      aspd: h.attackSpeed,
+      armor: Math.round((h.armor + (armor?.armorAdd ?? 0)) * 100),
+      speed: Math.round(h.speed * (armor?.speedMult ?? 1)),
+      wl,
+      armorName: armor?.name ?? null,
+    };
+  }
+
+  /** 영웅의 이 스테이지 출전 상태 */
+  private heroState(id: string): 'picked' | 'fixed' | 'pickable' | 'reinf' | 'out' {
+    const st = this.stage;
+    const pool = st.heroPool ?? null;
+    if ((st.reinforcements ?? []).some((r) => r.hero === id)) return 'reinf';
+    if (pool?.includes(id)) return this.lo.heroes.includes(id) ? 'picked' : 'pickable';
+    return this.lo.heroes.includes(id) ? 'fixed' : 'out';
   }
 
   private render() {
     this.root?.destroy();
+    for (const b of this.btns) b.destroy();
+    for (const m of this.masks) m.destroy();
+    this.btns = [];
+    this.masks = [];
     const c = this.add.container(0, 0);
     this.root = c;
     const gd = this.gd;
     const st = this.stage;
     const sv = loadSave();
     const unlocked = gearUnlocked(gd);
-    c.add(this.add.rectangle(0, 0, W, 64, 0x2a1d14).setOrigin(0));
-    this.txt(c, 28, 14, `出陣準備 · 출진 준비 — ${st.id} ${st.name}`, 26, '#f2d27a', true);
-    this.txt(c, W - 28, 22, `병장기 ${sv.armament}`, 20, '#ffe066', true).setOrigin(1, 0);
+    const need = st.heroes?.length ?? 2;
+    const roster = Object.keys(gd.heroes);
+    if (!this.focus || !gd.heroes[this.focus]) this.focus = this.lo.heroes[0] ?? roster[0];
 
-    // ───── 영웅 ─────
-    const pool = st.heroPool ?? null;
-    const reinf = (st.reinforcements ?? []).map((r) => r.hero);
-    this.txt(c, 28, 78, pool ? '출전 영웅 — 3명 중 2명 선택' : '출전 영웅 — 이 스테이지는 고정 (1-3부터 2명 선택)', 18, '#f2efe6', true);
-    let gearNote: string;
-    if (!unlocked) gearNote = `장비: ${gd.gear.unlockAfter} 클리어 시 해금 (무기 단련 1단계 · 찰갑)`;
-    else if (!st.gear) gearNote = '장비 효과는 1-3에서만 적용됩니다 (단련은 여기서도 가능)';
-    else gearNote = '장비 적용 스테이지: 무기 단련 효과 + 찰갑 1명 장착';
-    this.txt(c, 28, 104, gearNote, 13, unlocked ? '#bfe8a0' : '#cfc2a0');
-    const ids = ['liu_bei', 'guan_yu', 'zhang_fei'].filter((id) => gd.heroes[id]);
-    const lvl = st.heroLevel ?? 1;
-    const g = 1 + gd.heroRules.levelGrowth * (lvl - 1);
-    ids.forEach((id, i) => {
-      const h = gd.heroes[id];
-      const x = 28 + i * 248;
-      const y = 128;
-      const picked = this.lo.heroes.includes(id);
-      const isReinf = reinf.includes(id);
-      const pickable = !!pool && pool.includes(id);
-      const col = typeof h.color === 'number' ? h.color : parseInt(h.color.replace('#', ''), 16);
-      c.add(this.add.rectangle(x, y, 236, 400, picked ? 0x262019 : 0x1f1d1a).setOrigin(0).setStrokeStyle(picked ? 4 : 2, picked ? 0xffe066 : 0x4a4236));
-      c.add(this.add.rectangle(x, y, 236, 8, col).setOrigin(0));
-      // 초상(스프라이트 대기 프레임, 없으면 색 원)
-      if (this.textures.exists(`hero_${id}`)) {
-        const meta = this.gd.sprites[id];
-        const sp = this.add.sprite(x + 52, y + 118, `hero_${id}`, h.idleFrame ?? 0).setOrigin(meta.origin.x, meta.origin.y).setScale((meta.displayScale ?? 0.5) * 0.85);
-        c.add(sp);
-      } else c.add(this.add.circle(x + 50, y + 70, 30, col).setStrokeStyle(3, 0xf2d27a));
-      this.txt(c, x + 100, y + 18, `${h.name}`, 24, '#fff4d0', true);
-      this.txt(c, x + 100, y + 50, `${h.title} · ${h.role}`, 13, '#cfc2a0');
-      this.txt(c, x + 100, y + 70, `무력 ${h.might} · Lv${lvl}`, 13, '#cfc2a0');
-      const wl = (sv.forge[id] ?? 0) > 0 && st.gear ? gd.gear.weapons[id]?.levels[(sv.forge[id] ?? 1) - 1] : null;
-      const armorId = this.lo.armor[id];
-      const armor = armorId && st.gear ? gd.gear.armors[armorId] : null;
-      const atk = (1 + (wl?.atk ?? 0)) * g;
-      const lines = [
-        `HP ${Math.round(h.hp * g)}`,
-        `공격 ${Math.round(h.dmgMin * atk)}~${Math.round(h.dmgMax * atk)} / ${h.attackSpeed}초${wl ? ' (+5%)' : ''}`,
-        `방어 ${Math.round((h.armor + (armor?.armorAdd ?? 0)) * 100)}%${armor ? ' (찰갑)' : ''} · 이속 ${Math.round(h.speed * (armor?.speedMult ?? 1))}`,
-        `스킬 ${h.skills.filter((s) => s.active).map((s) => s.name).join(' · ')}`,
-      ];
-      this.txt(c, x + 14, y + 132, lines.join('\n'), 13, '#e8e4d8', false, 212);
-      // 출전 상태
-      let tag: string;
-      if (pickable) tag = picked ? '✔ 출전' : '출전 선택';
-      else if (isReinf) tag = '원군 (30초 소환)';
-      else tag = picked ? '출전 (고정)' : '이 스테이지 미출전';
-      this.btn(c, x + 14, y + 222, 208, 34, tag, pickable, () => this.toggleHero(id), picked ? 0x6a1a14 : 0x3a2a14, 15);
-      // 무기
-      const w = gd.gear.weapons[id];
-      const fl = sv.forge[id] ?? 0;
-      const cost = forgeCost(gd, id);
-      this.txt(c, x + 14, y + 266, `무기 「${w?.name ?? '-'}」 단련 ${fl}/${w?.levels.length ?? 0}`, 14, '#f2d27a', true);
-      this.txt(c, x + 14, y + 286, fl > 0 ? `✔ ${w!.levels[fl - 1].desc}` : w ? `다음: ${w.levels[0].desc}` : '', 12, fl > 0 ? '#bfe8a0' : '#bdb8a8', false, 212);
-      const canForge = unlocked && cost != null && sv.armament >= cost;
-      this.btn(c, x + 14, y + 318, 208, 30, !unlocked ? '단련 잠김 (1-2 클리어)' : cost == null ? '단련 최대 (MVP 1단계)' : `단련 · 병장기 ${cost}`, canForge, () => this.doForge(id), 0x5a3a14, 13);
-      // 갑옷
-      const aKeys = Object.keys(gd.gear.armors);
-      const a0 = aKeys[0];
-      const owned = sv.armors[a0] ?? 0;
-      const usedBy = Object.entries(this.lo.armor).filter(([, a]) => a === a0).map(([hh]) => hh);
-      const wearing = this.lo.armor[id] === a0;
-      const canWear = unlocked && !!st.gear && picked && (wearing || usedBy.length < owned);
-      const aLabel = !unlocked ? '갑옷 잠김' : !st.gear ? `${gd.gear.armors[a0].name}: 1-3에서 장착` : !picked ? `${gd.gear.armors[a0].name}: 출전 영웅만` : wearing ? `${gd.gear.armors[a0].name} 장착 중 (해제)` : usedBy.length >= owned ? `${gd.gear.armors[a0].name}: ${gd.heroes[usedBy[0]]?.name ?? ''} 착용 중` : `${gd.gear.armors[a0].name} 장착`;
-      this.btn(c, x + 14, y + 356, 208, 30, aLabel, canWear, () => this.toggleArmor(id, a0), wearing ? 0x2a4a2a : 0x3a2a14, 13);
-    });
-    this.txt(c, 28, 536, `찰갑: ${gd.gear.armors[Object.keys(gd.gear.armors)[0]].desc} · 보유 ${sv.armors[Object.keys(gd.gear.armors)[0]] ?? 0}개 (출전 2명 중 1명)`, 13, '#bdb8a8');
+    // ───── 머리띠 ─────
+    c.add(this.add.tileSprite(0, 0, W, 60, 'ui_lacquer').setOrigin(0));
+    this.R(0, 59, W, 1.5, C.gold, 0.8);
+    this.T(28, 13, '出陣準備', 26, CSS.gold, true, undefined, FONT_TITLE);
+    this.T(152, 19, `출진 준비  ·  ${st.id} ${st.name}`, 20, CSS.paper, true);
+    const dd = diffDef(gd, currentDiff());
+    this.T(W - 28, 20, `난이도 ${dd.name}   ·   병장기 ${sv.armament}`, 16, CSS.gold, true).setOrigin(1, 0);
 
-    // ───── 계책 ─────
-    const rx = 790;
-    this.txt(c, rx, 78, `계책 — 최대 ${gd.stratagemSlots}장 장착 (전투 화면 오른쪽 아래, 단축키 Z·X·C)`, 16, '#f2efe6', true);
-    const avail = st.stratagems ?? [];
-    Object.entries(gd.stratagems).forEach(([id, d], i) => {
-      const y = 106 + i * 50;
-      const on = this.lo.stratagems.includes(id);
-      const usable = d.implemented && avail.includes(id);
-      c.add(this.add.rectangle(rx, y, 462, 44, on ? 0x3a1f12 : 0x221f1a).setOrigin(0).setStrokeStyle(on ? 3 : 1, on ? 0xffd25a : 0x4a4236));
-      this.txt(c, rx + 12, y + 5, `${d.name}  ·  쿨타임 ${d.cooldown}초`, 15, usable ? '#fff4d0' : '#8a8a8a', true);
-      this.txt(c, rx + 12, y + 25, d.desc, 12, usable ? '#cfc2a0' : '#6a6a6a');
-      const state = !d.implemented ? `${d.unlock} 해금` : !avail.includes(id) ? `${d.unlock} 해금` : on ? '장착 ✔' : '장착';
-      this.btn(c, rx + 372, y + 7, 80, 30, state, usable, () => this.toggleStrat(id), on ? 0x6a1a14 : 0x3a2a14, 13);
-    });
-
-    // ───── 첩보 ─────
-    const iy = 368;
-    c.add(this.add.rectangle(rx, iy, 462, 230, 0xe2cf9a).setOrigin(0).setStrokeStyle(3, 0x7a1f1a));
-    for (let x = rx + 16; x < rx + 456; x += 16) c.add(this.add.rectangle(x, iy + 4, 2, 222, 0xc9b27a, 0.6).setOrigin(0));
-    this.txt(c, rx + 16, iy + 10, '斥候 첩보 — 스테이지 정보', 16, '#7a1f1a', true);
-    const cats = new Map<string, number>();
-    const bigs: string[] = [];
-    for (const w of st.waves)
-      for (const sp of w.spawns) {
-        const d = gd.enemies[sp.enemy];
-        if (!d) continue;
-        if (d.kind !== '일반') {
-          if (!bigs.includes(sp.enemy)) bigs.push(sp.enemy);
-          continue;
-        }
-        const cat = d.category ?? (d.cavalry ? '기병' : '보병');
-        cats.set(cat, (cats.get(cat) ?? 0) + sp.count);
+    // ───── ① 출전 편성(무엇을 들고 가는지 한 줄) ─────
+    const fy = 72;
+    this.panel(20, fy, W - 40, 150, '陣', '출전 편성');
+    this.T(170, fy + 17, st.heroPool ? `장수 ${need}명 · 계책 최대 ${gd.stratagemSlots}장  —  아래 명부에서 장수를 눌러 출전시키세요` : `장수 ${need}명(이 스테이지 고정) · 계책 최대 ${gd.stratagemSlots}장`, 13, CSS.dim);
+    // 장수 칸
+    const slotW = 236;
+    const reinf = (st.reinforcements ?? []).map((r) => r.hero).filter((id) => gd.heroes[id]);
+    const slots: { id: string | null; reinf?: boolean }[] = [];
+    for (let i = 0; i < need; i++) slots.push({ id: this.lo.heroes[i] ?? null });
+    for (const r of reinf) slots.push({ id: r, reinf: true });
+    slots.forEach((sl, i) => {
+      const x = 36 + i * (slotW + 10);
+      const y = fy + 46;
+      const focused = sl.id && sl.id === this.focus;
+      const box = this.R(x, y, slotW, 92, sl.id ? 0x2a231c : 0x17130f, 0.95).setStrokeStyle(focused ? 2.5 : 1, focused ? C.goldHi : sl.reinf ? C.jadeHi : 0x5a4a32);
+      if (!sl.id) {
+        box.setStrokeStyle(1, 0x5a4a32, 0.9);
+        this.T(x + slotW / 2, y + 46, `＋ 장수 ${i + 1}`, 15, CSS.mute, true).setOrigin(0.5);
+        return;
       }
-    const info = [
-      `웨이브 ${st.waves.length} · 시작 금 ${st.startGold} · 생명 ${st.lives} · 부지 ${st.slots.length}`,
-      `지형: ${st.terrain ?? '-'}`,
-      `적 계열: ${[...cats].map(([k, n]) => `${k} ${n}`).join(' · ')}`,
-      `맵 오브젝트: ${(st.objects ?? []).map((o) => o.name).join(', ') || '없음'}`,
-      `타워: ${st.families.map((f) => FAMILY_STYLE[f as keyof typeof FAMILY_STYLE]?.name ?? f).join('·')} (${st.towerTierCap}단계까지) · 일기토 ${st.duels ?? 0}회`,
-    ];
-    this.txt(c, rx + 16, iy + 38, info.join('\n'), 13, '#231f1c', false, 430);
-    this.txt(c, rx + 16, iy + 152, '적장·보스', 13, '#7a1f1a', true);
-    bigs.forEach((k, i) => {
-      const d = gd.enemies[k];
-      const seen = !!sv.codex[k];
-      const x = rx + 40 + i * 140;
-      c.add(enemyIcon(this, k, d, x, iy + 196, 14, seen));
-      this.txt(c, x + 32, iy + 184, seen ? d.name : '???', 14, '#231f1c', true);
-      this.txt(c, x + 32, iy + 202, seen ? `${d.kind}${d.power ? ` 무력 ${d.power}` : ''}` : '미확인', 11, '#5a4a30');
+      const h = gd.heroes[sl.id];
+      const s = this.heroStats(sl.id);
+      this.portrait(sl.id, x + 4, y + 4, 72, 84, 0.5);
+      this.T(x + 86, y + 8, h.name, 20, '#fff4d0', true, undefined, FONT_TITLE);
+      this.T(x + 86 + this.measure(h.name, 20) + 8, y + 14, sl.reinf ? '원군 · 30초 소환' : `Lv${s.lvl} · ${h.role}`, 12, sl.reinf ? CSS.jade : CSS.dim);
+      this.T(x + 86, y + 40, `HP ${s.hp}  ·  공격 ${s.atk}`, 13, CSS.paper);
+      const fl = sv.forge[sl.id] ?? 0;
+      const chips: [string, boolean][] = [[`무기 ${fl}/${gd.gear.weapons[sl.id]?.levels.length ?? 0}`, fl > 0 && !!st.gear], [s.armorName ?? '갑옷 없음', !!s.armorName]];
+      let cx = x + 86;
+      for (const [label, on] of chips) {
+        const w = this.measure(label, 11) + 14;
+        this.R(cx, y + 64, w, 20, on ? 0x2f4a32 : 0x231d17).setStrokeStyle(1, on ? C.jadeHi : 0x4a4032);
+        this.T(cx + w / 2, y + 74, label, 11, on ? '#e6f3dc' : CSS.mute, true).setOrigin(0.5);
+        cx += w + 6;
+      }
+      const id = sl.id;
+      this.hit(x, y, slotW, 92, () => {
+        this.focus = id;
+        this.render();
+      });
     });
+    // 계책 칸
+    const sx0 = 36 + slots.length * (slotW + 10) + 18;
+    this.R(sx0 - 12, fy + 50, 1.5, 84, C.gold, 0.35);
+    const sw = Math.min(150, Math.floor((W - 56 - sx0 - (gd.stratagemSlots - 1) * 8) / gd.stratagemSlots));
+    for (let j = 0; j < gd.stratagemSlots; j++) {
+      const x = sx0 + j * (sw + 8);
+      const y = fy + 46;
+      const sid = this.lo.stratagems[j];
+      const d = sid ? gd.stratagems[sid] : null;
+      this.R(x, y, sw, 92, d ? 0x3a1f14 : 0x17130f, 0.95).setStrokeStyle(1, d ? C.goldHi : 0x5a4a32, 0.9);
+      this.T(x + 10, y + 8, 'ZXC'[j] ?? '', 11, CSS.mute, true);
+      if (!d) {
+        this.T(x + sw / 2, y + 46, '＋ 계책', 15, CSS.mute, true).setOrigin(0.5);
+        this.hit(x, y, sw, 92, () => {
+          this.tab = 'strat';
+          this.render();
+        });
+        continue;
+      }
+      this.R(x + sw / 2 - 18, y + 12, 36, 36, C.verm).setStrokeStyle(1, 0xf3e9d2, 0.6);
+      this.T(x + sw / 2, y + 30, d.name[0], 20, '#f8eedb', true, undefined, FONT_TITLE).setOrigin(0.5);
+      this.T(x + sw / 2, y + 56, d.name, 14, '#fff4d0', true).setOrigin(0.5, 0);
+      this.T(x + sw / 2, y + 74, `쿨 ${d.cooldown}초`, 11, CSS.dim).setOrigin(0.5, 0);
+    }
+
+    // ───── ② 장수 명부(장수가 늘어도 칸만 늘어나는 격자) ─────
+    const by = 234;
+    const bh = 388;
+    this.panel(20, by, 430, bh, '名', '장수 명부');
+    this.T(150, by + 17, `${roster.length}명`, 13, CSS.dim);
+    const COLS = 4;
+    const TW = 94;
+    const TH = 104;
+    const PER = COLS * 3;
+    const pages = Math.max(1, Math.ceil(Math.max(roster.length, 8) / PER));
+    this.page = Math.min(this.page, pages - 1);
+    const slice = roster.slice(this.page * PER, this.page * PER + PER);
+    const cells = Math.max(slice.length, this.page === 0 ? 8 : 0);
+    for (let k = 0; k < cells; k++) {
+      const x = 36 + (k % COLS) * (TW + 6);
+      const y = by + 48 + Math.floor(k / COLS) * (TH + 6);
+      const id = slice[k];
+      if (!id) {
+        this.R(x, y, TW, TH, 0x120f0c, 0.6).setStrokeStyle(1, 0x3a3026, 0.9);
+        this.T(x + TW / 2, y + TH / 2 - 8, '?', 24, '#4a4032', true, undefined, FONT_TITLE).setOrigin(0.5);
+        this.T(x + TW / 2, y + TH - 22, '미등용', 11, '#5a5040').setOrigin(0.5, 0);
+        continue;
+      }
+      const h = gd.heroes[id];
+      const state = this.heroState(id);
+      const out = state === 'out';
+      this.portrait(id, x, y, TW, TH - 22, 0.42, out);
+      const bar = this.R(x, y + TH - 22, TW, 22, 0x1b1713, 0.95);
+      bar.setStrokeStyle(0);
+      this.T(x + TW / 2, y + TH - 11, h.name, 14, out ? CSS.mute : '#fff4d0', true).setOrigin(0.5);
+      const tag: Record<typeof state, [string, number] | null> = { picked: ['출전', C.verm], fixed: ['출전', C.verm], reinf: ['원군', C.jade], pickable: null, out: ['미출전', 0x3a3026] };
+      const tg = tag[state];
+      if (tg) {
+        const tw = this.measure(tg[0], 11) + 10;
+        this.R(x + TW - tw - 3, y + 3, tw, 18, tg[1], 0.95);
+        this.T(x + TW - tw / 2 - 3, y + 12, tg[0], 11, '#fbeee0', true).setOrigin(0.5);
+      }
+      const ring = this.R(x, y, TW, TH, 0, 0).setStrokeStyle(this.focus === id ? 3 : 1, this.focus === id ? C.goldHi : 0x5a4a32);
+      ring.setFillStyle(0, 0);
+      const hov = this.R(x, y, TW, TH, 0xffffff, 0.06).setAlpha(0);
+      this.hit(x, y, TW, TH, () => {
+        this.focus = id;
+        this.render();
+      }, hov);
+    }
+    if (pages > 1) {
+      this.B(300, by + 12, 30, 26, '◀', () => { this.page = (this.page + pages - 1) % pages; this.render(); }, { size: 12, on: this.page > 0 });
+      this.T(350, by + 17, `${this.page + 1}/${pages}`, 13, CSS.dim).setOrigin(0.5, 0);
+      this.B(370, by + 12, 30, 26, '▶', () => { this.page = (this.page + 1) % pages; this.render(); }, { size: 12, on: this.page < pages - 1 });
+    }
+    this.T(36, by + bh - 24, '장수를 누르면 오른쪽에 상세 정보가 나옵니다', 12, CSS.mute);
+
+    // ───── ③ 장수 상세(선택한 1명만) ─────
+    this.heroDetail(462, by, 412, bh, sv, unlocked);
+
+    // ───── ④ 계책 / 첩보 탭 ─────
+    this.sideTabs(886, by, W - 20 - 886, bh, sv);
 
     // ───── 하단 ─────
-    if (this.msg) this.txt(c, 28, 562, this.msg, 15, '#ffe066', true);
-    this.btn(c, 28, 640, 200, 52, '← 천하 지도', true, () => this.scene.start('menu'), 0x2c3036, 17);
+    const ok = this.lo.heroes.length === need && this.lo.stratagems.length > 0;
+    this.B(20, 640, 170, 56, '← 천하 지도', () => this.scene.start('menu'), { size: 16 });
     const spent = Object.values(sv.forge).reduce((a, b) => a + b, 0) > 0;
-    this.btn(c, 248, 640, 250, 52, '단련 초기화 (100% 환급)', spent, () => {
+    this.B(202, 640, 200, 56, '단련 초기화 (전액 환급)', () => {
       const back = resetForge(this.gd);
       this.msg = `단련 초기화: 병장기 ${back} 환급`;
       this.render();
-    }, 0x3a2a14, 15);
-    const ok = this.lo.heroes.length === (st.heroes?.length ?? 0) && this.lo.stratagems.length > 0;
-    this.btn(c, W - 330, 630, 302, 66, ok ? '出陣  출진! (Enter)' : `영웅 ${st.heroes?.length ?? 2}명을 고르세요`, ok, () => this.go(), 0x8a1f1a, 22);
+    }, { size: 14, on: spent });
+    // 준비 상태 점검
+    const checks: [string, boolean][] = [
+      [`장수 ${this.lo.heroes.length}/${need}`, this.lo.heroes.length === need],
+      [`계책 ${this.lo.stratagems.length}/${gd.stratagemSlots}`, this.lo.stratagems.length > 0],
+    ];
+    let cx = 424;
+    for (const [label, on] of checks) {
+      const t = this.T(cx, 652, `${on ? '✔' : '✕'} ${label}`, 16, on ? CSS.jade : CSS.verm, true);
+      cx += t.width + 22;
+    }
+    this.T(424, 678, this.msg || (ok ? '준비 완료. Enter 로 출진합니다' : this.lo.heroes.length !== need ? `장수 ${need}명을 고르세요` : '계책을 1장 이상 장착하세요'), 13, this.msg ? CSS.gold : CSS.dim);
+    this.B(W - 20 - 300, 634, 300, 66, '出陣  출진!', () => this.go(), { tone: 'verm', size: 22, on: ok });
+  }
+
+  private measure(s: string, size: number) {
+    const t = this.add.text(0, 0, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold' });
+    const w = t.width;
+    t.destroy();
+    return w;
+  }
+
+  private heroDetail(x: number, y: number, w: number, h: number, sv: ReturnType<typeof loadSave>, unlocked: boolean) {
+    const gd = this.gd;
+    const st = this.stage;
+    const id = this.focus!;
+    const hd = gd.heroes[id];
+    const s = this.heroStats(id);
+    const state = this.heroState(id);
+    this.panel(x, y, w, h, '將', '장수 상세');
+    this.portrait(id, x + 16, y + 48, 116, 150, 0.85, state === 'out');
+    this.T(x + 146, y + 46, hd.name, 30, '#fff4d0', true, undefined, FONT_TITLE);
+    this.T(x + 146 + this.measure(hd.name, 30) + 10, y + 60, hd.title, 15, CSS.dim, false, undefined, FONT_TITLE);
+    this.T(x + 146, y + 90, `${hd.role}  ·  무력 ${hd.might}  ·  Lv${s.lvl}`, 13, CSS.dim);
+    // 능력치 2×2
+    const stats: [string, string, string?][] = [
+      ['HP', `${s.hp}`],
+      [s.wl ? '공격 (단련 +5%)' : '공격', s.atk, `${s.aspd}초`],
+      ['방어', `${s.armor}%`, s.armorName ? s.armorName : undefined],
+      ['이동', `${s.speed}`],
+    ];
+    stats.forEach(([k, v, sub], i) => {
+      const bx = x + 146 + (i % 2) * 126;
+      const byy = y + 114 + Math.floor(i / 2) * 44;
+      this.R(bx, byy, 118, 38, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
+      this.T(bx + 8, byy + 4, k, 11, CSS.mute);
+      this.T(bx + 110, byy + 14, v, 17, CSS.paper, true, undefined, FONT_TITLE).setOrigin(1, 0);
+      if (sub) this.T(bx + 8, byy + 22, sub, 10, s.armorName && k === '방어' ? CSS.jade : CSS.dim);
+    });
+    // 스킬
+    const sk = hd.skills.filter((k) => k.active);
+    this.T(x + 16, y + 208, '스킬', 12, CSS.gold, true);
+    this.T(x + 56, y + 208, sk.map((k) => k.name).join('  ·  ') || '-', 13, CSS.paper, true, w - 72);
+    // 장비: 무기 단련 / 갑옷
+    const wpn = gd.gear.weapons[id];
+    const fl = sv.forge[id] ?? 0;
+    const cost = forgeCost(gd, id);
+    const ry = y + 236;
+    this.R(x + 16, ry, w - 32, 46, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
+    this.T(x + 26, ry + 6, `무기 「${wpn?.name ?? '-'}」  단련 ${fl}/${wpn?.levels.length ?? 0}`, 13, CSS.gold, true);
+    this.T(x + 26, ry + 25, !unlocked ? `${gd.gear.unlockAfter} 클리어 시 해금` : fl > 0 ? `✔ ${wpn!.levels[fl - 1].desc}` : wpn ? `다음: ${wpn.levels[0].desc}` : '', 11, fl > 0 ? CSS.jade : CSS.dim, false, 250);
+    const canForge = unlocked && cost != null && sv.armament >= cost;
+    this.B(x + w - 16 - 104, ry + 8, 96, 30, !unlocked ? '잠김' : cost == null ? '최대' : `단련 · ${cost}`, () => this.doForge(id), { tone: 'gold', size: 12, on: canForge });
+    const aKeys = Object.keys(gd.gear.armors);
+    const a0 = aKeys[0];
+    const ad = gd.gear.armors[a0];
+    const owned = sv.armors[a0] ?? 0;
+    const usedBy = Object.entries(this.lo.armor).filter(([, a]) => a === a0).map(([hh]) => hh);
+    const wearing = this.lo.armor[id] === a0;
+    const picked = this.lo.heroes.includes(id);
+    const canWear = unlocked && !!st.gear && picked && (wearing || usedBy.length < owned);
+    const ay = ry + 52;
+    this.R(x + 16, ay, w - 32, 46, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
+    this.T(x + 26, ay + 6, `갑옷 「${ad.name}」  보유 ${owned}`, 13, CSS.gold, true);
+    const aNote = !unlocked ? `${gd.gear.unlockAfter} 클리어 시 해금` : !st.gear ? '장비 효과는 1-3에서만 적용' : !picked ? '출전 장수만 장착' : owned === 0 ? `보유 없음 · ${ad.desc}` : !wearing && usedBy.length >= owned ? `${gd.heroes[usedBy[0]]?.name ?? ''} 착용 중 · ${ad.desc}` : ad.desc;
+    this.T(x + 26, ay + 25, aNote, 11, wearing ? CSS.jade : CSS.dim, false, 250);
+    this.B(x + w - 16 - 104, ay + 8, 96, 30, wearing ? '해제' : '장착', () => this.toggleArmor(id, a0), { tone: wearing ? 'jade' : 'ink', size: 12, on: canWear });
+    // 출전 버튼
+    const label: Record<typeof state, string> = { picked: '출전 해제', pickable: '出戰  출전시키기', fixed: '이 스테이지 고정 출전', reinf: '원군 (전투 중 30초 소환)', out: '이 스테이지 미출전' };
+    this.B(x + 16, y + h - 52, w - 32, 40, label[state], () => this.toggleHero(id), { tone: state === 'picked' ? 'ink' : 'verm', size: 16, on: state === 'picked' || state === 'pickable' });
+  }
+
+  private sideTabs(x: number, y: number, w: number, h: number, sv: ReturnType<typeof loadSave>) {
+    const gd = this.gd;
+    const st = this.stage;
+    this.panel(x, y, w, h);
+    const tabs: ['strat' | 'intel', string][] = [
+      ['strat', `策  계책 ${this.lo.stratagems.length}/${gd.stratagemSlots}`],
+      ['intel', '斥  첩보'],
+    ];
+    const tw = (w - 32) / 2;
+    tabs.forEach(([k, label], i) => {
+      const on = this.tab === k;
+      const tx = x + 16 + i * tw;
+      this.R(tx, y + 12, tw - 4, 32, on ? 0x5a4520 : 0x1b1713, 0.95).setStrokeStyle(1, on ? C.goldHi : 0x4a4032);
+      this.T(tx + (tw - 4) / 2, y + 28, label, 15, on ? '#fff1c8' : CSS.mute, true).setOrigin(0.5);
+      this.hit(tx, y + 12, tw - 4, 32, () => {
+        this.tab = k;
+        this.render();
+      });
+    });
+    const cy = y + 54;
+    if (this.tab === 'strat') {
+      const avail = st.stratagems ?? [];
+      Object.entries(gd.stratagems).forEach(([id, d], i) => {
+        const ry = cy + i * 62;
+        const on = this.lo.stratagems.includes(id);
+        const usable = d.implemented && avail.includes(id);
+        this.R(x + 16, ry, w - 32, 56, on ? 0x3a1f14 : 0x14110d, 0.9).setStrokeStyle(on ? 2 : 1, on ? C.goldHi : 0x3a3026);
+        this.R(x + 24, ry + 10, 36, 36, usable ? C.verm : 0x2a241d).setStrokeStyle(1, 0xf3e9d2, usable ? 0.6 : 0.15);
+        this.T(x + 42, ry + 28, d.name[0], 18, usable ? '#f8eedb' : '#5a5040', true, undefined, FONT_TITLE).setOrigin(0.5);
+        this.T(x + 70, ry + 7, d.name, 15, usable ? '#fff4d0' : CSS.mute, true);
+        this.T(x + 70 + this.measure(d.name, 15) + 8, ry + 10, `쿨 ${d.cooldown}초`, 11, usable ? CSS.dim : '#5a5040');
+        this.T(x + 70, ry + 27, d.desc, 10, usable ? CSS.dim : '#5a5040', false, w - 32 - 62 - 62).setMaxLines(2).setLineSpacing(0);
+        if (usable) this.B(x + w - 16 - 58, ry + 13, 50, 30, on ? '해제' : '장착', () => this.toggleStrat(id), { tone: on ? 'ink' : 'gold', size: 12 });
+        else this.T(x + w - 16 - 33, ry + 28, `${d.unlock}\n해금`, 11, '#6a5f4c', true).setOrigin(0.5).setAlign('center');
+      });
+      this.T(x + 16, y + h - 26, '전투 중 단축키 Z · X · C', 12, CSS.mute);
+      return;
+    }
+    // 첩보: 한지 쪽지
+    {
+      const px = x + 16;
+      const pw = w - 32;
+      const ph = h - 70;
+      this.root!.add(this.add.tileSprite(px, cy, pw, ph, 'ui_paper').setOrigin(0));
+      this.R(px, cy, pw, ph, 0, 0).setStrokeStyle(2, 0x7a1f1a);
+      const cats = new Map<string, number>();
+      const bigs: string[] = [];
+      for (const wv of st.waves)
+        for (const sp of wv.spawns) {
+          const d = gd.enemies[sp.enemy];
+          if (!d) continue;
+          if (d.kind !== '일반') {
+            if (!bigs.includes(sp.enemy)) bigs.push(sp.enemy);
+            continue;
+          }
+          const cat = d.category ?? (d.cavalry ? '기병' : '보병');
+          cats.set(cat, (cats.get(cat) ?? 0) + sp.count);
+        }
+      const rows: [string, string][] = [
+        ['웨이브', `${st.waves.length}`],
+        ['시작 금', `${st.startGold}`],
+        ['생명', `${st.lives}`],
+        ['부지', `${st.slots.length}`],
+        ['일기토', `${st.duels ?? 0}회`],
+        ['타워 단계', `${st.towerTierCap}단계까지`],
+      ];
+      rows.forEach(([k, v], i) => {
+        const rx = px + 12 + (i % 3) * ((pw - 24) / 3);
+        const ry = cy + 10 + Math.floor(i / 3) * 42;
+        this.T(rx, ry, k, 11, '#6a5030');
+        this.T(rx, ry + 15, v, 17, '#231f1c', true, undefined, FONT_TITLE);
+      });
+      const lines = [
+        `지형  ${st.terrain ?? '-'}`,
+        `적 계열  ${[...cats].map(([k, n]) => `${k} ${n}`).join(' · ')}`,
+        `타워  ${st.families.map((f) => FAMILY_STYLE[f as keyof typeof FAMILY_STYLE]?.name ?? f).join('·')}`,
+        `맵 오브젝트  ${(st.objects ?? []).map((o) => o.name).join(', ') || '없음'}`,
+      ];
+      this.R(px + 12, cy + 96, pw - 24, 1, 0x7a1f1a, 0.4);
+      this.T(px + 12, cy + 104, lines.join('\n'), 12, '#231f1c', false, pw - 24);
+      const ey = cy + 196;
+      this.R(px + 12, ey, pw - 24, 1, 0x7a1f1a, 0.4);
+      this.T(px + 12, ey + 8, '적장 · 보스', 13, '#7a1f1a', true);
+      bigs.forEach((k, i) => {
+        const d = gd.enemies[k];
+        const seen = !!sv.codex[k];
+        const ex = px + 34 + i * 150;
+        this.root!.add(enemyIcon(this, k, d, ex, ey + 62, 14, seen));
+        this.T(ex + 30, ey + 46, seen ? d.name : '???', 14, '#231f1c', true);
+        this.T(ex + 30, ey + 64, seen ? `${d.kind}${d.power ? ` 무력 ${d.power}` : ''}` : '미확인', 11, '#5a4a30');
+      });
+    }
   }
 
   private toggleHero(id: string) {
@@ -219,7 +493,10 @@ export class PrepScene extends Phaser.Scene {
     if (hs.includes(id)) {
       this.lo.heroes = hs.filter((h) => h !== id);
       delete this.lo.armor[id];
-    } else if (hs.length < need) hs.push(id);
+    } else if (hs.length < need) {
+      hs.push(id);
+      if (st.heroPool) hs.sort((a, b) => st.heroPool!.indexOf(a) - st.heroPool!.indexOf(b));
+    }
     else {
       this.msg = `출전은 ${need}명까지입니다. 먼저 한 명을 빼세요`;
     }
