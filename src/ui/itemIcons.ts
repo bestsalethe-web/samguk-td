@@ -12,6 +12,12 @@ export const ITEM_ICONS = [
   'cheng_yuanzhi_weapon',
   'zhang_bao_treasure',
   'armament',
+  // 계책(stratagems.json id 앞에 strat_)
+  'strat_reinforce',
+  'strat_fire',
+  'strat_ambush',
+  'strat_siege_order',
+  'strat_flood',
 ] as const;
 
 const key = (id: string) => `item_${id}`;

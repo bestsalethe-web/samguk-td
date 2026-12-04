@@ -304,8 +304,10 @@ export class PrepScene extends Phaser.Scene {
         });
         continue;
       }
-      this.R(x + sw / 2 - 18, y + 12, 36, 36, C.verm).setStrokeStyle(1, 0xf3e9d2, 0.6);
-      this.T(x + sw / 2, y + 30, d.name[0], 20, '#f8eedb', true, undefined, FONT_TITLE).setOrigin(0.5);
+      if (!this.I(x + sw / 2, y + 29, `strat_${sid}`, 42, { active: true })) {
+        this.R(x + sw / 2 - 18, y + 12, 36, 36, C.verm).setStrokeStyle(1, 0xf3e9d2, 0.6);
+        this.T(x + sw / 2, y + 30, d.name[0], 20, '#f8eedb', true, undefined, FONT_TITLE).setOrigin(0.5);
+      }
       this.T(x + sw / 2, y + 56, d.name, 14, '#fff4d0', true).setOrigin(0.5, 0);
       this.T(x + sw / 2, y + 74, `쿨 ${d.cooldown}초`, 11, CSS.dim).setOrigin(0.5, 0);
     }
@@ -574,8 +576,10 @@ export class PrepScene extends Phaser.Scene {
         const on = this.lo.stratagems.includes(id);
         const usable = d.implemented && avail.includes(id);
         this.R(x + 16, ry, w - 32, 56, on ? 0x3a1f14 : 0x14110d, 0.9).setStrokeStyle(on ? 2 : 1, on ? C.goldHi : 0x3a3026);
-        this.R(x + 24, ry + 10, 36, 36, usable ? C.verm : 0x2a241d).setStrokeStyle(1, 0xf3e9d2, usable ? 0.6 : 0.15);
-        this.T(x + 42, ry + 28, d.name[0], 18, usable ? '#f8eedb' : '#5a5040', true, undefined, FONT_TITLE).setOrigin(0.5);
+        if (!this.I(x + 42, ry + 28, `strat_${id}`, 44, { dim: !usable, active: on })) {
+          this.R(x + 24, ry + 10, 36, 36, usable ? C.verm : 0x2a241d).setStrokeStyle(1, 0xf3e9d2, usable ? 0.6 : 0.15);
+          this.T(x + 42, ry + 28, d.name[0], 18, usable ? '#f8eedb' : '#5a5040', true, undefined, FONT_TITLE).setOrigin(0.5);
+        }
         this.T(x + 70, ry + 7, d.name, 15, usable ? '#fff4d0' : CSS.mute, true);
         this.T(x + 70 + this.measure(d.name, 15) + 8, ry + 10, `쿨 ${d.cooldown}초`, 11, usable ? CSS.dim : '#5a5040');
         this.T(x + 70, ry + 27, d.desc, 10, usable ? CSS.dim : '#5a5040', false, w - 32 - 62 - 62).setMaxLines(2).setLineSpacing(0);
