@@ -39,5 +39,28 @@ export async function loadGameData(): Promise<GameData> {
       }
     }),
   );
-  return { towers: strip(towers), enemies: strip(enemies), rules: strip(rules), stages, heroes, heroRules: strip(heroFile.rules), sprites };
+  // 적·병사 스프라이트(선택): enemies.json "sprite", towers.json "soldierSprite"
+  const unitSprites: Record<string, SpriteMeta> = {};
+  const unitPaths = new Set<string>();
+  for (const e of Object.values(strip(enemies))) if (e.sprite) unitPaths.add(e.sprite);
+  for (const t of Object.values(strip(towers))) if (t.soldierSprite) unitPaths.add(t.soldierSprite);
+  await Promise.all([...unitPaths].map(async (path) => {
+    const meta = await loadMeta(path);
+    if (meta) unitSprites[path] = meta;
+  }));
+  const towerImages: Record<string, string> = {};
+  for (const [k, t] of Object.entries(strip(towers))) if (t.image) towerImages[k] = t.image;
+  return { towers: strip(towers), enemies: strip(enemies), rules: strip(rules), stages, heroes, heroRules: strip(heroFile.rules), sprites, unitSprites, towerImages };
+}
+
+async function loadMeta(path: string): Promise<SpriteMeta | null> {
+  try {
+    const res = await fetch(`${path}?v=${Date.now()}`);
+    if (!res.ok) return null;
+    const meta = (await res.json()) as SpriteMeta;
+    meta.url = path.slice(0, path.lastIndexOf('/') + 1) + meta.image;
+    return meta;
+  } catch {
+    return null;
+  }
 }

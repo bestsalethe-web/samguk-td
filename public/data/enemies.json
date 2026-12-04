@@ -12,7 +12,8 @@
     "meleeMin": 2,
     "meleeMax": 4,
     "meleeInterval": 1.0,
-    "morale": "하"
+    "morale": "하",
+    "sprite": "sprites/units/yellow_turban.json"
   },
   "yt_brute": {
     "name": "황건 역사",
@@ -27,7 +28,8 @@
     "meleeMax": 8,
     "meleeInterval": 1.2,
     "vsSoldierMult": 1.5,
-    "morale": "중"
+    "morale": "중",
+    "sprite": "sprites/units/yt_brute.json"
   },
   "taoist": {
     "name": "태평도 도사",
@@ -45,7 +47,8 @@
       "radius": 100,
       "perSec": 8
     },
-    "morale": "중"
+    "morale": "중",
+    "sprite": "sprites/units/taoist.json"
   },
   "yt_slinger": {
     "name": "황건 투석병",
@@ -62,7 +65,8 @@
     "ranged": {
       "range": 120
     },
-    "morale": "하"
+    "morale": "하",
+    "sprite": "sprites/units/yt_slinger.json"
   },
   "yt_raider": {
     "name": "황건 마적",
@@ -78,7 +82,8 @@
     "meleeInterval": 1.0,
     "breakBlockAfter": 3,
     "cavalry": true,
-    "morale": "중"
+    "morale": "중",
+    "sprite": "sprites/units/yt_raider.json"
   },
   "yt_drummer": {
     "name": "황건 북잡이",
@@ -98,7 +103,8 @@
       "radius": 100,
       "pct": 0.1
     },
-    "_speedAura": "기획안 6-2 「주변 적 이속 +10%」. 반경 100px은 추정(도사 회복 오라 반경 준용), 중첩 없음"
+    "_speedAura": "기획안 6-2 「주변 적 이속 +10%」. 반경 100px은 추정(도사 회복 오라 반경 준용), 중첩 없음",
+    "sprite": "sprites/units/yt_drummer.json"
   },
   "yt_shield": {
     "name": "황건 목패병",
@@ -113,7 +119,8 @@
     "meleeMax": 6,
     "meleeInterval": 1.0,
     "archerReduction": 0.3,
-    "morale": "중"
+    "morale": "중",
+    "sprite": "sprites/units/yt_shield.json"
   },
   "talisman_ghost": {
     "name": "부적 망령",
@@ -130,7 +137,8 @@
     "morale": "면역",
     "flying": true,
     "category": "공중",
-    "_flying": "공중: 병사·영웅 길막기 불가, 공성 공격 불가(궁병·책사만 공격). 스테이지 airPaths 경로로만 이동"
+    "_flying": "공중: 병사·영웅 길막기 불가, 공성 공격 불가(궁병·책사만 공격). 스테이지 airPaths 경로로만 이동",
+    "sprite": "sprites/units/talisman_ghost.json"
   },
   "deng_mao": {
     "name": "등무",
@@ -146,7 +154,8 @@
     "meleeInterval": 1.0,
     "morale": "지휘관",
     "power": 55,
-    "moraleRegen": 0.5
+    "moraleRegen": 0.5,
+    "sprite": "sprites/units/deng_mao.json"
   },
   "cheng_yuanzhi": {
     "name": "정원지",
@@ -162,7 +171,8 @@
     "meleeInterval": 1.0,
     "morale": "지휘관",
     "power": 62,
-    "moraleRegen": 0.5
+    "moraleRegen": 0.5,
+    "sprite": "sprites/units/cheng_yuanzhi.json"
   },
   "zhang_bao": {
     "name": "장보",
@@ -183,7 +193,8 @@
       "radius": 120,
       "pct": 0.1
     },
-    "_guardAura": "기획안 6-2: 반경 120px 적(장보 자신 제외) 받는 피해 -10%"
+    "_guardAura": "기획안 6-2: 반경 120px 적(장보 자신 제외) 받는 피해 -10%",
+    "sprite": "sprites/units/zhang_bao.json"
   },
   "zhang_jiao": {
     "name": "장각",
@@ -197,9 +208,11 @@
     "meleeMin": 20,
     "meleeMax": 30,
     "meleeInterval": 1.0,
-    "morale": "면역"
+    "morale": "면역",
+    "sprite": "sprites/units/zhang_jiao.json"
   },
   "_category": "category=첩보 예고 0단계에 보이는 적 계열(보병·기병·공중·수군). 없으면 cavalry=true는 기병, 나머지는 보병",
   "_morale": "사기 저항(기획안 3-5): 하·중·상 = 처치 시 사기 -1/-2/-4, 혼란·붕괴 시 도주 판정. 면역 = 도주·사기 효과 없음. 지휘관 = 적장(도주 없음, 처치 시 사기 -30, 생존 중 moraleRegen 초당 회복)",
-  "_power": "적장 무력(기획안 3-6). 있으면 일기토 신청 가능"
+  "_power": "적장 무력(기획안 3-6). 있으면 일기토 신청 가능",
+  "_sprite": "동작 스프라이트 메타(걷기·공격 2행 시트). 표시 키(displayHeightPx)·방향은 메타 JSON에서 조정. 빼면 임시 도형"
 }

@@ -1,0 +1,40 @@
+{
+  "key": "cheng_yuanzhi",
+  "image": "cheng_yuanzhi_sheet.png",
+  "frameWidth": 192,
+  "frameHeight": 192,
+  "origin": {
+    "x": 0.5,
+    "y": 0.9791666666666666
+  },
+  "facing": "lower-right (왼쪽 이동 시 setFlipX(true))",
+  "faceLeft": false,
+  "anims": [
+    {
+      "key": "cheng_yuanzhi_walk",
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "cheng_yuanzhi_attack",
+      "frames": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    }
+  ],
+  "bodyHeightPx": 180,
+  "displayHeightPx": 80.0,
+  "displayScale": 0.444,
+  "source": "samguk_cheng_yuanzhi.png"
+}

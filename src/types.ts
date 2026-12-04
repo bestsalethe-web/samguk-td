@@ -20,6 +20,10 @@ export interface MasteryDef {
 
 export interface TowerDef {
   family: TowerFamily;
+  /** 건물 이미지(PNG, 발판 중심 하단 기준). 없으면 임시 사각형 */
+  image?: string;
+  /** 병영 병사 동작 스프라이트 메타 경로 */
+  soldierSprite?: string;
   tier: number;
   name: string;
   cost: number;
@@ -82,6 +86,8 @@ export interface EnemyDef {
   speedAura?: { radius: number; pct: number };
   /** 주변 적 받는 피해 감소 오라(장보, 자신 제외) */
   guardAura?: { radius: number; pct: number };
+  /** 동작 스프라이트 메타(JSON) 경로(걷기·공격 2행). 없으면 임시 도형 */
+  sprite?: string;
 }
 
 export type MoraleGrade = '하' | '중' | '상' | '면역' | '지휘관';
@@ -255,6 +261,10 @@ export interface SpriteMeta {
   origin: { x: number; y: number };
   /** 게임 표시 키에 맞춘 배율(아트 시트 메타) */
   displayScale?: number;
+  /** 게임 화면 표시 키(px, 적·병사 시트) */
+  displayHeightPx?: number;
+  /** 원본이 왼쪽을 보고 그려졌으면 true(좌우 반전 기준 뒤집기) */
+  faceLeft?: boolean;
   anims: { key: string; frames: number[]; frameRate: number; repeat: number }[];
   /** 로드 시 채움: 이미지 URL */
   url?: string;
@@ -285,4 +295,8 @@ export interface GameData {
   heroes: Record<string, HeroDef>;
   heroRules: HeroRules;
   sprites: Record<string, SpriteMeta>;
+  /** 적·적장·보스·병영 병사 스프라이트(키 = 메타 key) */
+  unitSprites: Record<string, SpriteMeta>;
+  /** 타워 이미지 경로(키 = 타워 키, towers.json image) */
+  towerImages: Record<string, string>;
 }

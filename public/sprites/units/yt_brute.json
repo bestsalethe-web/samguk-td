@@ -1,0 +1,40 @@
+{
+  "key": "yt_brute",
+  "image": "yt_brute_sheet.png",
+  "frameWidth": 192,
+  "frameHeight": 192,
+  "origin": {
+    "x": 0.5,
+    "y": 0.9791666666666666
+  },
+  "facing": "lower-left (오른쪽 이동 시 setFlipX(true))",
+  "faceLeft": true,
+  "anims": [
+    {
+      "key": "yt_brute_walk",
+      "frames": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "frameRate": 8,
+      "repeat": -1
+    },
+    {
+      "key": "yt_brute_attack",
+      "frames": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "frameRate": 10,
+      "repeat": 0
+    }
+  ],
+  "bodyHeightPx": 155,
+  "displayHeightPx": 64.0,
+  "displayScale": 0.412,
+  "source": "samguk_yt_brute.png"
+}
