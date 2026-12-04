@@ -86,7 +86,8 @@ export class StratagemSystem {
       const def = ctx.gd.stratagems[id];
       const x = W - 10 - (usable.length - i) * (CARD_W + 8) + 8;
       const y = H - 10 - CARD_H;
-      const bg = sc.add.rectangle(x, y, CARD_W, CARD_H, C.ink, 0.94).setOrigin(0).setStrokeStyle(2, C.gold).setDepth(86).setInteractive({ useHandCursor: true });
+      if (sc.textures.exists('ui_lacquer')) sc.add.tileSprite(x, y, CARD_W, CARD_H, 'ui_lacquer').setOrigin(0).setDepth(85.9);
+      const bg = sc.add.rectangle(x, y, CARD_W, CARD_H, C.ink, 0.5).setOrigin(0).setStrokeStyle(2, C.gold).setDepth(86).setInteractive({ useHandCursor: true });
       const inner = sc.add.graphics().setDepth(86.5);
       inner.lineStyle(1, C.gold, 0.35).strokeRect(x + 4, y + 4, CARD_W - 8, CARD_H - 8);
       const shade = sc.add.rectangle(x, y + CARD_H, CARD_W, 0, 0x000000, 0.62).setOrigin(0, 1).setDepth(87);
@@ -295,7 +296,7 @@ export class StratagemSystem {
       s.shade.height = CARD_H * k;
       const sel = this.targeting === s;
       s.bg.setStrokeStyle(sel ? 3 : 2, sel ? 0xfff4d0 : ready ? C.goldHi : 0x5a4a32);
-      s.bg.setFillStyle(ready ? (s.id === 'fire' ? 0x4a1a12 : 0x22361f) : C.ink, 0.94);
+      s.bg.setFillStyle(ready ? (s.id === 'fire' ? 0x6a1f14 : 0x2a4a26) : C.ink, ready ? 0.72 : 0.5);
       s.sub.setText(sel ? '맵 클릭 (ESC 취소)' : ready ? `준비 (${KEYS[i]})` : `${Math.ceil(s.cd)}초`);
     });
   }

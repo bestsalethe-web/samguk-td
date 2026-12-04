@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { GameData } from '../types';
 import { FONT } from '../game/entities';
-import { C, CSS, FONT_TITLE, UiButton, drawFrame, frame } from '../ui/theme';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
 import { devUnlock, gearUnlocked, loadSave, resetSave, writeSave } from '../game/save';
 
 export class MenuScene extends Phaser.Scene {
@@ -15,6 +15,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    ensureUiTextures(this);
     const gd = this.registry.get('gameData') as GameData;
     if (new URLSearchParams(location.search).get('unlockall') === '1') devUnlock(gd);
     const sv = loadSave();

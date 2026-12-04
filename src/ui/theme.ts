@@ -32,6 +32,67 @@ export const CSS = {
   ink: '#1b1713',
 };
 
+/** 절차 생성 UI 질감(칠기 나무결·한지). 장면 create 첫 줄에서 호출 */
+export function ensureUiTextures(sc: Phaser.Scene) {
+  if (!sc.textures.exists('ui_lacquer')) {
+    const S = 256;
+    const cv = sc.textures.createCanvas('ui_lacquer', S, S)!;
+    const ctx = cv.getContext();
+    ctx.fillStyle = '#211a14';
+    ctx.fillRect(0, 0, S, S);
+    // 나무결: 가로로 흐르는 물결 줄무늬(이음매 없게 가로 주기 = S)
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 70; k++) {
+      const y0 = rnd() * S;
+      const amp = 1 + rnd() * 4;
+      const ph = rnd() * Math.PI * 2;
+      const light = rnd() < 0.5;
+      ctx.strokeStyle = light ? `rgba(120,86,52,${0.06 + rnd() * 0.08})` : `rgba(0,0,0,${0.1 + rnd() * 0.12})`;
+      ctx.lineWidth = 0.6 + rnd() * 1.8;
+      ctx.beginPath();
+      for (let x = 0; x <= S; x += 4) {
+        const y = y0 + Math.sin((x / S) * Math.PI * 2 * (1 + Math.floor(rnd() * 0.0 + 1)) + ph) * amp;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // 미세 입자
+    const img = ctx.getImageData(0, 0, S, S);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const n = (rnd() - 0.5) * 10;
+      img.data[i] += n;
+      img.data[i + 1] += n;
+      img.data[i + 2] += n;
+    }
+    ctx.putImageData(img, 0, 0);
+    cv.refresh();
+  }
+  if (!sc.textures.exists('ui_paper')) {
+    const S = 256;
+    const cv = sc.textures.createCanvas('ui_paper', S, S)!;
+    const ctx = cv.getContext();
+    ctx.fillStyle = '#e9dcbc';
+    ctx.fillRect(0, 0, S, S);
+    let seed = 11;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < 160; k++) {
+      ctx.strokeStyle = `rgba(150,120,70,${0.05 + rnd() * 0.08})`;
+      ctx.lineWidth = 0.5 + rnd();
+      const x = rnd() * S;
+      const y = rnd() * S;
+      const a = rnd() * Math.PI;
+      const l = 6 + rnd() * 22;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      ctx.stroke();
+    }
+    cv.refresh();
+  }
+}
+
 /** 액자 패널: 먹색 바탕 + 금 테두리 2겹 + 모서리 장식. bg 는 setFillStyle 로 상태색 변경 가능 */
 export function frame(
   sc: Phaser.Scene,
@@ -42,7 +103,10 @@ export function frame(
   o: { depth?: number; alpha?: number; accent?: number; fill?: number; corners?: boolean } = {},
 ) {
   const depth = o.depth ?? 85;
-  const bg = sc.add.rectangle(x, y, w, h, o.fill ?? C.ink, o.alpha ?? 0.9).setOrigin(0).setDepth(depth);
+  const a = o.alpha ?? 0.9;
+  if (sc.textures.exists('ui_lacquer')) sc.add.tileSprite(x, y, w, h, 'ui_lacquer').setOrigin(0).setDepth(depth - 0.1).setAlpha(a);
+  // bg: 상태색(호버·선택) 칠. 나무결이 비치도록 반투명
+  const bg = sc.add.rectangle(x, y, w, h, o.fill ?? C.ink, a * 0.55).setOrigin(0).setDepth(depth);
   const g = sc.add.graphics().setDepth(depth + 0.5);
   drawFrame(g, x, y, w, h, o.accent ?? C.gold, o.corners ?? true);
   return { bg, deco: g };
@@ -79,6 +143,7 @@ const TONE: Record<Tone, { fill: number; hover: number; line: number; text: stri
 export class UiButton {
   bg: Phaser.GameObjects.Rectangle;
   text: Phaser.GameObjects.Text;
+  tile: Phaser.GameObjects.TileSprite | null = null;
   private tone: Tone;
   private enabled = true;
   constructor(
@@ -95,11 +160,12 @@ export class UiButton {
     const t = TONE[this.tone];
     const depth = o.depth ?? 91;
     const ox = o.origin === 'right' ? 1 : o.origin === 'left' ? 0 : 0.5;
-    this.bg = sc.add.rectangle(x, y, w, h, t.fill, 0.95).setOrigin(ox, 0.5).setStrokeStyle(1.2, t.line, 0.85).setDepth(depth).setInteractive({ useHandCursor: true });
+    if (sc.textures.exists('ui_lacquer')) this.tile = sc.add.tileSprite(x, y, w, h, 'ui_lacquer').setOrigin(ox, 0.5).setDepth(depth - 0.1);
+    this.bg = sc.add.rectangle(x, y, w, h, t.fill, 0.72).setOrigin(ox, 0.5).setStrokeStyle(1.2, t.line, 0.85).setDepth(depth).setInteractive({ useHandCursor: true });
     const cx = x + (0.5 - ox) * w;
     this.text = sc.add.text(cx, y, label, { fontFamily: FONT, fontSize: `${o.size ?? 14}px`, color: t.text, fontStyle: 'bold', align: 'center' }).setOrigin(0.5).setDepth(depth + 1);
-    this.bg.on('pointerover', () => this.enabled && this.bg.setFillStyle(TONE[this.tone].hover, 0.98));
-    this.bg.on('pointerout', () => this.bg.setFillStyle(TONE[this.tone].fill, 0.95));
+    this.bg.on('pointerover', () => this.enabled && this.bg.setFillStyle(TONE[this.tone].hover, 0.85));
+    this.bg.on('pointerout', () => this.bg.setFillStyle(TONE[this.tone].fill, 0.72));
     this.bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev?.stopPropagation?.();
       if (!this.enabled) return;
@@ -115,22 +181,25 @@ export class UiButton {
   setTone(tone: Tone) {
     this.tone = tone;
     const t = TONE[tone];
-    this.bg.setFillStyle(t.fill, 0.95).setStrokeStyle(1.2, t.line, 0.85);
+    this.bg.setFillStyle(t.fill, 0.72).setStrokeStyle(1.2, t.line, 0.85);
     this.text.setColor(t.text);
     return this;
   }
   setEnabled(on: boolean) {
     this.enabled = on;
     this.bg.setAlpha(on ? 1 : 0.5);
+    this.tile?.setAlpha(on ? 1 : 0.5);
     this.text.setAlpha(on ? 1 : 0.55);
     return this;
   }
   setVisible(v: boolean) {
+    this.tile?.setVisible(v);
     this.bg.setVisible(v);
     this.text.setVisible(v);
     return this;
   }
   destroy() {
+    this.tile?.destroy();
     this.bg.destroy();
     this.text.destroy();
   }

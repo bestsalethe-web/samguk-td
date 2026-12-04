@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { FONT } from '../game/entities';
-import { C, CSS, FONT_TITLE, UiButton, drawFrame, frame } from '../ui/theme';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
 import type { Telemetry } from '../game/telemetry';
 import type { Loadout } from '../types';
 import { loadSave } from '../game/save';
@@ -13,6 +13,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(params: { summary: Summary; stageId: string; loadout?: Loadout; rewards?: string[] }) {
+    ensureUiTextures(this);
     const s = params.summary as Summary & Record<string, any>;
     const W = 1280;
     this.add.rectangle(W / 2, 360, W, 720, 0x0d0b09, 0.78).setInteractive();

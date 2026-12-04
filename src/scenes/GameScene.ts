@@ -13,7 +13,7 @@ import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
 import { defaultLoadout, grantFirst, loadSave, settleWin, writeSave } from '../game/save';
-import { C, CSS, FONT_TITLE, UiButton, drawFrame, frame } from '../ui/theme';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
 
@@ -169,11 +169,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    ensureUiTextures(this);
     this.setupUnitAnims();
     this.drawMap();
     this.buildHud();
     this.setupHeroes();
-    this.rangeCircle = this.add.circle(0, 0, 10, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.5).setDepth(5).setVisible(false);
+    this.rangeCircle = this.add.circle(0, 0, 10, 0xf3e9d2, 0.1).setStrokeStyle(2, C.goldHi, 0.85).setDepth(5).setVisible(false);
     this.toastText = this.add
       .text(W / 2, HUD_H + 26, '', { fontFamily: FONT, fontSize: '17px', color: CSS.paper, fontStyle: 'bold', backgroundColor: '#1b1713e8', padding: { x: 16, y: 7 } })
       .setOrigin(0.5)
@@ -280,7 +281,7 @@ export class GameScene extends Phaser.Scene {
     this.stage.slots.forEach((s, i) => {
       // 정식 맵: 석축은 배경 그림, 빈 부지엔 인주 표식(테두리)만
       const r = painted
-        ? this.add.ellipse(s.x, s.y, 60, 40, 0xb23a2e, 0.06).setStrokeStyle(2, 0xb23a2e, 0.85).setDepth(4).setInteractive({ useHandCursor: true })
+        ? this.add.ellipse(s.x, s.y, 60, 40, 0xb23a2e, 0.06).setStrokeStyle(2, 0xb23a2e, 0.85).setDepth(4).setInteractive({ useHandCursor: true, pixelPerfect: false })
         : this.add
             .rectangle(s.x, s.y, 48, 48, 0x000000, 0.18)
             .setStrokeStyle(2, 0xe8e2c8, 0.7)
@@ -290,7 +291,17 @@ export class GameScene extends Phaser.Scene {
         ev.stopPropagation();
         this.onSlot(i);
       });
-      this.add.text(s.x + (painted ? 30 : 18), s.y + (painted ? 22 : 18), `${i + 1}`, { fontFamily: FONT, fontSize: '10px', color: painted ? '#231f1c' : '#e8e2c8' }).setOrigin(1).setDepth(4);
+      // 빈 부지 호버: 금빛 테두리 + 살짝 커짐(건설 가능 표시)
+      r.on('pointerover', () => {
+        if (this.towers[i]) return;
+        r.setStrokeStyle(3, C.goldHi, 1);
+        this.tweens.add({ targets: r, scale: 1.08, duration: 100 });
+      });
+      r.on('pointerout', () => {
+        if (this.towers[i]) return;
+        r.setStrokeStyle(2, painted ? 0xb23a2e : 0xe8e2c8, painted ? 0.85 : 0.7);
+        this.tweens.add({ targets: r, scale: 1, duration: 100 });
+      });
       this.slotGfx.push(r as Phaser.GameObjects.Shape);
     });
     // 진입로 척후 깃발은 ScoutSystem(setupSupport)
@@ -300,7 +311,8 @@ export class GameScene extends Phaser.Scene {
   private buildHud() {
     // 상단 바: 칠기 띠 + 금선. 왼쪽 인장 아이콘 수치, 가운데 사기 게이지(MoraleSystem), 오른쪽 버튼
     const g = this.add.graphics().setDepth(90);
-    g.fillGradientStyle(0x2b231b, 0x2b231b, 0x15110d, 0x15110d, 0.96).fillRect(0, 0, W, HUD_H);
+    this.add.tileSprite(0, 0, W, HUD_H, 'ui_lacquer').setOrigin(0).setDepth(89.9);
+    g.fillGradientStyle(0x3a2e22, 0x3a2e22, 0x0d0b09, 0x0d0b09, 0.55, 0.55, 0.8, 0.8).fillRect(0, 0, W, HUD_H);
     g.lineStyle(2, C.gold, 0.9).lineBetween(0, HUD_H - 1, W, HUD_H - 1);
     g.lineStyle(1, C.verm, 0.8).lineBetween(0, HUD_H - 4, W, HUD_H - 4);
     const chip = (x: number, seal: string, sealColor: number, w: number) => {
@@ -318,9 +330,9 @@ export class GameScene extends Phaser.Scene {
     const by = HUD_H / 2 - 1;
     new UiButton(this, W - 10, by, 64, 32, '나가기', () => this.endGame('quit'), { origin: 'right', tone: 'verm', size: 13 });
     new UiButton(this, W - 80, by, 48, 32, '기록', () => this.downloadLog(), { origin: 'right', size: 13 });
-    this.speedBtn = new UiButton(this, W - 134, by, 56, 32, `${this.speed}배속`, () => this.cycleSpeed(), { origin: 'right', size: 13 });
-    this.pauseBtn = new UiButton(this, W - 196, by, 72, 32, '일시정지', () => this.togglePause(), { origin: 'right', size: 13 });
-    this.autoBtn = new UiButton(this, W - 274, by, 80, 32, '스킬 수동', () => this.toggleAutoSkill(), { origin: 'right', size: 13 });
+    this.speedBtn = new UiButton(this, W - 134, by, 70, 32, `▶ ${this.speed}배속`, () => this.cycleSpeed(), { origin: 'right', size: 13 });
+    this.pauseBtn = new UiButton(this, W - 210, by, 84, 32, 'Ⅱ 일시정지', () => this.togglePause(), { origin: 'right', size: 13 });
+    this.autoBtn = new UiButton(this, W - 300, by, 80, 32, '스킬 수동', () => this.toggleAutoSkill(), { origin: 'right', size: 13 });
   }
 
   private toggleAutoSkill() {
@@ -335,7 +347,13 @@ export class GameScene extends Phaser.Scene {
     const mm = Math.floor(this.now / 60);
     const ss = Math.floor(this.now % 60);
     this.hudLives.setText(String(this.lives)).setColor(this.lives <= 5 ? CSS.verm : CSS.paper);
-    this.hudGold.setText(String(this.gold));
+    if (this.hudGold.text !== String(this.gold)) {
+      const up = Number(this.hudGold.text || 0) < this.gold;
+      this.hudGold.setText(String(this.gold)).setColor(up ? '#fff1c8' : CSS.paper);
+      this.tweens.killTweensOf(this.hudGold);
+      this.hudGold.setScale(up ? 1.12 : 0.94);
+      this.tweens.add({ targets: this.hudGold, scale: 1, duration: 220, onComplete: () => this.hudGold.setColor(CSS.paper) });
+    }
     this.hudWave.setText(`${wave}/${total}`);
     this.hudTime.setText(`${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`);
     this.scout.update();
@@ -434,13 +452,13 @@ export class GameScene extends Phaser.Scene {
   private cycleSpeed() {
     const seq = [1, 2, 4];
     this.speed = seq[(seq.indexOf(this.speed) + 1) % seq.length] ?? 1;
-    this.speedBtn.setText(`${this.speed}배속`);
+    this.speedBtn.setText(`${this.speed > 1 ? '▶▶' : '▶'} ${this.speed}배속`).setTone(this.speed > 1 ? 'gold' : 'ink');
   }
 
   private togglePause() {
     if (this.phase === 'over') return;
     this.paused = !this.paused;
-    this.pauseBtn.setText(this.paused ? '계속' : '일시정지');
+    this.pauseBtn.setText(this.paused ? '▶ 계속' : 'Ⅱ 일시정지').setTone(this.paused ? 'jade' : 'ink');
     if (this.paused) this.toast('일시정지 (스페이스: 계속)', 99999);
     else this.toastText.setVisible(false);
   }
@@ -621,7 +639,7 @@ export class GameScene extends Phaser.Scene {
       const hpR = h.present ? Math.max(0, h.hp / h.maxHp) : 0;
       c.hpBar.width = (CARD_W - 24) * hpR;
       c.hpBar.setFillStyle(hpR < 0.3 ? 0xd9563f : hpR < 0.6 ? 0xd9b04a : C.hp);
-      c.bg.setFillStyle(this.selHero === h ? 0x3a2f22 : C.ink, 0.92);
+      c.bg.setFillStyle(this.selHero === h ? 0x5a4428 : C.ink, this.selHero === h ? 0.6 : 0.5);
       const keys = ['Q', 'W'];
       for (const b of c.btns) {
         const sk = h.actives[b.skill];
@@ -695,10 +713,11 @@ export class GameScene extends Phaser.Scene {
     const pw = 400;
     const rowH = (r: Row) => (r.desc ? 48 : 36);
     const ph = 44 + rows.reduce((t, r) => t + rowH(r) + 4, 0) + 6;
-    const bg = this.add.rectangle(0, 0, pw, ph, C.ink, 0.95).setOrigin(0);
+    const tile = this.add.tileSprite(0, 0, pw, ph, 'ui_lacquer').setOrigin(0);
+    const bg = this.add.rectangle(0, 0, pw, ph, C.ink, 0.45).setOrigin(0);
     const deco = this.add.graphics();
     drawFrame(deco, 0, 0, pw, ph, C.gold);
-    items.push(bg, deco);
+    items.push(tile, bg, deco);
     items.push(this.add.text(14, 12, head, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }));
     items.push(this.add.text(pw - 14, 14, sub, { fontFamily: FONT, fontSize: '12px', color: CSS.dim }).setOrigin(1, 0));
     let y = 42;
@@ -852,6 +871,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.queue.sort((a, b) => a.t - b.t);
     this.reports.onWave(this.stage.waves[idx].spawns);
+    this.waveBanner(idx);
     this.tele.waves.push({
       wave: idx + 1,
       startT: this.now,
@@ -866,6 +886,24 @@ export class GameScene extends Phaser.Scene {
       towerDamage: 0,
       heroDamage: 0,
     });
+  }
+
+  /** 웨이브 시작 띠: 화면 위쪽에 먹 띠 + 「第N波」 */
+  private waveBanner(idx: number) {
+    const total = this.stage.waves.length;
+    const last = idx === total - 1;
+    const y = HUD_H + 70;
+    const band = this.add.rectangle(W / 2, y, 520, 54, 0x14110d, 0.82).setStrokeStyle(1, C.gold, 0.8).setDepth(97);
+    const NUM = '一二三四五六七八九十';
+    const han = idx < 10 ? NUM[idx] : String(idx + 1);
+    const t1 = this.add.text(W / 2 - 110, y, `第${han}波`, { fontFamily: FONT_TITLE, fontSize: '28px', color: last ? CSS.verm : CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setDepth(98);
+    const t2 = this.add.text(W / 2 + 60, y, last ? `마지막 웨이브 ${idx + 1}/${total}` : `웨이브 ${idx + 1}/${total} 진격`, { fontFamily: FONT, fontSize: '18px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(98);
+    const all = [band, t1, t2];
+    for (const o of all) o.setAlpha(0);
+    band.setScale(0.6, 1);
+    this.tweens.add({ targets: all, alpha: 1, duration: 180 });
+    this.tweens.add({ targets: band, scaleX: 1, duration: 220, ease: 'Quad.Out' });
+    this.tweens.add({ targets: all, alpha: 0, delay: 1500, duration: 400, onComplete: () => all.forEach((o) => o.destroy()) });
   }
 
   private spawn(key: string, pathIdx: number) {
@@ -1545,8 +1583,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private floatText(p: Pt, s: string, color: string) {
-    const t = this.add.text(p.x, p.y - 14, s, { fontFamily: FONT, fontSize: '13px', color, fontStyle: 'bold' }).setOrigin(0.5).setDepth(60);
-    this.tweens.add({ targets: t, y: p.y - 40, alpha: 0, duration: 800, onComplete: () => t.destroy() });
+    const t = this.add.text(p.x, p.y - 14, s, { fontFamily: FONT, fontSize: '14px', color, fontStyle: 'bold', stroke: '#14110d', strokeThickness: 4 }).setOrigin(0.5).setDepth(60).setScale(0.6);
+    this.tweens.add({ targets: t, scale: 1, duration: 140, ease: 'Back.Out' });
+    this.tweens.add({ targets: t, y: p.y - 44, alpha: 0, delay: 250, duration: 750, ease: 'Quad.In', onComplete: () => t.destroy() });
   }
 
   private cleanup() {

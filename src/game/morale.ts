@@ -232,7 +232,7 @@ export class MoraleSystem {
     this.shown = waves;
     const sc = this.ctx.scene;
     const AREA_X0 = 492;
-    const AREA_W = 420;
+    const AREA_W = 396;
     const GAP = 12;
     const n = Math.max(1, waves.length);
     const BW = Math.min(220, (AREA_W - GAP * (n - 1)) / n);

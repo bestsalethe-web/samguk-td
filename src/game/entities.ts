@@ -154,12 +154,12 @@ export class Enemy {
       top = -r - 7;
     }
     this.barW = Math.min(44, r * 2 + 6);
-    const barBg = scene.add.rectangle(0, top, this.barW, 4, 0x000000, 0.6);
-    this.hpBar = scene.add.rectangle(-this.barW / 2, top, this.barW, 4, 0x6fdc6f).setOrigin(0, 0.5);
+    const barBg = scene.add.rectangle(0, top, this.barW + 2, 6, 0x14110d, 0.85).setStrokeStyle(1, leader || boss ? 0xe8c872 : 0x14110d, leader || boss ? 0.9 : 0.6);
+    this.hpBar = scene.add.rectangle(-this.barW / 2, top, this.barW, 4, 0x8fcf6a).setOrigin(0, 0.5);
     parts.push(barBg, this.hpBar);
     if (leader || (boss && this.sprite)) {
       const tag = scene.add
-        .text(0, top - 14, `${leader ? '적장' : '대현량사'} ${def.name}`, { fontFamily: FONT, fontSize: '13px', color: '#fff4d0', fontStyle: 'bold', backgroundColor: '#8a1f1acc', padding: { x: 5, y: 2 } })
+        .text(0, top - 14, `${leader ? '적장' : '대현량사'} ${def.name}`, { fontFamily: FONT, fontSize: '12px', color: boss ? '#fff4d0' : '#e8c872', fontStyle: 'bold', backgroundColor: boss ? '#8a1f1ae8' : '#1b1713e8', padding: { x: 6, y: 2 } })
         .setOrigin(0.5);
       parts.push(tag);
     }
@@ -219,7 +219,7 @@ export class Enemy {
     this.hp -= dealt;
     if (this.firstHitT == null) this.firstHitT = now;
     this.hpBar.width = this.barW * Math.max(0, this.hp / this.maxHp);
-    this.hpBar.fillColor = this.hp / this.maxHp > 0.5 ? 0x6fdc6f : this.hp / this.maxHp > 0.25 ? 0xe0c04a : 0xe05a4a;
+    this.hpBar.fillColor = this.hp / this.maxHp > 0.5 ? 0x8fcf6a : this.hp / this.maxHp > 0.25 ? 0xd9b04a : 0xd9563f;
     if (this.hp <= 0) this.alive = false;
     return dealt;
   }
@@ -326,8 +326,8 @@ export class Soldier implements Blocker {
     } else {
       parts.push(scene.add.rectangle(0, 0, 12, 12, 0x4a8fd9).setStrokeStyle(2, 0x1b2b44));
     }
-    const barBg = scene.add.rectangle(0, top, 16, 3, 0x000000, 0.6);
-    this.hpBar = scene.add.rectangle(-8, top, 16, 3, 0x7fd0ff).setOrigin(0, 0.5);
+    const barBg = scene.add.rectangle(0, top, 18, 5, 0x14110d, 0.85).setStrokeStyle(1, 0x14110d, 0.6);
+    this.hpBar = scene.add.rectangle(-8, top, 16, 3, 0x7fc8e8).setOrigin(0, 0.5);
     parts.push(barBg, this.hpBar);
     this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(19);
     this.applyStats();
