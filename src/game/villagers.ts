@@ -42,33 +42,45 @@ interface Motion {
   restFrame: 0 | 1;
   /** 상시 효과(대장간 연기, 배 물결) */
   ambient?: { fx: 'smoke' | 'ripple'; at: [number, number]; every: number };
-  walk?: number; // 쟁기질: 고랑 왕복 거리(px)
+  walk?: number; // 고랑 왕복 거리(px) — 현재 미사용
+  heave?: number; // 제자리 들썩임(px): 쟁기질은 자리를 지키고 소·쟁기가 들썩임
   bob?: number; // 배: 물 위 흔들림
   squash?: number; // 내리칠 때 눌림 정도
 }
 
 const M: Record<VillagerKind, Motion> = {
-  farmer: { wind: 560, hit: 260, burst: [3, 7], rest: [1800, 4200], fx: 'dust', at: [22, -24], restFrame: 1, squash: 0.04 },
-  smith: { wind: 300, hit: 170, burst: [4, 9], rest: [1500, 3500], fx: 'sparks', at: [-8, -42], restFrame: 0, squash: 0.035, ambient: { fx: 'smoke', at: [20, -40], every: 520 } },
-  woodcutter: { wind: 820, hit: 360, burst: [2, 5], rest: [2200, 4800], fx: 'chips', at: [5, -45], restFrame: 1, squash: 0.05 },
-  washer: { wind: 380, hit: 220, burst: [4, 8], rest: [1600, 3800], fx: 'splash', at: [-6, -18], restFrame: 1, squash: 0.03 },
-  well: { wind: 1100, hit: 1000, burst: [2, 4], rest: [2500, 5000], fx: 'drip', at: [3, -32], restFrame: 1 },
+  farmer: { wind: 1100, hit: 600, burst: [3, 7], rest: [1800, 4200], fx: 'dust', at: [22, -24], restFrame: 1, squash: 0.04 },
+  smith: { wind: 650, hit: 420, burst: [4, 9], rest: [1500, 3500], fx: 'sparks', at: [-8, -42], restFrame: 0, squash: 0.035, ambient: { fx: 'smoke', at: [20, -40], every: 520 } },
+  woodcutter: { wind: 1400, hit: 700, burst: [2, 5], rest: [2200, 4800], fx: 'chips', at: [5, -45], restFrame: 1, squash: 0.05 },
+  washer: { wind: 800, hit: 520, burst: [4, 8], rest: [1600, 3800], fx: 'splash', at: [-6, -18], restFrame: 1, squash: 0.03 },
+  well: { wind: 1600, hit: 1500, burst: [2, 4], rest: [2500, 5000], fx: 'drip', at: [3, -32], restFrame: 1 },
   fisher: { wind: 1400, hit: 2600, burst: [1, 2], rest: [3000, 6000], fx: 'splash', at: [17, -25], restFrame: 1, bob: 1.6, ambient: { fx: 'ripple', at: [-13, -18], every: 1300 } },
-  cowshed: { wind: 900, hit: 800, burst: [2, 4], rest: [2500, 5000], fx: 'hay', at: [20, -30], restFrame: 0 },
-  plough: { wind: 430, hit: 430, burst: [6, 12], rest: [1500, 3000], fx: 'dust', at: [26, -36], restFrame: 0, walk: 46 },
-  chickens: { wind: 900, hit: 700, burst: [2, 5], rest: [1500, 3500], fx: 'grain', at: [-17, -40], restFrame: 1 },
+  cowshed: { wind: 1300, hit: 1200, burst: [2, 4], rest: [2500, 5000], fx: 'hay', at: [20, -30], restFrame: 0 },
+  plough: { wind: 700, hit: 700, burst: [6, 12], rest: [1500, 3000], fx: 'dust', at: [26, -36], restFrame: 0, heave: 1.6 },
+  chickens: { wind: 1300, hit: 1000, burst: [2, 5], rest: [1500, 3500], fx: 'grain', at: [-17, -40], restFrame: 1 },
 };
 
 const VKINDS = Object.keys(M) as VillagerKind[];
 const DISPLAY = 0.65; // 저장본(원본의 1/2) 표시 배율 — 병사(약 50px)보다 조금 작게
 const DEPTH_FX = 0.9;
+const WALK_H = 46; // 걷는 주민 화면 키(px)
+const WALK_PARTS: Record<WalkerKind, string[]> = {
+  porter: ['body', 'near', 'far', 'basketL', 'basketR'],
+  carrier: ['body', 'near', 'far'],
+};
+interface RigPart { w: number; h: number; ox: number; oy: number; poleL?: [number, number]; poleR?: [number, number] }
+interface Rig { body: RigPart; near: RigPart; far: RigPart; basketL?: RigPart; basketR?: RigPart }
 const rnd = Phaser.Math.FloatBetween;
 const rint = Phaser.Math.Between;
 
 export function preloadVillagers(scene: Phaser.Scene, defs: VillagerDef[] | undefined, walkers?: WalkerDef[]) {
   const need = new Set((defs ?? []).map((d) => d.kind));
   for (const k of VKINDS) if (need.has(k) && !scene.textures.exists(`vil_${k}`)) scene.load.image(`vil_${k}`, `sprites/villagers/${k}.png`);
-  for (const k of new Set((walkers ?? []).map((w) => w.kind))) if (!scene.textures.exists(`vilw_${k}`)) scene.load.image(`vilw_${k}`, `sprites/villagers/walk_${k}.png`);
+  const wk = new Set((walkers ?? []).map((w) => w.kind));
+  if (wk.size && !scene.cache.json.exists('vilw2')) scene.load.json('vilw2', 'sprites/villagers/walk2.json');
+  for (const k of wk)
+    for (const part of WALK_PARTS[k])
+      if (!scene.textures.exists(`vilw2_${k}_${part}`)) scene.load.image(`vilw2_${k}_${part}`, `sprites/villagers/walk2_${k}_${part}.png`);
   if (need.has('chickens') && !scene.textures.exists('vil_hen')) scene.load.image('vil_hen', 'sprites/villagers/hen.png');
 }
 
@@ -105,7 +117,7 @@ export class Villagers {
     fxTextures(scene);
     this.makeEmitters();
     for (const d of defs ?? []) if (scene.textures.exists(`vil_${d.kind}`)) this.worker(d);
-    for (const w of walkers ?? []) if (scene.textures.exists(`vilw_${w.kind}`)) this.walker(w);
+    for (const w of walkers ?? []) if (scene.textures.exists(`vilw2_${w.kind}_body`)) this.walker(w);
   }
 
   private makeEmitters() {
@@ -145,7 +157,7 @@ export class Villagers {
     const s = DISPLAY * (d.scale ?? 1);
     const img = sc.add.image(d.x, d.y, `vil_${d.kind}`, `f${m.restFrame}`).setOrigin(0.5, 1).setScale(s).setFlipX(!!d.flip).setDepth(0.5 + d.y / 10000);
     this.objs.push(img);
-    const tempo = rnd(0.82, 1.2); // 주민마다 손 빠르기
+    const tempo = rnd(0.9, 1.15); // 주민마다 손 빠르기(사용자 피드백 12-04: 전체적으로 느리게)
     const at = (p: [number, number]) => ({ x: img.x + p[0] * s * (img.flipX ? -1 : 1), y: img.y + p[1] * s });
 
     // 쉬는 동안 숨쉬기(살짝 부풀었다 줄어듦)
@@ -157,10 +169,12 @@ export class Villagers {
       if (strikes <= 0) return rest();
       // 준비 자세(들어 올림) — 매번 길이를 조금씩 다르게
       img.setFrame('f0');
+      if (m.heave) sc.tweens.add({ targets: img, y: d.y - m.heave, duration: m.wind * tempo * 0.5, ease: 'Sine.easeOut' });
       if (m.squash) sc.tweens.add({ targets: img, scaleY: s * (1 + m.squash * 0.5), duration: m.wind * tempo * 0.6, ease: 'Sine.easeOut' });
       sc.time.delayedCall(m.wind * tempo * rnd(0.85, 1.2), () => {
         if (!img.active) return;
         img.setFrame('f1');
+        if (m.heave) sc.tweens.add({ targets: img, y: { from: d.y - m.heave, to: d.y }, angle: { from: rnd(-1.2, 1.2), to: 0 }, duration: m.hit * tempo * 0.9, ease: 'Bounce.easeOut' });
         if (m.squash) sc.tweens.add({ targets: img, scaleY: { from: s * (1 - m.squash), to: s }, scaleX: { from: s * (1 + m.squash * 0.6), to: s }, duration: 160, ease: 'Back.easeOut' });
         const p = at(m.at);
         this.puff(m.fx, p.x + rnd(-2, 2), p.y + rnd(-2, 2));
@@ -251,57 +265,123 @@ export class Villagers {
     sc.time.delayedCall(rint(0, 1500), wander);
   }
 
-  /** 걷는 주민: 경로를 따라 걸음 4프레임, 가끔 멈추고 끝에서 쉬었다 돌아섬 */
+  /** 걷는 주민: 몸통·앞다리·뒷다리를 따로 둔 관절 인형. 다리는 엉덩이 축으로 반대 위상 흔들림, 몸은 디딤에 맞춰 오르내림 */
   private walker(w: WalkerDef) {
     const sc = this.scene;
-    const key = `vilw_${w.kind}`;
-    frames(sc, key, 4);
+    const P = sc.cache.json.get('vilw2')?.[w.kind] as Rig | undefined;
+    if (!P) return;
+    const k = (part: string) => `vilw2_${w.kind}_${part}`;
+    const legH = P.near.h;
+    const s = WALK_H / (P.body.oy + legH); // 전체 키를 WALK_H로 맞춤
     const pts = w.path.map(([x, y]) => new Phaser.Math.Vector2(x, y));
-    const img = sc.add.image(pts[0].x, pts[0].y, key, 'f0').setOrigin(0.5, 1).setScale(DISPLAY).setDepth(0.5 + pts[0].y / 10000);
-    this.objs.push(img);
-    const speed = (w.speed ?? 20) * rnd(0.85, 1.15); // px/초
-    let f = 0;
-    let stepT = 0;
+    const c = sc.add.container(pts[0].x, pts[0].y).setDepth(0.5 + pts[0].y / 10000);
+    this.objs.push(c);
+    const leg = (part: 'near' | 'far', tint: number) =>
+      sc.add.image(0, 0, k(part)).setOrigin(P[part].ox / P[part].w, 0).setTint(tint);
+    const far = leg('far', 0xc8c8c8); // 뒷다리는 조금 어둡게
+    const near = leg('near', 0xffffff);
+    const body = sc.add.image(0, 0, k('body')).setOrigin(P.body.ox / P.body.w, P.body.oy / P.body.h);
+    const rope = sc.add.graphics();
+    const parts: Phaser.GameObjects.GameObject[] = [far, near, rope, body];
+    let bL: Phaser.GameObjects.Image | undefined;
+    let bR: Phaser.GameObjects.Image | undefined;
+    if (P.basketL && P.basketR && P.body.poleL && P.body.poleR) {
+      bL = sc.add.image(0, 0, k('basketL')).setOrigin(P.basketL.ox / P.basketL.w, 0);
+      bR = sc.add.image(0, 0, k('basketR')).setOrigin(P.basketR.ox / P.basketR.w, 0);
+      parts.push(bL, bR);
+    }
+    c.add(parts);
+    c.setScale(s);
+
+    const A = 0.36; // 다리 최대 각(라디안)
+    const stride = 2 * legH * Math.sin(A) * s; // 한 걸음 보폭(화면 px)
+    const speed = (w.speed ?? 20) * rnd(0.85, 1.15);
+    let phase = 0;
+    let amp = 0; // 멈출 때 다리를 모으도록 0~1
+    let sway = 0;
+    let swayV = 0;
     let i = 0;
     let dir = 1;
+    let face = 1;
     let pause = rnd(0, 2000);
+    const ROPE = 9;
+
+    const pose = () => {
+      const th = A * amp * Math.sin(phase);
+      near.setRotation(th);
+      far.setRotation(-th);
+      // 다리가 벌어지면 엉덩이가 내려가 발이 땅에 붙음 + 지나가는 자세에서 살짝 솟음
+      const hipY = -legH * Math.cos(th) - 0.8 * amp * Math.abs(Math.cos(phase));
+      near.setPosition(0, hipY);
+      far.setPosition(-1.5, hipY);
+      body.setPosition(0, hipY + 0.6).setRotation(0.05 * amp + 0.02 * amp * Math.sin(phase * 2));
+      if (bL && bR && P.body.poleL && P.body.poleR) {
+        const rot = body.rotation;
+        const end = (pp: [number, number]) => {
+          const lx = pp[0] - P.body.ox;
+          const ly = pp[1] - P.body.oy;
+          return [body.x + lx * Math.cos(rot) - ly * Math.sin(rot), body.y + lx * Math.sin(rot) + ly * Math.cos(rot)];
+        };
+        const [lx, ly] = end(P.body.poleL);
+        const [rx, ry] = end(P.body.poleR);
+        const hang = (img: Phaser.GameObjects.Image, x: number, y: number, a: number) => {
+          img.setPosition(x - Math.sin(a) * ROPE, y + Math.cos(a) * ROPE).setRotation(a);
+          return [img.x, img.y];
+        };
+        const [ax, ay] = hang(bL, lx, ly, sway);
+        const [bx, by] = hang(bR, rx, ry, sway * 0.9);
+        rope.clear().lineStyle(1.2 / s, 0x3a2c1e, 0.9);
+        for (const [x0, y0, x1, y1] of [[lx, ly, ax, ay], [rx, ry, bx, by]]) {
+          rope.lineBetween(x0, y0, x1 - 3, y1 + 1);
+          rope.lineBetween(x0, y0, x1 + 3, y1 + 1);
+        }
+      }
+    };
+    pose();
+
     const ev = sc.time.addEvent({
       delay: 33,
       loop: true,
       callback: () => {
-        if (!img.active) return ev.remove();
+        if (!c.active) return ev.remove();
         const dt = 33;
+        let moved = 0;
         if (pause > 0) {
           pause -= dt;
-          img.setFrame('f0');
-          return;
-        }
-        const target = pts[i + dir];
-        if (!target) {
-          dir = -dir;
-          pause = rnd(1500, 4000);
-          return;
-        }
-        const dx = target.x - img.x;
-        const dy = target.y - img.y;
-        const dist = Math.hypot(dx, dy);
-        const step = (speed * dt) / 1000;
-        if (dist <= step) {
-          img.setPosition(target.x, target.y);
-          i += dir;
-          if (Math.random() < 0.15) pause = rnd(600, 1800); // 가끔 멈춰 섬
+          amp = Math.max(0, amp - dt / 250);
         } else {
-          img.x += (dx / dist) * step;
-          img.y += (dy / dist) * step;
+          const target = pts[i + dir];
+          if (!target) {
+            dir = -dir;
+            pause = rnd(1500, 4000);
+          } else {
+            const dx = target.x - c.x;
+            const dy = target.y - c.y;
+            const dist = Math.hypot(dx, dy);
+            const step = (speed * dt) / 1000;
+            if (dist <= step) {
+              c.setPosition(target.x, target.y);
+              moved = dist;
+              i += dir;
+              if (Math.random() < 0.15) pause = rnd(600, 1800); // 가끔 멈춰 섬
+            } else {
+              c.x += (dx / dist) * step;
+              c.y += (dy / dist) * step;
+              moved = step;
+            }
+            if (Math.abs(dx) > 0.5) face = dx < 0 ? -1 : 1;
+            amp = Math.min(1, amp + dt / 250);
+          }
         }
-        if (Math.abs(dx) > 0.5) img.setFlipX(dx < 0);
-        img.setDepth(0.5 + img.y / 10000);
-        stepT += dt;
-        if (stepT > 1000 / Math.max(5, speed / 3.2)) {
-          stepT = 0;
-          f = (f + 1) % 4;
-          img.setFrame(`f${f}`);
-        }
+        phase += (moved / (2 * stride)) * Math.PI * 2;
+        if (amp === 0) phase = 0;
+        // 바구니 진자: 걸음의 상하·전후 흔들림이 힘으로 들어감
+        swayV += (-sway * 0.02 + (moved > 0 ? 0.004 * Math.cos(phase * 2) : 0)) * (dt / 16);
+        swayV *= 0.96;
+        sway += swayV * (dt / 16);
+        c.setScale(s * face, s);
+        c.setDepth(0.5 + c.y / 10000);
+        pose();
       },
     });
   }

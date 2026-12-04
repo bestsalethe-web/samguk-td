@@ -228,7 +228,121 @@ def hen():
     print('hen', im.size)
 
 
+# ── 걷는 주민(관절식): Gemini 부품 시트(walk_parts_raw.png, 2행×3열: 윗몸 / 가까운 다리 / 먼 다리) ──
+# 프레임 그림 대신 부품을 게임에서 엉덩이 관절로 돌려 걸음을 만든다 → 프레임 간 모양이 어긋나지 않음
+PARTS = {
+    'porter': {'row': 0, 'tint_far': False},
+    'carrier': {'row': 1, 'tint_far': False, 'hip': (9.5, 35)},  # 물통이 손과 붙어 자동 엉덩이 검출이 물통 바닥을 잡음 → 저장본 px로 지정
+}
+PART_SCALE = 0.16  # 원본 → 저장(게임에서 0.5배로 표시: 인물 키 약 44px)
+
+
+def big_parts(cell, min_area=600):
+    """글자 표시((A) 등)·잡티를 빼고 큰 덩어리만 남김"""
+    return despeckle(cell, min_area)
+
+
+def components(alpha, thr=60):
+    """불투명 덩어리 목록(각 덩어리: (ys, xs))"""
+    m = alpha > thr
+    H, W = m.shape
+    seen = np.zeros_like(m)
+    out = []
+    for y0 in range(H):
+        for x0 in np.where(m[y0] & ~seen[y0])[0]:
+            stack, ys, xs = [(y0, x0)], [], []
+            seen[y0, x0] = True
+            while stack:
+                y, x = stack.pop()
+                ys.append(y)
+                xs.append(x)
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < H and 0 <= nx < W and m[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            out.append((np.array(ys), np.array(xs)))
+    return out
+
+
+def save_part(arr, name, origin):
+    """arr를 잘라 저장. origin(원본 좌표의 기준점)을 저장본 좌표로 돌려줌"""
+    ys, xs = np.where(arr[..., 3] > 60)
+    y0, x0 = ys.min(), xs.min()
+    crop = arr[y0:ys.max() + 1, x0:xs.max() + 1]
+    pim = Image.fromarray(np.ascontiguousarray(crop), 'RGBA')
+    pim = pim.resize((max(1, round(pim.width * PART_SCALE)), max(1, round(pim.height * PART_SCALE))), Image.LANCZOS)
+    pim.save(os.path.join(OUT, name), optimize=True)
+    return {'w': pim.width, 'h': pim.height, 'ox': round((origin[0] - x0) * PART_SCALE, 1), 'oy': round((origin[1] - y0) * PART_SCALE, 1)}
+
+
+def part_rows():
+    """부품마다 PNG와 기준점(walk2.json, 저장본 px): body.ox/oy = 엉덩이, leg.ox/oy = 다리 위끝 가운데(관절),
+    basket.ox/oy = 바구니 끈이 모이는 윗점, body.poleL/poleR = 멜대 양끝(끈 매는 곳)"""
+    import json
+    path = os.path.join(SRC, 'walk_parts_raw.png')
+    if not os.path.exists(path):
+        return
+    im = Image.open(path).convert('RGB')
+    ImageDraw.Draw(im).ellipse((1256 - 26, 648 - 26, 1256 + 26, 648 + 26), fill=(255, 0, 255))  # 워터마크
+    a = np.array(im)
+    rgb, al = key_magenta(a)
+    al = np.where(al < 40, 0, al).astype(np.uint8)
+    c3 = rgb.astype(int)
+    m = np.clip(np.minimum(c3[..., 0], c3[..., 2]) - c3[..., 1] - 10, 0, None)
+    c3[..., 0] -= m
+    c3[..., 2] -= m
+    img = np.dstack([c3.clip(0, 255).astype(np.uint8), al])
+    H, W = al.shape
+    bx = [0, 0.43, 0.71, 1.0]  # 윗몸 / 가까운 다리 / 먼 다리 칸 경계
+    meta = {}
+    for nm, spec in PARTS.items():
+        r = spec['row']
+        parts = {}
+        for ci, part in enumerate(('body', 'near', 'far')):
+            cell = img[H * r // 2:H * (r + 1) // 2, int(W * bx[ci]):int(W * bx[ci + 1])].copy()
+            comps = [c for c in components(cell[..., 3]) if len(c[0]) >= 600]  # 글자 표시·잡티 제외
+            keep = np.zeros(cell.shape[:2], bool)
+            for ys, xs in comps:
+                keep[ys, xs] = True
+            cell[~keep, 3] = 0
+            if part != 'body':
+                ys, xs = np.where(keep)
+                top = ys.min()
+                tx = xs[ys < top + 6].mean()
+                parts[part] = save_part(cell, f'walk2_{nm}_{part}.png', (tx, top))
+                continue
+            # 윗몸: 가장 큰 덩어리 = 몸통(+멜대), 나머지 큰 덩어리 = 바구니
+            comps.sort(key=lambda c: -len(c[0]))
+            torso = comps[0]
+            body = np.zeros_like(cell)
+            body[torso[0], torso[1]] = cell[torso[0], torso[1]]
+            # 엉덩이: 몸통 가운데 열들의 맨 아래(윗옷 아랫단)
+            ys, xs = torso
+            cx = np.median(xs[ys > np.percentile(ys, 60)])
+            hem = ys[np.abs(xs - cx) < 25].max()
+            info = save_part(body, f'walk2_{nm}_body.png', (cx, hem - 12))
+            if nm == 'porter':
+                # 멜대 양끝: 몸통 덩어리의 가장 왼쪽·오른쪽 점
+                li, ri = xs.argmin(), xs.argmax()
+                bys, bxs = np.where(body[..., 3] > 60)
+                y0, x0 = bys.min(), bxs.min()
+                info['poleL'] = [round((xs[li] - x0) * PART_SCALE, 1), round((ys[li] - y0) * PART_SCALE, 1)]
+                info['poleR'] = [round((xs[ri] - x0) * PART_SCALE, 1), round((ys[ri] - y0) * PART_SCALE, 1)]
+                baskets = sorted(comps[1:3], key=lambda c: c[1].mean())
+                for side, (bys2, bxs2) in zip(('L', 'R'), baskets):
+                    bk = np.zeros_like(cell)
+                    bk[bys2, bxs2] = cell[bys2, bxs2]
+                    parts[f'basket{side}'] = save_part(bk, f'walk2_{nm}_basket{side}.png', (bxs2.mean(), bys2.min()))
+            if spec.get('hip'):
+                info['ox'], info['oy'] = spec['hip']
+            parts['body'] = info
+        meta[nm] = parts
+        print('walk2', nm, parts)
+    with open(os.path.join(OUT, 'walk2.json'), 'w') as f:
+        json.dump(meta, f)
+
 if __name__ == '__main__':
     main()
     walk_strips()
     hen()
+    part_rows()
