@@ -4,7 +4,7 @@ import { C, CSS, FONT, FONT_TITLE, UiButton, drawFrame, frame } from './theme';
 import { Modal } from './modal';
 import { DIFF_IDS, DIFF_SEAL, DIFF_TAG, currentDiff, diffLines } from '../game/difficulty';
 import { loadSave, resetSave, writeSave, type DifficultyId } from '../game/save';
-import { setVolumeStep, sfx, volumeStep } from '../game/audio';
+import { setSoundOn, setVolumeStep, sfx, soundOn, volumeStep } from '../game/audio';
 
 const W = 1280;
 const H = 720;
@@ -137,18 +137,29 @@ function volumeControl(sc: Phaser.Scene, right: number, y: number, kind: 'bgm' |
   const label = sc.add.text(right, y, '', { fontFamily: FONT_TITLE, fontSize: '18px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(5);
   const paint = () => {
     const v = volumeStep(kind);
+    const live = soundOn(kind);
     segs.forEach((r, i) => {
       const on = i < v;
       r.setFillStyle(on ? (i >= 7 ? C.goldHi : C.gold) : C.ink3, on ? 1 : 0.9).setStrokeStyle(1, on ? C.goldHi : C.gold, on ? 0.9 : 0.35);
+      r.setAlpha(live ? 1 : 0.35); // 꺼짐: 단계는 보존하고 흐리게
     });
     label.setText(v === 0 ? '끔' : String(v));
-    label.setColor(v === 0 ? CSS.mute : CSS.gold);
+    label.setColor(v === 0 || !live ? CSS.mute : CSS.gold);
+    toggle.setText(live ? '켜짐' : '꺼짐');
+    toggle.setTone(live ? 'jade' : 'ink');
   };
   const set = (v: number) => {
     setVolumeStep(kind, v);
+    if (!soundOn(kind)) setSoundOn(kind, true); // 꺼진 상태에서 음량을 만지면 다시 켬
     paint();
     if (kind === 'sfx') sfx(sc, 'ui_click', { rate: 1 });
   };
+  // [켜짐/꺼짐] — 음량 막대 왼쪽
+  const toggle = new UiButton(sc, x0 - 48, y, 64, 32, '', () => {
+    setSoundOn(kind, !soundOn(kind));
+    paint();
+    if (kind === 'sfx') sfx(sc, 'ui_click', { rate: 1 });
+  }, { origin: 'right', size: 13, depth: 5 });
   new UiButton(sc, x0 - 6, y, 34, 32, '−', () => set(volumeStep(kind) - 1), { origin: 'right', size: 18, depth: 5 });
   for (let i = 0; i < N; i++) {
     const h = 12 + i * 1.6; // 오른쪽으로 갈수록 높아지는 계단형
@@ -200,8 +211,8 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
         rebuild();
       }, { origin: 'right', size: 14, depth: 5, tone: on ? 'gold' : 'ink' });
     });
-    volumeControl(sc, px + PW - 40, row(1, '배경음악', '타이틀·지도·전투·일기토 음악'), 'bgm');
-    volumeControl(sc, px + PW - 40, row(2, '효과음', '공격·스킬·일기토·버튼 소리'), 'sfx');
+    volumeControl(sc, px + PW - 40, row(1, '배경음악', '타이틀·전투·일기토 음악'), 'bgm');
+    volumeControl(sc, px + PW - 40, row(2, '효과음', '공격·스킬·버튼 소리'), 'sfx');
     const y1 = row(3, '적 정보 카드', '처음 만난 적의 정보 카드를 전투 중에 띄웁니다');
     new UiButton(sc, px + PW - 40, y1, 120, 36, sv.settings.reportCards ? '켜짐' : '꺼짐', () => {
       sv.settings.reportCards = !sv.settings.reportCards;
