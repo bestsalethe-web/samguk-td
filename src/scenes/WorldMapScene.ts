@@ -10,6 +10,7 @@ import { devUnlock, loadSave } from '../game/save';
 import { currentDiff, diffDef } from '../game/difficulty';
 import { deployHeroes, leadDeploy, restBrothers } from '../game/deploy';
 import { tl } from '../i18n';
+import { codexCount } from './CodexScene';
 
 const W = 1280;
 const H = 720;
@@ -400,9 +401,9 @@ export class WorldMapScene extends Phaser.Scene {
     const stars = CHAPTERS[0].nodes.reduce((a, n) => a + (sv.stars[n.id] ?? 0), 0);
     this.add.text(340, TOP / 2, tl('1장 도원결의  {0}/3 승리 · ★ {1}/9 · 병장기 {2}', [cleared, stars, sv.armament]), { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(21);
     const d = diffDef(this.gd, currentDiff());
-    const keys = Object.keys(this.gd.enemies).filter((k) => this.gd.enemies[k].report);
     new UiButton(this, W - 18, TOP / 2, 74, 36, tl('설정'), () => openSettings(this, this.gd, { onChange: () => this.scene.restart(), onReset: () => this.scene.restart() }), { origin: 'right', size: 14, depth: 21 });
-    new UiButton(this, W - 100, TOP / 2, 128, 36, tl('圖鑑 도감 {0}/{1}', [keys.filter((k) => sv.codex[k]).length, keys.length]), () => this.go('codex'), { origin: 'right', size: 14, depth: 21 });
+    const cc = codexCount(this.gd); // 적 + 장비
+    new UiButton(this, W - 100, TOP / 2, 128, 36, tl('圖鑑 도감 {0}/{1}', [cc.got, cc.all]), () => this.go('codex', { from: 'menu' }), { origin: 'right', size: 14, depth: 21 });
     new UiButton(this, W - 236, TOP / 2, 150, 36, tl('난이도: {0}', [d.name]), () =>
       openDifficulty(this, this.gd, { mode: 'change', onPick: () => this.scene.restart() }), { origin: 'right', size: 14, depth: 21, tone: currentDiff() === 'normal' ? 'ink' : currentDiff() === 'hard' ? 'verm' : 'jade' });
   }

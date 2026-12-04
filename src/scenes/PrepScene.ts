@@ -433,7 +433,7 @@ export class PrepScene extends Phaser.Scene {
     const lootOn = Object.keys(heroLoot(gd, id)).length;
     this.B(x + w - 16 - 128, y + 44, 128, 30, `戰利品 ${lootOn}/${lootN}`, () => {
       const aId = this.lo.armor[id];
-      openLoot(this, gd, id, { armorTaken: aId ? gd.gear.armors[aId]?.name ?? null : null, onChange: () => this.render() });
+      openLoot(this, gd, id, { armorTaken: aId ? gd.gear.armors[aId]?.name ?? null : null, onChange: () => this.render(), onCodex: () => this.scene.start('codex', { tab: 'gear', from: 'prep', fromData: { stageId: this.stage.id, loadout: this.lo } }) });
     }, { tone: lootOn ? 'gold' : 'ink', size: 13, on: lootN > 0 });
     // 능력치 2×2
     const stats: [string, string, string?][] = [
@@ -495,7 +495,7 @@ export class PrepScene extends Phaser.Scene {
     fitText(this.T(x + 26 + tIc, ty + 19, tNote, 11, tr ? CSS.jade : CSS.dim), w - 16 - 104 - 26 - tIc - 8);
     this.B(x + w - 16 - 104, ty + 5, 96, 26, tl('전리품'), () => {
       const aId = this.lo.armor[id];
-      openLoot(this, gd, id, { armorTaken: aId ? gd.gear.armors[aId]?.name ?? null : null, onChange: () => this.render() });
+      openLoot(this, gd, id, { armorTaken: aId ? gd.gear.armors[aId]?.name ?? null : null, onChange: () => this.render(), onCodex: () => this.scene.start('codex', { tab: 'gear', from: 'prep', fromData: { stageId: this.stage.id, loadout: this.lo } }) });
     }, { tone: tr ? 'gold' : 'ink', size: 12, on: lootN > 0 });
     // 출전 버튼
     const ld = leadDeploy(gd, st);

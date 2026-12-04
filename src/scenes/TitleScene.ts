@@ -198,7 +198,7 @@ export class TitleScene extends Phaser.Scene {
         openLanguage(this);
         return;
       case 'codex':
-        return this.go('codex');
+        return this.go('codex', { from: 'title' });
       case 'credits':
         openCredits(this);
         return;
