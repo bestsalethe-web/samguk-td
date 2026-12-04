@@ -53,9 +53,25 @@ export class Enemy {
   bleedSrc: DamageSource | null = null;
   /** 군사부 피격: 술법저항 감소(%p, 가장 큰 값 1개만) */
   mrShred = 0;
+  // 사기(기획안 3-5)
+  fleeing = false;
+  routRolled = false;
+  moraleSpeed = 1;
+  moraleAtk = 1;
+  /** 북잡이 이속 오라 배율(매 틱 갱신) */
+  auraSpeed = 1;
+  /** 장보 오라: 받는 피해 감소(매 틱 갱신) */
+  dmgReduce = 0;
+  /** 일기토 패배 후 공격 증가 남은 시간 */
+  atkBuffT = 0;
+  atkBuffPct = 0;
+  /** 일기토로 처치(사기 -30 대신 일기토 결과 적용) */
+  duelKilled = false;
   log: UnitLog | null = null;
   gfx: Phaser.GameObjects.Container;
   private body: Phaser.GameObjects.Shape;
+  private aura: Phaser.GameObjects.Arc | null = null;
+  private flag: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Rectangle;
   private barW: number;
 
@@ -69,22 +85,83 @@ export class Enemy {
     this.spawnT = now;
     this.pos = path.pointAt(0);
 
-    const big = def.kind !== '일반';
-    const r = def.kind === '보스' ? 22 : big ? 16 : def.hp >= 150 ? 12 : 9;
-    const color = def.kind === '보스' ? 0x7a1f1f : big ? 0xb8862b : ENEMY_COLORS[key] ?? 0xc9b458;
-    this.body = def.cavalry
-      ? scene.add.triangle(0, 0, -r, r, r, r, 0, -r, color).setStrokeStyle(2, 0x222222)
-      : scene.add.circle(0, 0, r, color).setStrokeStyle(2, 0x222222);
+    const boss = def.kind === '보스';
+    const leader = def.kind === '적장';
+    const r = boss ? 22 : leader ? 18 : def.hp >= 150 ? 12 : 9;
+    const color = boss ? 0x7a1f1f : leader ? 0xc0392b : ENEMY_COLORS[key] ?? 0xc9b458;
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    if (leader) {
+      // 적장: 금색 고리 + 육각 몸체 + 이름 깃발(일반 적과 한눈에 구분)
+      this.aura = scene.add.circle(0, 0, r + 10, 0xf2d27a, 0.18).setStrokeStyle(3, 0xf2d27a, 0.9);
+      parts.push(this.aura);
+      scene.tweens.add({ targets: this.aura, scale: { from: 0.9, to: 1.25 }, alpha: { from: 1, to: 0.35 }, duration: 800, yoyo: true, repeat: -1 });
+    }
+    if (def.flying) {
+      parts.push(scene.add.ellipse(0, r + 10, r * 1.8, r * 0.7, 0x000000, 0.3));
+      this.body = scene.add.polygon(0, 0, [0, -r - 3, r, 0, 0, r + 3, -r, 0], color, 0.85).setStrokeStyle(2, 0xffffff, 0.9);
+      scene.tweens.add({ targets: this.body, y: { from: -3, to: 3 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    } else if (leader) {
+      const pts: number[] = [];
+      for (let k = 0; k < 6; k++) pts.push(Math.cos((Math.PI / 3) * k) * r, Math.sin((Math.PI / 3) * k) * r);
+      this.body = scene.add.polygon(0, 0, pts, color).setStrokeStyle(3, 0xf2d27a);
+    } else if (def.cavalry) {
+      this.body = scene.add.triangle(0, 0, -r, r, r, r, 0, -r, color).setStrokeStyle(2, 0x222222);
+    } else if (def.archerReduction) {
+      this.body = scene.add.rectangle(0, 0, r * 2, r * 2, color).setStrokeStyle(3, 0x4a3a20); // 목패병: 방패(사각)
+    } else {
+      this.body = scene.add.circle(0, 0, r, color).setStrokeStyle(2, 0x222222);
+    }
+    parts.push(this.body);
     this.barW = r * 2 + 6;
     const barBg = scene.add.rectangle(0, -r - 7, this.barW, 4, 0x000000, 0.6);
     this.hpBar = scene.add.rectangle(-this.barW / 2, -r - 7, this.barW, 4, 0x6fdc6f).setOrigin(0, 0.5);
-    const parts: Phaser.GameObjects.GameObject[] = [this.body, barBg, this.hpBar];
-    if (big) parts.push(scene.add.text(0, 0, def.name[0], { fontSize: `${r}px`, color: '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5));
-    this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(20);
+    parts.push(barBg, this.hpBar);
+    if (boss || leader) parts.push(scene.add.text(0, 0, def.name[0], { fontFamily: FONT, fontSize: `${r}px`, color: leader ? '#fff4d0' : '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5));
+    else if (def.speedAura) parts.push(scene.add.text(0, 0, '북', { fontFamily: FONT, fontSize: '13px', color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
+    if (leader) {
+      const tag = scene.add
+        .text(0, -r - 22, `적장 ${def.name}`, { fontFamily: FONT, fontSize: '13px', color: '#fff4d0', fontStyle: 'bold', backgroundColor: '#8a1f1acc', padding: { x: 5, y: 2 } })
+        .setOrigin(0.5);
+      parts.push(tag);
+    }
+    // 도주 표시(흰 깃발)
+    this.flag = scene.add.container(0, -r - 16, [
+      scene.add.rectangle(0, 4, 2, 16, 0xdddddd),
+      scene.add.triangle(8, -1, 0, -5, 0, 5, 12, 0, 0xffffff).setStrokeStyle(1, 0x555555),
+    ]);
+    this.flag.setVisible(false);
+    parts.push(this.flag);
+    this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(def.flying ? 24 : 20);
   }
 
   get moveSpeed(): number {
-    return this.def.speed * (this.slowT > 0 ? 1 - this.slowPct : 1);
+    if (this.fleeing) return this.def.speed * this.fleeMult;
+    return this.def.speed * (this.slowT > 0 ? 1 - this.slowPct : 1) * this.moraleSpeed * this.auraSpeed;
+  }
+
+  fleeMult = 1;
+
+  /** 근접·원거리 공격 배율(사기 동요 -10%, 일기토 패배 +30%) */
+  get atkMult(): number {
+    return this.moraleAtk * (this.atkBuffT > 0 ? 1 + this.atkBuffPct : 1);
+  }
+
+  get flying(): boolean {
+    return !!this.def.flying;
+  }
+
+  /** 길막기 가능 여부(병사·영웅·의용병) */
+  get blockable(): boolean {
+    return !this.flying && !this.fleeing && this.unblockableFor <= 0 && this.fearT <= 0;
+  }
+
+  /** 사기 붕괴·혼란: 경로 역주행 도주(목숨 피해 없음) */
+  startFlee() {
+    if (this.fleeing) return;
+    this.fleeing = true;
+    this.releaseBlockers();
+    this.body.setAlpha(0.55);
+    this.flag.setVisible(true);
   }
 
   /** 술법 피해에 적용할 술법저항 */
@@ -98,6 +175,7 @@ export class Enemy {
 
   takeDamage(amount: number, now: number): number {
     if (!this.alive) return 0;
+    if (this.dmgReduce > 0) amount *= 1 - this.dmgReduce;
     const dealt = Math.min(this.hp, amount);
     this.hp -= dealt;
     if (this.firstHitT == null) this.firstHitT = now;
@@ -135,6 +213,7 @@ const ENEMY_COLORS: Record<string, number> = {
   yt_raider: 0xd98a5a,
   yt_drummer: 0xc96a8a,
   yt_shield: 0x8a7a5a,
+  talisman_ghost: 0x9fd8f0,
 };
 
 // ───────────────────────── 병사 ─────────────────────────

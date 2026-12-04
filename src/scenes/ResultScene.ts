@@ -39,19 +39,28 @@ export class ResultScene extends Phaser.Scene {
       '',
       '[적장·보스]',
       ...(s.leadersAndBoss.length
-        ? s.leadersAndBoss.map((u) => `${u.name} HP ${u.hp}: ${u.result === 'killed' ? `처치 ${u.timeToKill}초 (실측 DPS ${u.dpsOnUnit})` : u.result === 'leaked' ? '이탈' : '생존'}`)
+        ? s.leadersAndBoss.map((u) => `${u.name} HP ${u.hp}: ${u.result === 'killed' ? (u.timeToKill == null ? '일기토로 처치' : `처치 ${u.timeToKill}초 (실측 DPS ${u.dpsOnUnit})`) : u.result === 'leaked' ? '이탈' : '생존'}`)
         : ['없음']),
     ];
     const right: string[] = [
-      '[웨이브별]  소요 · 처치/등장 · 생명 손실 · 처치 금 · 조기 호출',
-      ...s.waves.map((w) => `W${w.wave}  ${w.duration ?? '-'}초 · ${w.killed}/${w.spawned} · -${w.livesLost} · ${w.killGold} · +${w.earlyCallBonus}`),
+      '[웨이브별]  소요 · 처치/등장 · 생명 손실 · 처치 금 · 조기 호출 · 사기 최저 · 도주',
+      ...s.waves.map(
+        (w) =>
+          `W${w.wave}  ${w.duration ?? '-'}초 · ${w.killed}/${w.spawned} · -${w.livesLost} · ${w.killGold} · +${w.earlyCallBonus} · ${w.moraleMin ?? '-'}${w.collapsed ? '(붕괴)' : ''} · ${w.routed}`,
+      ),
+      `사기 붕괴 웨이브 ${s.morale.collapsedWaves.length ? s.morale.collapsedWaves.map((w) => `W${w}`).join('·') : '없음'} · 도주 ${s.morale.routed}명 · 도주 처리 금 ${s.morale.routGold}`,
+      '',
+      '[일기토]',
+      ...(s.duels.length
+        ? s.duels.map((d) => `W${d.wave} ${d.hero} vs ${d.leader}: ${d.outcome === 'perfect' ? '대승' : d.outcome === 'win' ? '승리' : '패배'}${d.auto ? ' (자동)' : ` ${d.score}점`} · 무력차 +${d.diff} · 퍼펙트창 ${d.perfectMs}ms`)
+        : ['신청 없음']),
       '',
       '[타워별]  가동률 · 피해 · 처치 · 가동 중 DPS',
       ...s.towers.map((t) => `부지${t.slot} ${t.name}${t.mastery ? ` 숙련${t.mastery}` : ''}  ${t.utilization}% · ${t.damage} · ${t.kills} · ${t.dpsWhileBusy}`),
     ];
     const style = { fontFamily: FONT, fontSize: '13px', color: '#e8e4d8', lineSpacing: 3 };
     this.add.text(70, 120, left.join('\n'), style);
-    this.add.text(660, 120, right.slice(0, 30).join('\n'), style);
+    this.add.text(660, 120, right.slice(0, 34).join('\n'), style);
 
     const btn = (x: number, label: string, cb: () => void) => {
       const t = this.add
