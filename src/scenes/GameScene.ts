@@ -63,6 +63,8 @@ export class GameScene extends Phaser.Scene {
   private lives = 0;
   private now = 0; // 게임 시간(초)
   private speed = 1;
+  /** 배속 사용 기록: 시뮬레이션이 돈 게임 시간·실제 시간과 그중 2배속 구간 */
+  private speedLog = { sim: 0, real: 0, fastSim: 0, fastReal: 0 };
   private paused = false;
   private phase: Phase = 'prep';
   private waveIdx = -1; // 진행 중(또는 마지막 시작) 웨이브
@@ -143,6 +145,7 @@ export class GameScene extends Phaser.Scene {
     this.lives = this.stage.lives;
     this.now = 0;
     this.speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
+    this.speedLog = { sim: 0, real: 0, fastSim: 0, fastReal: 0 };
     this.paused = false;
     this.phase = 'prep';
     this.waveIdx = -1;
@@ -376,9 +379,10 @@ export class GameScene extends Phaser.Scene {
     this.autoBtn = new UiButton(this, W - 300, by, 80, 32, tl('스킬 수동'), () => this.toggleAutoSkill(), { origin: 'right', size: 13 });
   }
 
+  /** 「스킬 자동」: 장수 스킬만 보수적으로 자동 사용(계책은 항상 수동) */
   private toggleAutoSkill() {
     this.heroSys.autoSkill = !this.heroSys.autoSkill;
-    if (this.strat) this.strat.auto = this.heroSys.autoSkill;
+    this.heroSys.autoConservative = true;
     this.autoBtn.setText(this.heroSys.autoSkill ? tl('스킬 자동') : tl('스킬 수동'));
   }
 
@@ -490,10 +494,24 @@ export class GameScene extends Phaser.Scene {
     return d?.category ?? (d?.cavalry ? tl('기병') : tl('보병'));
   }
 
+  /** 배속: 1배 ↔ 2배 */
   private cycleSpeed() {
-    const seq = [1, 2, 4];
-    this.speed = seq[(seq.indexOf(this.speed) + 1) % seq.length] ?? 1;
+    this.setSpeed(this.speed > 1 ? 1 : 2);
+  }
+
+  private setSpeed(v: number) {
+    this.speed = v;
     this.speedBtn.setText(tl('{0} {1}배속', [this.speed > 1 ? '▶▶' : '▶', this.speed])).setTone(this.speed > 1 ? 'gold' : 'ink');
+  }
+
+  /** 일기토·적 정보 카드·보스 등장: 2배속이면 1배로 자동 복귀 */
+  private slowDown() {
+    if (this.speed <= 1) return;
+    this.setSpeed(1);
+    const t = this.speedBtn.text;
+    this.tweens.killTweensOf(t);
+    t.setScale(1.25).setColor('#fff1c8');
+    this.tweens.add({ targets: t, scale: 1, duration: 320, onComplete: () => this.speedBtn.setTone(this.speed > 1 ? 'gold' : 'ink') });
   }
 
   private togglePause() {
@@ -1024,6 +1042,7 @@ export class GameScene extends Phaser.Scene {
       this.tele.units.push(e.log);
       if (def.bossSkills) this.boss.add(e);
       if (def.kind === '보스') {
+        this.slowDown();
         sfx(this, 'boss_appear');
         bgm(this, 'boss', 1200);
       }
@@ -1057,9 +1076,17 @@ export class GameScene extends Phaser.Scene {
 
   // ───────────────────────── 루프 ─────────────────────────
   update(_time: number, deltaMs: number) {
+    if (this.speed > 1 && (this.duel.busy || this.reports.busy)) this.slowDown();
     if (this.duel.busy) this.duel.update(deltaMs); // 일기토 중: 본 전투 정지
     else if (this.phase !== 'over' && !this.paused && !this.modal && !this.tut?.holding) {
       let simDt = Math.min(deltaMs / 1000, 0.1) * this.speed;
+      // 배속 사용 기록(게임 시간·실제 시간)
+      this.speedLog.sim += simDt;
+      this.speedLog.real += simDt / this.speed;
+      if (this.speed > 1) {
+        this.speedLog.fastSim += simDt;
+        this.speedLog.fastReal += simDt / this.speed;
+      }
       while (simDt > 1e-6) {
         const dt = Math.min(STEP, simDt);
         this.tick(dt);
@@ -1684,7 +1711,6 @@ export class GameScene extends Phaser.Scene {
       },
       this.loadout.stratagems.filter((id) => (this.stage.stratagems ?? []).includes(id)),
     );
-    if (this.heroSys.autoSkill) this.strat.auto = true;
     this.boss = new BossSystem({
       scene: this,
       enemies: () => this.enemies,
@@ -1834,7 +1860,7 @@ export class GameScene extends Phaser.Scene {
         title: tl('일시정지 · 배속'),
         after: ['morale'],
         target: () => ({ x: W - 384, y: 6, w: 254, h: 36 }),
-        text: () => tl('「Ⅱ 일시정지」(스페이스)로 멈춘 채 생각하고, 배속으로 흐름을 빠르게 할 수 있습니다.\n「스킬 수동/자동」은 장수 스킬·계책 자동 사용 전환입니다.'),
+        text: () => tl('「Ⅱ 일시정지」(스페이스)로 멈춘 채 생각하고, 「▶ 1배속」을 누르면 2배속으로 빨라집니다. 일기토·적 정보 카드·보스 등장 때는 1배속으로 돌아옵니다.\n「스킬 수동/자동」은 장수 스킬 자동 사용 전환입니다. 자동은 적이 몰렸을 때만 쓰니 직접 쓰는 편이 더 효율적입니다. 계책은 언제나 직접 씁니다.'),
       },
       {
         id: 'early',
@@ -1961,6 +1987,20 @@ export class GameScene extends Phaser.Scene {
   }
 
   // ───────────────────────── 종료·기록 ─────────────────────────
+  /** 배속 사용 비율: fastPct = 게임 시간 중 2배속 비율, realSeconds = 전투 진행 중 실제 경과(일시정지·카드·일기토 제외) */
+  private speedSummary() {
+    const L = this.speedLog;
+    const r1 = (v: number) => Math.round(v * 10) / 10;
+    return {
+      fastPct: L.sim > 0 ? Math.round((L.fastSim / L.sim) * 100) : 0,
+      fastRealPct: L.real > 0 ? Math.round((L.fastReal / L.real) * 100) : 0,
+      gameSeconds: r1(L.sim),
+      realSeconds: r1(L.real),
+      fastGameSeconds: r1(L.fastSim),
+      fastRealSeconds: r1(L.fastReal),
+    };
+  }
+
   private finalizeTelemetry() {
     this.tele.morale = this.morale.waves.map((m) => ({
       wave: m.wave + 1,
@@ -1981,6 +2021,7 @@ export class GameScene extends Phaser.Scene {
       boss: this.boss.logs,
       reports: { cards: this.reports.shown, registered: this.reports.registered },
       scout: { peeks: this.scout.peeks, flagCalls: this.scout.flagCalls },
+      speed: this.speedSummary(),
       rewards: this.rewardLines,
     };
     this.tele.livesLeft = this.lives;

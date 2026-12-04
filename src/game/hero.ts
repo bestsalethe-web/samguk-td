@@ -469,6 +469,8 @@ export class HeroSystem {
   heroes: Hero[] = [];
   militia: Militia[] = [];
   autoSkill = false;
+  /** 플레이어용 자동(보수적 조건). false면 기존 봇·측정용 조건 그대로 */
+  autoConservative = false;
   private ctx: HeroCtx;
   private bondGfx: Phaser.GameObjects.Graphics;
   private fx: SkillFx;
@@ -986,6 +988,28 @@ export class HeroSystem {
       const near = (r: number) => this.enemiesNear(h.pos, r);
       const hasBig = (es: Enemy[]) => es.some((e) => e.def.kind !== '일반');
       let go = false;
+      if (this.autoConservative) {
+        // 플레이어 자동: 적이 확실히 몰렸을 때만 사용(수동 타이밍이 더 효율적이도록)
+        const r = Number(d.radius) || 90;
+        const es = near(r);
+        switch (d.kind) {
+          case 'flurry':
+            go = !!h.target && h.inContact && (h.target.def.kind !== '일반' || near(90).length >= 3);
+            break;
+          case 'cleave':
+          case 'sweep':
+            go = es.length >= 3 || (hasBig(es) && es.length >= 2 && h.inContact);
+            break;
+          case 'roar':
+            go = es.length >= 5 || (hasBig(es) && es.length >= 3 && h.inContact);
+            break;
+          case 'rally':
+            go = es.length >= 5;
+            break;
+        }
+        if (go) this.cast(h, s);
+        continue;
+      }
       switch (d.kind) {
         case 'flurry':
           go = !!h.target && h.inContact;
@@ -1017,7 +1041,7 @@ export class HeroSystem {
   autoReinforce() {
     for (const h of this.heroes) {
       if (!h.reinforcement || !this.reinforceState(h).ok) continue;
-      if (this.ctx.enemies().length < 5) continue;
+      if (this.ctx.enemies().length < (this.autoConservative ? 8 : 5)) continue;
       const base = this.heroes.filter((o) => !o.reinforcement && o.alive);
       if (!base.length) continue;
       const c = { x: base.reduce((s, o) => s + o.post.x, 0) / base.length, y: base.reduce((s, o) => s + o.post.y, 0) / base.length + 30 };

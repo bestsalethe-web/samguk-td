@@ -241,7 +241,9 @@ function kpis(sc: Phaser.Scene, x: number, y: number, w: number, s: S): number {
   const kz = (s.killZonePass ?? []) as number[];
   const hs = s.heroShare ?? {};
   const items: [string, string, string?][] = [
-    [tl('플레이 · 전투'), tl('{0}초 · {1}초', [s.playSeconds, s.combatSeconds])],
+    s.speed
+      ? [tl('플레이 · 전투 · 2배속'), tl('{0}초 · {1}초 · {2}%', [s.playSeconds, s.combatSeconds, s.speed.fastPct])]
+      : [tl('플레이 · 전투'), tl('{0}초 · {1}초', [s.playSeconds, s.combatSeconds])],
     [tl('잔여 금 · 순지출'), `${s.goldLeft} · ${s.goldSpent}`],
     [tl('킬존 통과 (기준 15초)'), kz.map((v) => `${v}`).join(' / ') + tl('초'), kz.some((v) => v < 15) ? CSS.verm : CSS.jade],
     [tl('처치까지 평균'), tl('{0}초', [s.killZoneDwellAvg])],
