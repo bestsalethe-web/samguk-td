@@ -169,6 +169,28 @@ export interface StageDef {
   duels?: number;
   /** 공중 전용 경로 번호(paths 인덱스). 길로 그리지 않고 점선 표시 */
   airPaths?: number[];
+  /** 정식 맵 배경 이미지(public 기준 경로). 있으면 길·본진·부지 석축을 그림으로 대체 */
+  background?: string;
+  /** 본진 표시 위치(배경 그림 속 본진). 없으면 경로 끝 */
+  baseLabel?: Pt;
+  /** 맵 오브젝트(기획안 3-10). MVP는 의용군 모병소(recruit)만 */
+  objects?: MapObjectDef[];
+}
+
+/** 의용군 모병소: 탭 → 금 지불 → 의용병 n명이 집결지(rally)로 duration초 합류, 재사용 대기 cooldown초 */
+export interface MapObjectDef {
+  type: 'recruit';
+  name: string;
+  x: number;
+  y: number;
+  rally: Pt;
+  cost: number;
+  cooldown: number;
+  duration: number;
+  militia: number;
+  /** bonusHero가 출전 중이면 이 수만큼(유비 출전 시 6명) */
+  militiaBonus?: number;
+  bonusHero?: string;
 }
 
 export interface ReinforcementDef {

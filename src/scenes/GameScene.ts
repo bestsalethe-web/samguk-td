@@ -7,6 +7,7 @@ import { Hero, HeroSystem } from '../game/hero';
 import { MoraleSystem, gradeOf } from '../game/morale';
 import { DuelOffer, DuelResult, DuelSystem } from '../game/duel';
 import { simulateManual } from '../game/duelRules';
+import { RecruitPost } from '../game/mapObjects';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
 
@@ -67,6 +68,7 @@ export class GameScene extends Phaser.Scene {
   duel!: DuelSystem;
   private airPaths = new Set<number>();
   private rallyTower: Tower | null = null; // 집결지 이동 대기
+  private recruits: RecruitPost[] = [];
 
   // UI
   private hudText!: Phaser.GameObjects.Text;
@@ -77,7 +79,7 @@ export class GameScene extends Phaser.Scene {
   private panel: Phaser.GameObjects.Container | null = null;
   private rangeCircle!: Phaser.GameObjects.Arc;
   private toastText!: Phaser.GameObjects.Text;
-  private slotGfx: Phaser.GameObjects.Rectangle[] = [];
+  private slotGfx: Phaser.GameObjects.Shape[] = [];
 
   constructor() {
     super('game');
@@ -114,11 +116,14 @@ export class GameScene extends Phaser.Scene {
     this.placing = null;
     this.cards = [];
     this.rallyTower = null;
+    this.recruits = [];
     this.airPaths = new Set(this.stage.airPaths ?? []);
     (window as unknown as { __td: unknown }).__td = this; // 자동 테스트·콘솔 디버그용
   }
 
   preload() {
+    const bg = this.stage.background;
+    if (bg && !this.textures.exists(`map_${this.stage.id}`)) this.load.image(`map_${this.stage.id}`, bg);
     for (const [id, meta] of Object.entries(this.gd.sprites)) {
       if (meta.url && !this.textures.exists(`hero_${id}`)) this.load.spritesheet(`hero_${id}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
     }
@@ -140,6 +145,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(85)
       .setVisible(false);
     this.setupMoraleDuel();
+    this.setupObjects();
     this.input.keyboard?.on('keydown-SPACE', () => (this.duel.busy ? this.duel.tap() : this.togglePause()));
     this.input.keyboard?.on('keydown-D', () => {
       if (!this.paused && this.phase !== 'over') this.duel.openFirst();
@@ -180,7 +186,9 @@ export class GameScene extends Phaser.Scene {
 
   // ───────────────────────── 맵 ─────────────────────────
   private drawMap() {
-    this.add.rectangle(W / 2, H / 2, W, H, 0x3b4a3a);
+    const painted = this.textures.exists(`map_${this.stage.id}`);
+    if (painted) this.add.image(W / 2, H / 2, `map_${this.stage.id}`); // 정식 맵: 길·본진·부지 석축은 배경 그림(scripts/build_maps.py)
+    else this.add.rectangle(W / 2, H / 2, W, H, 0x3b4a3a);
     const g = this.add.graphics().setDepth(1);
     this.stage.paths.forEach((p, idx) => {
       if (!this.airPaths.has(idx)) return;
@@ -192,13 +200,14 @@ export class GameScene extends Phaser.Scene {
         for (let d = 0; d < len; d += 26) {
           const t0 = d / len;
           const t1 = Math.min(1, (d + 14) / len);
-          g.lineStyle(4, 0x9fd8f0, 0.55);
+          g.lineStyle(painted ? 3 : 4, painted ? 0x4f8f86 : 0x9fd8f0, painted ? 0.45 : 0.55);
           g.lineBetween(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0, a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
         }
       }
-      this.add.text(Math.max(p[0].x, 0) + 20, p[0].y - 24, '공중 경로', { fontFamily: FONT, fontSize: '13px', color: '#9fd8f0' }).setDepth(3);
+      this.add.text(Math.max(p[0].x, 0) + 20, p[0].y - 24, '공중 경로', { fontFamily: FONT, fontSize: '13px', color: painted ? '#2f5f58' : '#9fd8f0', fontStyle: painted ? 'bold' : 'normal' }).setDepth(3);
     });
     for (const p of this.stage.paths.filter((_, idx) => !this.airPaths.has(idx))) {
+      if (painted) break;
       g.lineStyle(52, 0x8c7a5b, 1);
       g.beginPath();
       g.moveTo(p[0].x, p[0].y);
@@ -214,22 +223,33 @@ export class GameScene extends Phaser.Scene {
     }
     for (const e of ends.values()) {
       const x = Math.min(e.x, W - 36);
+      if (painted) {
+        const at = this.stage.baseLabel ?? { x: x - 20, y: e.y - 70 };
+        this.add
+          .text(at.x, at.y, '본진', { fontFamily: FONT, fontSize: '15px', color: '#f4efe3', fontStyle: 'bold', backgroundColor: '#b23a2e', padding: { x: 6, y: 2 } })
+          .setOrigin(0.5)
+          .setDepth(3);
+        continue;
+      }
       this.add.rectangle(x, e.y, 56, 90, 0x6b3a2a).setStrokeStyle(3, 0x2a1a12).setDepth(2);
       this.add.text(x, e.y, '본진', { fontFamily: FONT, fontSize: '15px', color: '#fff' }).setOrigin(0.5).setDepth(3);
     }
     // 부지
     this.stage.slots.forEach((s, i) => {
-      const r = this.add
-        .rectangle(s.x, s.y, 48, 48, 0x000000, 0.18)
-        .setStrokeStyle(2, 0xe8e2c8, 0.7)
-        .setDepth(4)
-        .setInteractive({ useHandCursor: true });
+      // 정식 맵: 석축은 배경 그림, 빈 부지엔 인주 표식(테두리)만
+      const r = painted
+        ? this.add.ellipse(s.x, s.y, 60, 40, 0xb23a2e, 0.06).setStrokeStyle(2, 0xb23a2e, 0.85).setDepth(4).setInteractive({ useHandCursor: true })
+        : this.add
+            .rectangle(s.x, s.y, 48, 48, 0x000000, 0.18)
+            .setStrokeStyle(2, 0xe8e2c8, 0.7)
+            .setDepth(4)
+            .setInteractive({ useHandCursor: true });
       r.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
         ev.stopPropagation();
         this.onSlot(i);
       });
-      this.add.text(s.x + 18, s.y + 18, `${i + 1}`, { fontFamily: FONT, fontSize: '10px', color: '#e8e2c8' }).setOrigin(1).setDepth(4);
-      this.slotGfx.push(r);
+      this.add.text(s.x + (painted ? 30 : 18), s.y + (painted ? 22 : 18), `${i + 1}`, { fontFamily: FONT, fontSize: '10px', color: painted ? '#231f1c' : '#e8e2c8' }).setOrigin(1).setDepth(4);
+      this.slotGfx.push(r as Phaser.GameObjects.Shape);
     });
     // 진입로 깃발(웨이브 예고·조기 호출)
     const starts = new Map<string, Pt>();
@@ -831,6 +851,7 @@ export class GameScene extends Phaser.Scene {
     this.tickShells(dt);
     this.morale.tick(dt);
     this.duel.tick(dt);
+    for (const r of this.recruits) r.update(dt, this.gold);
     this.cleanup();
 
     if (this.lives <= 0) this.endGame('lose');
@@ -1257,6 +1278,53 @@ export class GameScene extends Phaser.Scene {
     this.toast(`일기토 ${r.outcome === 'perfect' ? '대승' : '승리'}: ${r.hero.name}, ${e.def.name} 처치 · 적 사기 -${loss}`, 4);
   }
 
+  // ───────────────────────── 맵 오브젝트(기획안 3-10) ─────────────────────────
+  private setupObjects() {
+    for (const o of this.stage.objects ?? []) {
+      if (o.type !== 'recruit') continue;
+      const idx = this.recruits.length;
+      this.recruits.push(new RecruitPost(this, o, () => this.useRecruit(idx)));
+    }
+  }
+
+  /** 모병소 사용: 금 지불 → 의용병이 집결지로 합류(유비 출전 시 증원) */
+  useRecruit(i = 0): boolean {
+    const r = this.recruits[i];
+    if (!r || this.phase === 'over') return false;
+    if (r.cd > 0) {
+      this.toast(`${r.def.name}: 재사용까지 ${Math.ceil(r.cd)}초`, 1.5);
+      return false;
+    }
+    if (this.gold < r.def.cost) {
+      this.toast(`${r.def.name}: 금 ${r.def.cost} 필요`, 1.5);
+      return false;
+    }
+    this.gold -= r.def.cost;
+    this.tele.goldSpent += r.def.cost;
+    r.cd = r.def.cooldown;
+    r.uses++;
+    const bonus = r.def.bonusHero && this.heroSys.heroes.some((h) => h.id === r.def.bonusHero && h.present && h.alive);
+    const n = bonus ? r.def.militiaBonus ?? r.def.militia : r.def.militia;
+    this.heroSys.spawnMilitia(r.pos, r.def.rally, n, r.def.duration, r);
+    this.floatText(r.def.rally, `의용병 ${n}명 합류`, '#bfe8a0');
+    this.toast(`${r.def.name}: 의용병 ${n}명 ${r.def.duration}초 합류${bonus ? ' (유비 출전 +2)' : ''} · -${r.def.cost}금`, 2);
+    return true;
+  }
+
+  /** 자동 실측용 */
+  recruitReady(i = 0): boolean {
+    const r = this.recruits[i];
+    return !!r && r.cd <= 0 && this.gold >= r.def.cost && this.phase !== 'prep' && this.phase !== 'over';
+  }
+
+  recruitPos(i = 0): Pt | null {
+    return this.recruits[i]?.def.rally ?? null;
+  }
+
+  get recruitUses(): number {
+    return this.recruits.reduce((s, r) => s + r.uses, 0);
+  }
+
   /** 자동 실측용: 화면 없이 즉시 일기토. mode = auto | manual:시그마:편향 */
   botDuel(o: DuelOffer, mode: string) {
     const heroes = this.duel.candidates().sort((a, b) => b.def.might - a.def.might);
@@ -1325,6 +1393,8 @@ export class GameScene extends Phaser.Scene {
       escaped: m.escaped,
       routGold: m.routGold,
     }));
+    this.tele.objects = this.recruits.map((r) => ({ name: r.def.name, uses: r.uses, damage: Math.round(r.log.damage), kills: r.log.kills }));
+    this.tele.killZonePass = this.killZonePass();
     this.tele.livesLeft = this.lives;
     this.tele.goldLeft = this.gold;
     for (const e of this.enemies) {
@@ -1333,6 +1403,26 @@ export class GameScene extends Phaser.Scene {
         e.log.dwell = e.dwell;
       }
     }
+  }
+
+  /** 킬존 체류(설계 기준): 현재 타워 배치에서 잡병(70px/s)이 죽지 않고 지나갈 때 사거리(병영은 집결지 60px) 안에 머무는 시간, 경로별(초) */
+  killZonePass(speed = 70): number[] {
+    return this.paths.map((L, k) => {
+      const air = this.airPaths.has(k);
+      let inside = 0;
+      for (let d = 0; d < L.length; d += 7) {
+        const q = L.pointAt(d);
+        if (q.x < 0 || q.x > W) continue;
+        const hit = this.towers.some((t) => {
+          if (!t) return false;
+          if (t.def.family === 'barracks') return !air && dist(q, t.rally ?? t.pos) <= 60;
+          if (air && t.def.family === 'siege') return false;
+          return dist(q, t.pos) <= (t.def.range ?? 0);
+        });
+        if (hit) inside += 7 / speed;
+      }
+      return Math.round(inside * 10) / 10;
+    });
   }
 
   getSummary() {

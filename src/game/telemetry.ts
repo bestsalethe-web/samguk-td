@@ -93,6 +93,10 @@ export class Telemetry {
   goldLeft = 0;
   goldSpent = 0;
   damageMult = 1;
+  /** 맵 오브젝트(모병소) 사용 기록 */
+  objects: { name: string; uses: number; damage: number; kills: number }[] = [];
+  /** 킬존 체류(설계 기준, 12-04 재정의): 종료 시점 타워 배치에서 잡병(70px/s)이 사거리 안을 지나는 시간. 경로별 */
+  killZonePass: number[] = [];
 
   constructor(stageId: string) {
     this.stageId = stageId;
@@ -181,9 +185,11 @@ export class Telemetry {
       goldSpent: this.goldSpent,
       heroStandInDamageMult: this.damageMult,
       killZoneDwellAvg: allCount ? r1(allDwell / allCount) : 0,
+      killZonePass: this.killZonePass,
       utilization: { archer: byFamily('archer'), barracks: byFamily('barracks'), mage: byFamily('mage'), siege: byFamily('siege'), hero: depT > 0 ? pct(dep.reduce((a, h) => a + h.busyTime, 0) / depT) : null },
       heroShare: { w3plus: share(this.waves.filter((w) => w.wave >= 3)), all: share(this.waves) },
       heroes: heroRows,
+      mapObjects: this.objects,
       waves: this.waves.map((w) => {
         const m = this.morale.find((x) => x.wave === w.wave);
         return { ...w, duration: w.endT != null ? r1(w.endT - w.startT) : null, moraleMin: m?.min ?? null, moraleEnd: m?.end ?? null, collapsed: m?.collapsed ?? false, routed: m?.routed ?? 0, escaped: m?.escaped ?? 0, routGold: m?.routGold ?? 0 };

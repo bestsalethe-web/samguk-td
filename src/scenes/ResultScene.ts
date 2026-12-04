@@ -21,7 +21,7 @@ export class ResultScene extends Phaser.Scene {
     const left: string[] = [
       `플레이 ${s.playSeconds}초 (전투 ${s.combatSeconds}초)`,
       `잔여 금 ${s.goldLeft} · 순지출 ${s.goldSpent}${s.heroStandInDamageMult !== 1 ? ` · 타워 임시 배율 ×${s.heroStandInDamageMult}` : ''}`,
-      `평균 킬존 체류 ${s.killZoneDwellAvg}초  (모델 가정 15초)`,
+      `킬존 체류(사거리 통과) ${s.killZonePass.map((v: number, i: number) => `경로${i + 1} ${v}초`).join(' · ')}  (기준 15초) · 처치까지 ${s.killZoneDwellAvg}초`,
       `가동률  궁병 ${util(s.utilization.archer)} · 병영 ${util(s.utilization.barracks)}${s.utilization.mage != null ? ` · 책사 ${util(s.utilization.mage)}` : ''}${s.utilization.siege != null ? ` · 공성 ${util(s.utilization.siege)}` : ''} · 영웅 ${util(s.utilization.hero)}  (가정 타워 65%·영웅 50%)`,
       `영웅 DPS 비중  W3 이후 ${util(s.heroShare.w3plus)} · 전체 ${util(s.heroShare.all)}  (1장 상한 55%, 모델 39~51%)`,
       ...(s.heroes.length
