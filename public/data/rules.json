@@ -7,7 +7,19 @@
   "sellRefundBeforeWave": 1.0,
   "projectileSpeed": 650,
   "soldierSpeed": 120,
-  "_프로토타입_추정": "projectileSpeed, soldierSpeed",
+  "_프로토타입_추정": "projectileSpeed, soldierSpeed, siegeFlightTime",
   "heroStandInDamageMult": 1.0,
-  "_heroStandInDamageMult": "영웅 미구현 시절 임시 타워·병사 피해 배율. 영웅 구현(MVP)으로 1.0 복귀. 스테이지 JSON에 같은 키를 넣으면 그 스테이지만 덮어씀(실측 비교용)"
+  "_heroStandInDamageMult": "영웅 미구현 시절 임시 타워·병사 피해 배율. 영웅 구현(MVP)으로 1.0 복귀. 스테이지 JSON에 같은 키를 넣으면 그 스테이지만 덮어씀(실측 비교용)",
+  "intel": {
+    "grade1": {
+      "family": "mage",
+      "minTier": 1
+    },
+    "grade2": {
+      "family": "mage",
+      "minTier": 3
+    }
+  },
+  "_intel": "첩보 예고 등급(기획안 3-9). 0단계: 책사 없음 → 진입로별 적 유무·계열(보병·기병). 1단계: 책사 1기 이상 → +유닛 종류·수량. 2단계: 군사부(책사 3단계) 1기 이상 → +적장 출현 여부·순번. 사기 저항 분포는 사기 게이지(MVP 3번) 구현 후 추가",
+  "siegeFlightTime": 0.9
 }

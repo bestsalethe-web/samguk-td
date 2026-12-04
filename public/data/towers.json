@@ -1,5 +1,7 @@
 {
-  "_설명": "cost=건설비(1단계) 또는 업그레이드 추가비(2·3단계). attackSpeed=공격 간격(초). range·rallyRange·blockRange 단위 px. 출처: ch1_game_data.json / 기획안 v1.0 5-1",
+  "_설명": "cost=건설비(1단계) 또는 업그레이드 추가비(2·3단계). attackSpeed=공격 간격(초). range·rallyRange·blockRange·splashRadius 단위 px. damageType: physical(물리방어 적용) / magic(술법저항 적용, 물리방어 무시). 출처: ch1_game_data.json / 기획안 v1.0 5-1",
+  "_숙련": "3단계 타워 전용 숙련 스킬(기획안 5-3, MVP). costs=[1레벨,2레벨,3레벨] 구매비. levels[n] 효과 키: attackSpeedPct(공속 +%), damagePct(피해 +%), soldierHpPct(병사 HP +%), splashAdd(광역 반경 +px), slowDur(감속 시간 초로 변경). 레벨 효과는 누적이 아니라 그 레벨의 총합",
+  "_해금": "계열 해금은 스테이지 JSON의 families. 기획안 확정 순서: 1-1 궁병·병영(2단계까지) → 1-2 공성 + 3단계 → 1-3 책사",
   "archer_1": {
     "family": "archer",
     "tier": 1,
@@ -9,7 +11,8 @@
     "dmgMax": 7,
     "attackSpeed": 0.8,
     "range": 170,
-    "next": "archer_2"
+    "next": "archer_2",
+    "damageType": "physical"
   },
   "archer_2": {
     "family": "archer",
@@ -20,7 +23,8 @@
     "dmgMax": 12,
     "attackSpeed": 0.7,
     "range": 185,
-    "next": "archer_3"
+    "next": "archer_3",
+    "damageType": "physical"
   },
   "archer_3": {
     "family": "archer",
@@ -30,7 +34,34 @@
     "dmgMin": 12,
     "dmgMax": 18,
     "attackSpeed": 0.6,
-    "range": 200
+    "range": 200,
+    "damageType": "physical",
+    "pierceEvery": 3,
+    "_pierceEvery": "3발마다 1발 관통: 명중 후 뒤쪽 가까운 적 1명(60px 이내)에게 같은 피해",
+    "mastery": {
+      "name": "연사",
+      "costs": [
+        100,
+        150,
+        200
+      ],
+      "desc": [
+        "공속 +8%",
+        "공속 +16%",
+        "공속 +25%"
+      ],
+      "levels": [
+        {
+          "attackSpeedPct": 0.08
+        },
+        {
+          "attackSpeedPct": 0.16
+        },
+        {
+          "attackSpeedPct": 0.25
+        }
+      ]
+    }
   },
   "barracks_1": {
     "family": "barracks",
@@ -46,7 +77,8 @@
     "blockRange": 70,
     "soldierHp": 60,
     "soldierArmor": 0,
-    "next": "barracks_2"
+    "next": "barracks_2",
+    "damageType": "physical"
   },
   "barracks_2": {
     "family": "barracks",
@@ -62,7 +94,8 @@
     "blockRange": 70,
     "soldierHp": 110,
     "soldierArmor": 0.15,
-    "next": "barracks_3"
+    "next": "barracks_3",
+    "damageType": "physical"
   },
   "barracks_3": {
     "family": "barracks",
@@ -78,6 +111,159 @@
     "blockRange": 70,
     "soldierHp": 170,
     "soldierArmor": 0.3,
-    "cavalryBonus": 0.5
+    "cavalryBonus": 0.5,
+    "damageType": "physical",
+    "mastery": {
+      "name": "장창 대열",
+      "costs": [
+        100,
+        150,
+        200
+      ],
+      "desc": [
+        "병사 HP +15%",
+        "병사 HP +30%",
+        "병사 HP +50%·공격 +10%"
+      ],
+      "levels": [
+        {
+          "soldierHpPct": 0.15
+        },
+        {
+          "soldierHpPct": 0.3
+        },
+        {
+          "soldierHpPct": 0.5,
+          "damagePct": 0.1
+        }
+      ]
+    }
+  },
+  "mage_1": {
+    "family": "mage",
+    "tier": 1,
+    "name": "방사 초막",
+    "cost": 100,
+    "dmgMin": 9,
+    "dmgMax": 17,
+    "attackSpeed": 1.5,
+    "range": 150,
+    "damageType": "magic",
+    "next": "mage_2"
+  },
+  "mage_2": {
+    "family": "mage",
+    "tier": 2,
+    "name": "도관",
+    "cost": 150,
+    "dmgMin": 20,
+    "dmgMax": 35,
+    "attackSpeed": 1.5,
+    "range": 160,
+    "damageType": "magic",
+    "next": "mage_3"
+  },
+  "mage_3": {
+    "family": "mage",
+    "tier": 3,
+    "name": "군사부",
+    "cost": 200,
+    "dmgMin": 35,
+    "dmgMax": 60,
+    "attackSpeed": 1.5,
+    "range": 170,
+    "damageType": "magic",
+    "magicResistShred": 0.1,
+    "_magicResistShred": "피격 적 술법저항 -10%p(중첩 없음, 지속)",
+    "mastery": {
+      "name": "오행 부적",
+      "costs": [
+        100,
+        150,
+        200
+      ],
+      "desc": [
+        "피해 +10%",
+        "피해 +20%",
+        "피해 +30%"
+      ],
+      "levels": [
+        {
+          "damagePct": 0.1
+        },
+        {
+          "damagePct": 0.2
+        },
+        {
+          "damagePct": 0.3
+        }
+      ]
+    }
+  },
+  "siege_1": {
+    "family": "siege",
+    "tier": 1,
+    "name": "투석대",
+    "cost": 120,
+    "dmgMin": 8,
+    "dmgMax": 15,
+    "attackSpeed": 3,
+    "range": 160,
+    "splashRadius": 60,
+    "damageType": "physical",
+    "next": "siege_2",
+    "_splash": "착탄 지점 반경 내 모든 적에게 같은 피해(물리방어 적용). 투석 비행 0.9초(추정). 공중 불가(1장 공중 적 없음)"
+  },
+  "siege_2": {
+    "family": "siege",
+    "tier": 2,
+    "name": "벽력거",
+    "cost": 180,
+    "dmgMin": 16,
+    "dmgMax": 30,
+    "attackSpeed": 3,
+    "range": 170,
+    "splashRadius": 70,
+    "damageType": "physical",
+    "next": "siege_3"
+  },
+  "siege_3": {
+    "family": "siege",
+    "tier": 3,
+    "name": "대벽력거",
+    "cost": 240,
+    "dmgMin": 28,
+    "dmgMax": 50,
+    "attackSpeed": 3,
+    "range": 180,
+    "splashRadius": 80,
+    "damageType": "physical",
+    "slowPct": 0.2,
+    "slowDur": 1,
+    "mastery": {
+      "name": "연속 투석",
+      "costs": [
+        100,
+        150,
+        200
+      ],
+      "desc": [
+        "반경 +8px",
+        "반경 +16px",
+        "반경 +24px·감속 1.5초"
+      ],
+      "levels": [
+        {
+          "splashAdd": 8
+        },
+        {
+          "splashAdd": 16
+        },
+        {
+          "splashAdd": 24,
+          "slowDur": 1.5
+        }
+      ]
+    }
   }
 }

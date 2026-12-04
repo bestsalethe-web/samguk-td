@@ -1,7 +1,7 @@
 {
  "id": "1-2",
  "name": "청주 구원",
- "note": "경로 2개. 원본 웨이브. 유비+관우 Lv2 + 장비 원군(30초). 공성 타워 미구현, 타워 배율 ×1.0",
+ "note": "경로 2개. 원본 웨이브. 유비+관우 Lv2 + 장비 원군(30초). 공성 타워 해금(기획안 5-1), 타워 배율 ×1.0",
  "heroes": [
   "liu_bei",
   "guan_yu"
@@ -33,7 +33,8 @@
  "towerTierCap": 3,
  "families": [
   "archer",
-  "barracks"
+  "barracks",
+  "siege"
  ],
  "paths": [
   [

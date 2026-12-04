@@ -22,6 +22,7 @@ export interface TowerLog {
   name: string;
   tier: number;
   invested: number;
+  mastery?: number;
   builtT: number;
   removedT: number | null;
   activeTime: number; // 전투 중(적 존재) 시간
@@ -92,6 +93,7 @@ export class Telemetry {
       slot: t.slot + 1,
       name: t.name,
       tier: t.tier,
+      mastery: t.mastery ?? 0,
       invested: t.invested,
       utilization: t.activeTime > 0 ? pct(t.busyTime / t.activeTime) : 0,
       damage: Math.round(t.damage),
@@ -154,7 +156,7 @@ export class Telemetry {
       goldSpent: this.goldSpent,
       heroStandInDamageMult: this.damageMult,
       killZoneDwellAvg: allCount ? r1(allDwell / allCount) : 0,
-      utilization: { archer: byFamily('archer'), barracks: byFamily('barracks'), hero: depT > 0 ? pct(dep.reduce((a, h) => a + h.busyTime, 0) / depT) : null },
+      utilization: { archer: byFamily('archer'), barracks: byFamily('barracks'), mage: byFamily('mage'), siege: byFamily('siege'), hero: depT > 0 ? pct(dep.reduce((a, h) => a + h.busyTime, 0) / depT) : null },
       heroShare: { w3plus: share(this.waves.filter((w) => w.wave >= 3)), all: share(this.waves) },
       heroes: heroRows,
       waves: this.waves.map((w) => ({ ...w, duration: w.endT != null ? r1(w.endT - w.startT) : null })),

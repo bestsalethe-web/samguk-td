@@ -1,7 +1,25 @@
 export interface Pt { x: number; y: number }
 
+export type TowerFamily = 'archer' | 'barracks' | 'mage' | 'siege';
+
+/** 숙련 스킬 1레벨분 효과(그 레벨의 총합). 기획안 5-3 */
+export interface MasteryLevel {
+  attackSpeedPct?: number;
+  damagePct?: number;
+  soldierHpPct?: number;
+  splashAdd?: number;
+  slowDur?: number;
+}
+
+export interface MasteryDef {
+  name: string;
+  costs: number[];
+  desc: string[];
+  levels: MasteryLevel[];
+}
+
 export interface TowerDef {
-  family: 'archer' | 'barracks';
+  family: TowerFamily;
   tier: number;
   name: string;
   cost: number;
@@ -17,6 +35,19 @@ export interface TowerDef {
   rallyRange?: number;
   blockRange?: number;
   cavalryBonus?: number;
+  /** physical: 물리방어 적용, magic: 술법저항 적용(물리방어 무시) */
+  damageType?: 'physical' | 'magic';
+  /** 공성: 착탄 광역 반경(px) */
+  splashRadius?: number;
+  /** 착탄·피격 감속 */
+  slowPct?: number;
+  slowDur?: number;
+  /** 책사 3단계: 피격 적 술법저항 감소(%p, 중첩 없음) */
+  magicResistShred?: number;
+  /** 궁병 3단계: n발마다 1발 관통 */
+  pierceEvery?: number;
+  /** 3단계 숙련 스킬 */
+  mastery?: MasteryDef;
 }
 
 export interface EnemyDef {
@@ -37,6 +68,8 @@ export interface EnemyDef {
   breakBlockAfter?: number;
   cavalry?: boolean;
   archerReduction?: number;
+  /** 첩보 0단계 표시 계열(보병·기병·공중·수군). 없으면 cavalry 기준 */
+  category?: string;
 }
 
 export interface SpawnDef { enemy: string; count: number; interval: number; delay: number; path: number }
@@ -140,6 +173,10 @@ export interface Rules {
   projectileSpeed: number;
   soldierSpeed: number;
   heroStandInDamageMult: number;
+  /** 공성 투석 비행 시간(초) */
+  siegeFlightTime?: number;
+  /** 첩보 예고 등급 조건(기획안 3-9) */
+  intel?: { grade1: { family: string; minTier: number }; grade2: { family: string; minTier: number } };
 }
 
 export interface GameData {
