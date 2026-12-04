@@ -316,7 +316,7 @@ export class PrepScene extends Phaser.Scene {
     if (this.view === 'tower') {
       this.panel(20, by, 854, bh);
       this.viewTabs(36, by + 12);
-      drawTowerTab(this, this.root!, gd, st, 36, by + 54, 822, bh - 54);
+      drawTowerTab(this, this.root!, gd, st, 36, by + 54, 822, bh - 54, () => this.render());
     } else this.heroBoard(by, bh, sv, unlocked, roster);
 
     // ───── ④ 계책 / 첩보 탭 ─────

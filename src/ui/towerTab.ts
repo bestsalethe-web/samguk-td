@@ -11,29 +11,39 @@ import { C, CSS, FONT, FONT_TITLE } from './theme';
 export const TXT = {
   tabHero: '將 장수',
   tabTower: '樓 망루',
-  title: '망루 현황',
-  summary: (fams: string, cap: number) => `이번 전투  ${fams}  ·  ${cap}단계까지 건설`,
+  summary: (fams: string, cap: number) => `이번 전투  ${fams}  ·  Lv${cap}까지 강화`,
+  lv: (t: number) => `Lv${t}`,
+  famRange: (cap: number) => (cap <= 1 ? 'Lv1만 가능' : `Lv1~${cap} 가능`),
+  famOff: '이번 전투 미사용',
+  costBuild: (c: number) => `${c}금`,
+  costUp: (c: number) => `+${c}금`,
   build: (c: number) => `건설 ${c}금`,
-  upgrade: (c: number, total: number) => `강화 +${c}금 (누적 ${total})`,
-  dmg: (a: number, b: number, s: number) => `피해 ${a}~${b} · ${s}초`,
+  upgrade: (c: number, total: number) => `강화 +${c}금 (누적 ${total}금)`,
+  dmg: (a: number, b: number, s: number) => `피해 ${a}~${b} · ${s}초마다`,
   soldiers: (n: number, hp: number) => `병사 ${n}명 · HP ${hp}`,
-  soldierDmg: (a: number, b: number, r: number) => `피해 ${a}~${b} · 집결 ${r}`,
+  soldierDmg: (a: number, b: number) => `병사 피해 ${a}~${b}`,
   armor: (p: number) => `병사 방어 ${p}%`,
   range: (r: number) => `사거리 ${r}`,
-  magic: '술법 피해',
-  splash: (r: number) => `광역 ${r}`,
+  rally: (r: number) => `집결 반경 ${r}`,
+  magic: '술법 피해(물리방어 무시)',
+  splash: (r: number) => `광역 반경 ${r}`,
   slow: (p: number, d: number) => `감속 ${p}% ${d}초`,
   pierce: (n: number) => `${n}발마다 관통`,
   cavalry: (p: number) => `기병 피해 +${p}%`,
   shred: (p: number) => `술법저항 -${p}%p`,
-  mastery: (n: string) => `숙련 「${n}」`,
-  ok: '건설 가능',
-  notHere: '이번 불가',
+  mastery: (n: string, lv: string[], costs: number[]) => `숙련 「${n}」  ${lv.map((d, i) => `Lv${i + 1} ${d}(${costs[i]}금)`).join(' · ')}`,
+  hCost: '비용',
+  hAtk: '공격',
+  hRange: '사거리',
+  hTrait: '특성',
+  none: '없음',
+  stOk: '이번 전투 건설·강화 가능',
+  stCap: (cap: number) => `이번 전투는 Lv${cap}까지만 강화 가능`,
+  stFam: '이번 전투에서는 이 계열을 쓸 수 없음',
+  stLock: (sid: string) => `${sid}에서 해금`,
+  stLockUnknown: '아직 해금되지 않음',
   locked: (sid: string) => `${sid} 해금`,
-  lockedUnknown: '잠김',
-  famOk: '이번 전투 사용',
-  famOff: '이번 전투 미사용',
-  foot: '수치는 숙련 스킬 제외 기본값 · 술법 피해 = 물리방어 무시, 술법저항 적용 · 3단계 망루는 전투 중 숙련 스킬 구매 가능',
+  foot: '밝은 칸 = 이번 전투에서 지을 수 있는 레벨 · 어두운 칸 = 불가 · 칸을 누르면 아래에 상세가 나옵니다',
 };
 
 const FAMS = ['archer', 'barracks', 'mage', 'siege'] as const;
@@ -48,8 +58,8 @@ function firstStage(gd: GameData, fam: string, tier: number): StageDef | undefin
   return gd.stages.find((s) => !s.test && s.families.includes(fam) && s.towerTierCap >= tier);
 }
 
-/** 특성 한 줄 */
-function traits(d: TowerDef): string {
+/** 특성 목록 */
+function traits(d: TowerDef): string[] {
   const t: string[] = [];
   if (d.damageType === 'magic') t.push(TXT.magic);
   if (d.soldierArmor) t.push(TXT.armor(Math.round(d.soldierArmor * 100)));
@@ -58,14 +68,17 @@ function traits(d: TowerDef): string {
   if (d.pierceEvery) t.push(TXT.pierce(d.pierceEvery));
   if (d.cavalryBonus) t.push(TXT.cavalry(Math.round(d.cavalryBonus * 100)));
   if (d.magicResistShred) t.push(TXT.shred(Math.round(d.magicResistShred * 100)));
-  if (d.mastery) t.push(TXT.mastery(d.mastery.name));
-  return t.join(' · ');
+  return t;
 }
+
+/** 망루 탭에서 고른 칸(키 = towers.json 키) */
+let picked: string | null = null;
 
 /**
  * 망루 탭 본문. (x, y)부터 w×h 영역(탭 머리 아래)에 그려 root 컨테이너에 넣는다.
+ * 위: 계열 4열 × 레벨 사다리(레벨 수는 towers.json 대로, 4레벨이 생겨도 칸만 늘어남). 아래: 고른 망루 상세.
  */
-export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Container, gd: GameData, st: StageDef, x: number, y: number, w: number, h: number) {
+export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Container, gd: GameData, st: StageDef, x: number, y: number, w: number, h: number, rerender: () => void) {
   const sv = loadSave();
   const order = gd.stages.filter((s) => !s.test).map((s) => s.id);
   const curIdx = order.indexOf(st.id);
@@ -73,71 +86,120 @@ export function drawTowerTab(sc: Phaser.Scene, root: Phaser.GameObjects.Containe
   const T = (tx: number, ty: number, s: string, size: number, color: string, bold = false, font = FONT) =>
     add(sc.add.text(tx, ty, s, { fontFamily: font, fontSize: `${size}px`, color, fontStyle: bold ? 'bold' : 'normal' }));
   const R = (rx: number, ry: number, rw: number, rh: number, fill: number, a = 1) => add(sc.add.rectangle(rx, ry, rw, rh, fill, a).setOrigin(0));
+  const pic = (key: string, cx: number, by: number, bw: number, bh: number, tint?: number) => {
+    if (!sc.textures.exists(`tower_${key}`)) return;
+    const img = sc.add.image(cx, by, `tower_${key}`).setOrigin(0.5, 1);
+    img.setScale(Math.min(bw / img.frame.width, bh / img.frame.height));
+    if (tint != null) img.setTint(tint);
+    add(img);
+  };
+
+  // 칸 상태: ok(이번 전투 가능) / cap(계열은 쓰지만 레벨 초과) / fam(계열 미사용) / lock(미해금)
+  type Cell = { key: string; d: TowerDef; tier: number; total: number; state: 'ok' | 'cap' | 'fam' | 'lock'; first?: string };
+  const cols = FAMS.map((fam) => {
+    const cells: Cell[] = [];
+    let total = 0;
+    for (let tier = 1; gd.towers[`${fam}_${tier}`]; tier++) {
+      const key = `${fam}_${tier}`;
+      const d = gd.towers[key];
+      total += d.cost;
+      const famHere = st.families.includes(fam);
+      const fst = firstStage(gd, fam, tier);
+      const fi = fst ? order.indexOf(fst.id) : -1;
+      const here = famHere && tier <= st.towerTierCap;
+      const unlocked = here || (!!fst && ((sv.stars[fst.id] ?? 0) > 0 || (curIdx >= 0 && fi >= 0 && fi <= curIdx)));
+      cells.push({ key, d, tier, total, state: here ? 'ok' : !unlocked ? 'lock' : famHere ? 'cap' : 'fam', first: fst?.id });
+    }
+    return { fam, cells };
+  });
+  const all = cols.flatMap((c) => c.cells);
+  if (!picked || !all.some((c) => c.key === picked)) picked = (all.find((c) => c.state === 'ok') ?? all[0])?.key ?? null;
+  const maxT = Math.max(1, ...cols.map((c) => c.cells.length));
 
   const famNames = st.families.map((f) => FAMILY_STYLE[f as keyof typeof FAMILY_STYLE]?.name ?? f).join('·');
   T(x + w, y - 40, TXT.summary(famNames, st.towerTierCap), 13, CSS.dim).setOrigin(1, 0);
 
   const GAP = 8;
   const cw = (w - GAP * 3) / 4;
-  const HEAD = 28;
-  const CH = 88;
+  const HEAD = 26;
+  const RH = 38;
   const VG = 5;
-  FAMS.forEach((fam, i) => {
+  cols.forEach(({ fam, cells }, i) => {
     const cx = x + i * (cw + GAP);
     const fs = FAMILY_STYLE[fam];
     const famHere = st.families.includes(fam);
-    // 계열 머리
+    // 계열 머리: 이름 + 이번 전투 가능 레벨
     R(cx, y, cw, HEAD - 4, famHere ? 0x2a231c : 0x17130f, 0.95).setStrokeStyle(1, famHere ? C.gold : 0x3a3026);
     R(cx, y, 5, HEAD - 4, fs.color, 1);
-    T(cx + 14, y + 4, fs.name, 15, famHere ? '#fff4d0' : CSS.mute, true, FONT_TITLE);
-    T(cx + cw - 8, y + 6, famHere ? TXT.famOk : TXT.famOff, 11, famHere ? CSS.jade : CSS.mute, true).setOrigin(1, 0);
-
-    let total = 0;
-    for (let tier = 1; tier <= 3; tier++) {
-      const key = `${fam}_${tier}`;
-      const d = gd.towers[key];
-      const cy = y + HEAD + (tier - 1) * (CH + VG);
-      if (!d) continue;
-      total += d.cost;
-      const here = famHere && tier <= st.towerTierCap;
-      const fst = firstStage(gd, fam, tier);
-      const fi = fst ? order.indexOf(fst.id) : -1;
-      const unlocked = here || (!!fst && ((sv.stars[fst.id] ?? 0) > 0 || (curIdx >= 0 && fi >= 0 && fi <= curIdx)));
-      R(cx, cy, cw, CH, here ? 0x241d16 : 0x14110d, 0.92).setStrokeStyle(here ? 1.5 : 1, here ? C.goldHi : 0x3a3026, here ? 0.9 : 1);
-      // 그림(없으면 계열 색 사각형)
-      const bw = 62;
-      R(cx + 4, cy + 4, bw, CH - 8, 0x0d0b09, 0.85);
-      if (sc.textures.exists(`tower_${key}`)) {
-        const img = sc.add.image(cx + 4 + bw / 2, cy + CH - 6, `tower_${key}`).setOrigin(0.5, 1);
-        const sz = img.frame;
-        img.setScale(Math.min((bw - 4) / sz.width, (CH - 12) / sz.height));
-        if (!unlocked) img.setTint(0x2a241d);
-        else if (!here) img.setTint(0x8a8070);
-        add(img);
-      } else {
-        R(cx + 4 + bw / 2 - 18, cy + CH / 2 - 18, 36, 36, unlocked ? fs.color : 0x2a241d);
-        T(cx + 4 + bw / 2, cy + CH / 2, fs.short, 16, '#fff', true).setOrigin(0.5);
-      }
-      if (!unlocked) T(cx + 4 + bw / 2, cy + CH / 2, '?', 26, '#5a5040', true, FONT_TITLE).setOrigin(0.5);
-      // 글
-      const tx = cx + bw + 12;
-      const tw = cw - bw - 16;
-      const dimC = unlocked ? CSS.paper : CSS.mute;
-      T(tx, cy + 3, d.name, 15, unlocked ? '#fff4d0' : CSS.mute, true, FONT_TITLE);
-      T(tx, cy + 22, tier === 1 ? TXT.build(d.cost) : TXT.upgrade(d.cost, total), 11, unlocked ? CSS.gold : CSS.mute, true);
-      const atk = d.family === 'barracks' ? TXT.soldiers(d.soldierCount ?? 0, d.soldierHp ?? 0) : TXT.dmg(d.dmgMin, d.dmgMax, d.attackSpeed);
-      const rng = d.family === 'barracks' ? TXT.soldierDmg(d.dmgMin, d.dmgMax, d.rallyRange ?? 0) : TXT.range(d.range ?? 0);
-      T(tx, cy + 36, atk, 11, dimC);
-      T(tx, cy + 49, rng, 11, dimC);
-      T(tx, cy + 62, traits(d) || '-', 10, unlocked ? CSS.dim : CSS.mute).setWordWrapWidth(tw, true).setLineSpacing(-1).setMaxLines(2);
-      // 상태 꼬리표
-      const tag = here ? TXT.ok : unlocked ? TXT.notHere : fst ? TXT.locked(fst.id) : TXT.lockedUnknown;
-      const tagC = here ? C.jade : unlocked ? 0x3a3026 : 0x5a2a20;
-      const tt = sc.add.text(0, 0, tag, { fontFamily: FONT, fontSize: '10px', color: '#fbeee0', fontStyle: 'bold' });
-      const tagW = tt.width + 10;
-      R(cx + 4 + (bw - tagW) / 2, cy + CH - 21, tagW, 17, tagC, 0.95);
-      add(tt.setPosition(cx + 4 + bw / 2, cy + CH - 12.5).setOrigin(0.5));
-    }
+    T(cx + 14, y + 3, fs.name, 14, famHere ? '#fff4d0' : CSS.mute, true, FONT_TITLE);
+    T(cx + cw - 8, y + 5, famHere ? TXT.famRange(Math.min(st.towerTierCap, cells.length)) : TXT.famOff, 11, famHere ? CSS.jade : CSS.mute, true).setOrigin(1, 0);
+    // 레벨 사다리
+    cells.forEach((c) => {
+      const ry = y + HEAD + (c.tier - 1) * (RH + VG);
+      const ok = c.state === 'ok';
+      const sel = c.key === picked;
+      const box = R(cx, ry, cw, RH, ok ? 0x2e2519 : 0x100d0a, ok ? 0.95 : 0.9).setStrokeStyle(sel ? 2.5 : 1, sel ? C.goldHi : ok ? 0x8a6a28 : 0x2a241d);
+      // 레벨 표시
+      R(cx + 4, ry + 4, 30, RH - 8, ok ? C.verm : 0x2a241d, 1);
+      T(cx + 19, ry + RH / 2, TXT.lv(c.tier), 11, ok ? '#fbeee0' : '#6a5f4c', true).setOrigin(0.5);
+      // 그림
+      pic(c.key, cx + 56, ry + RH - 2, 34, RH - 4, ok ? undefined : c.state === 'lock' ? 0x2a241d : 0x4a443c);
+      // 이름·비용 또는 해금 조건
+      T(cx + 78, ry + 4, c.d.name, 13, ok ? '#fff4d0' : '#6a5f4c', true, FONT_TITLE);
+      const sub = c.state === 'lock' ? (c.first ? TXT.locked(c.first) : TXT.stLockUnknown) : c.tier === 1 ? TXT.costBuild(c.d.cost) : TXT.costUp(c.d.cost);
+      T(cx + 78, ry + 21, sub, 10, ok ? CSS.gold : c.state === 'lock' ? '#8a4a3a' : '#5a5040', true);
+      // 레벨 잇는 줄
+      if (c.tier > 1) R(cx + 18, ry - VG, 2, VG, ok ? C.gold : 0x2a241d, 1);
+      const hov = R(cx, ry, cw, RH, 0xffffff, 0.06).setAlpha(0);
+      const z = add(sc.add.rectangle(cx, ry, cw, RH, 0xffffff, 0.001).setOrigin(0).setInteractive({ useHandCursor: true }));
+      z.on('pointerover', () => hov.setAlpha(1));
+      z.on('pointerout', () => hov.setAlpha(0));
+      z.on('pointerdown', () => {
+        picked = c.key;
+        rerender();
+      });
+      void box;
+    });
   });
-  T(x, Math.min(y + HEAD + 3 * CH + 2 * VG + 8, y + h - 16), TXT.foot, 11, CSS.mute);
+
+  // ───── 상세(고른 망루 1기) ─────
+  const c = all.find((k) => k.key === picked);
+  const dy = y + HEAD + maxT * (RH + VG) + 6;
+  const dh = y + h - 22 - dy;
+  T(x, y + h - 16, TXT.foot, 11, CSS.mute);
+  if (!c || dh < 60) return;
+  const ok = c.state === 'ok';
+  const d = c.d;
+  const lock = c.state === 'lock';
+  R(x, dy, w, dh, 0x14110d, 0.92).setStrokeStyle(1, ok ? C.gold : 0x4a4032);
+  R(x + 8, dy + 8, 92, dh - 16, 0x0d0b09, 0.85);
+  pic(c.key, x + 54, dy + dh - 10, 86, dh - 20, ok ? undefined : lock ? 0x3a342c : 0x6a6258);
+  const tx = x + 114;
+  R(tx, dy + 10, 36, 22, ok ? C.verm : 0x3a3026, 1);
+  T(tx + 18, dy + 21, TXT.lv(c.tier), 12, '#fbeee0', true).setOrigin(0.5);
+  const nm = T(tx + 44, dy + 6, d.name, 22, ok ? '#fff4d0' : CSS.dim, true, FONT_TITLE);
+  T(tx + 44 + nm.width + 10, dy + 9, FAMILY_STYLE[d.family]?.name ?? '', 13, CSS.dim);
+  const stText = c.state === 'ok' ? TXT.stOk : c.state === 'cap' ? TXT.stCap(st.towerTierCap) : c.state === 'fam' ? TXT.stFam : c.first ? TXT.stLock(c.first) : TXT.stLockUnknown;
+  T(x + w - 14, dy + 12, stText, 13, ok ? CSS.jade : c.state === 'lock' ? CSS.verm : CSS.mute, true).setOrigin(1, 0);
+  // 능력치 칸 4개
+  const atk = d.family === 'barracks' ? `${TXT.soldiers(d.soldierCount ?? 0, d.soldierHp ?? 0)}\n${TXT.soldierDmg(d.dmgMin, d.dmgMax)}` : TXT.dmg(d.dmgMin, d.dmgMax, d.attackSpeed);
+  const rng = d.family === 'barracks' ? TXT.rally(d.rallyRange ?? 0) : TXT.range(d.range ?? 0);
+  const cost = c.tier === 1 ? TXT.build(d.cost) : TXT.upgrade(d.cost, c.total);
+  const tr = traits(d);
+  const boxes: [string, string, number][] = [
+    [TXT.hCost, cost, 170],
+    [TXT.hAtk, atk, 150],
+    [TXT.hRange, rng, 100],
+    [TXT.hTrait, tr.join(' · ') || TXT.none, w - 114 - 14 - 170 - 150 - 100 - 24],
+  ];
+  let bx = tx;
+  const by = dy + 40;
+  const bh = Math.max(40, dh - 40 - (d.mastery ? 28 : 8));
+  for (const [k, v, bw] of boxes) {
+    R(bx, by, bw, bh, 0x1b1713, 0.9).setStrokeStyle(1, 0x3a3026);
+    T(bx + 8, by + 4, k, 11, CSS.mute);
+    T(bx + 8, by + 19, v, 12, ok ? CSS.paper : CSS.dim, true).setWordWrapWidth(bw - 14, true).setLineSpacing(1);
+    bx += bw + 8;
+  }
+  if (d.mastery) T(tx, by + bh + 7, TXT.mastery(d.mastery.name, d.mastery.desc, d.mastery.costs), 11, ok ? CSS.gold : CSS.mute);
 }
