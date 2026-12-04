@@ -153,7 +153,7 @@ export class DuelSystem {
   }
 
   // ───────── 영웅 지목 ─────────
-  /** intro가 있으면 적정 보고(적장 카드)와 한 화면: 정보 + 영웅 지목, 자동 지목 타이머 없음 */
+  /** intro가 있으면 적 정보 카드(적장 카드)와 한 화면: 정보 + 영웅 지목, 자동 지목 타이머 없음 */
   open(o: DuelOffer, intro?: LeaderIntro) {
     if (this.s) return;
     const heroes = this.candidates();
@@ -181,7 +181,7 @@ export class DuelSystem {
     ui.add(fr);
     if (body) {
       ui.add(sc.add.rectangle(px + 4, py + 4, pw - 8, 40, 0x6a231c, 0.9).setOrigin(0));
-      ui.add(sc.add.text(px + 18, py + 22, '敵情報告 · 적정 보고 — 적장 출현', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
+      ui.add(sc.add.text(px + 18, py + 22, '敵情 · 적 정보 — 적장 출현', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
       ui.add(sc.add.text(px + pw - 18, py + 22, '도감 등록됨', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
       ui.add(sc.add.container(px + 10, py + 52, body.objs));
       ui.add(sc.add.rectangle(px + 20, py + top + 4, pw - 40, 1.5, C.gold, 0.6).setOrigin(0));

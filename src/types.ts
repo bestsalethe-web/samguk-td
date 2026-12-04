@@ -88,7 +88,7 @@ export interface EnemyDef {
   guardAura?: { radius: number; pct: number };
   /** 동작 스프라이트 메타(JSON) 경로(걷기·공격 2행). 없으면 임시 도형 */
   sprite?: string;
-  /** 적정 보고 카드·도감(기획안 9장) */
+  /** 적 정보 카드·도감(기획안 9장) */
   report?: EnemyReport;
   /** 보스 스킬(장각, 기획안 6-1) */
   bossSkills?: BossSkills;

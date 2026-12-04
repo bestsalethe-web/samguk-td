@@ -97,7 +97,7 @@ export class Telemetry {
   objects: { name: string; uses: number; damage: number; kills: number }[] = [];
   /** 킬존 체류(설계 기준, 12-04 재정의): 종료 시점 타워 배치에서 잡병(70px/s)이 사거리 안을 지나는 시간. 경로별 */
   killZonePass: number[] = [];
-  /** MVP 5번: 출진 편성·계책·보스 스킬·적정 보고·척후 사용 기록 */
+  /** MVP 5번: 출진 편성·계책·보스 스킬·적 정보 카드·척후 사용 기록 */
   extra: Record<string, unknown> = {};
 
   constructor(stageId: string) {

@@ -122,7 +122,7 @@ export function openConfirm(sc: Phaser.Scene, title: string, body: string, yes: 
   return m;
 }
 
-/** 설정: 난이도 · 적정 보고 카드 · 언어 · 진행 초기화 */
+/** 설정: 난이도 · 적 정보 카드 · 언어 · 진행 초기화 */
 export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () => void; onReset?: () => void } = {}) {
   const PW = 620;
   const PH = 430;
@@ -155,7 +155,7 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
         rebuild();
       }, { origin: 'right', size: 14, depth: 5, tone: on ? 'gold' : 'ink' });
     });
-    const y1 = row(1, '적정 보고 카드', '처음 만난 적의 정보 카드를 전투 중에 띄웁니다');
+    const y1 = row(1, '적 정보 카드', '처음 만난 적의 정보 카드를 전투 중에 띄웁니다');
     new UiButton(sc, px + PW - 40, y1, 120, 36, sv.settings.reportCards ? '켜짐' : '꺼짐', () => {
       sv.settings.reportCards = !sv.settings.reportCards;
       writeSave();

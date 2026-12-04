@@ -82,7 +82,7 @@ export class GameScene extends Phaser.Scene {
   scout!: ScoutSystem;
   /** create 완료(씬 객체가 재사용되므로 자동 실측은 이 값을 기다림) */
   ready = false;
-  /** 적정 보고 카드 등 전투 정지 화면 */
+  /** 적 정보 카드 등 전투 정지 화면 */
   private modal = false;
   /** 이번 판 병장기 획득 기록 */
   private rewardLines: string[] = [];
@@ -927,7 +927,7 @@ export class GameScene extends Phaser.Scene {
       if (def.bossSkills) this.boss.add(e);
       if (this.duel.canOffer(e)) {
         this.duel.offer(e);
-        // 적장 첫 등장: 적정 보고 + 일기토 신청을 한 화면으로(기획안 9장)
+        // 적장 첫 등장: 적 정보 카드 + 일기토 신청을 한 화면으로(기획안 9장)
         if (intro) {
           const o = this.duel.offers.find((x) => x.enemy === e);
           if (o) this.duel.open(o, intro);
