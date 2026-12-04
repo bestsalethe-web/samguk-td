@@ -920,7 +920,7 @@ export class GameScene extends Phaser.Scene {
           if (dist(e.pos, t.pos) <= range) {
             covered.add(e);
             if (e.pending >= e.hp) continue; // 이미 치사량 투사체가 날아가는 적은 건너뜀
-            if (!target || e.d > target.d) target = e;
+            if (!target || e.path.length - e.d < target.path.length - target.d) target = e; // 본진까지 남은 거리가 가장 짧은 적(경로 길이가 달라도 공정)
           }
         }
         t.target = target;
