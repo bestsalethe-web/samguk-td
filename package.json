@@ -8,13 +8,66 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "sim:duel": "esbuild scripts/duel-sim.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/duel-sim.mjs --log-level=warning && node node_modules/.cache/duel-sim.mjs",
-    "sim:play": "node scripts/autoplay.mjs"
-  },
-  "dependencies": {
-    "phaser": "3.90.0"
+    "sim:play": "node scripts/autoplay.mjs",
+    "build:desktop": "tsc --noEmit && vite build --mode desktop",
+    "desktop": "npm run build:desktop && electron .",
+    "dist:win": "npm run build:desktop && electron-builder --win --x64"
   },
   "devDependencies": {
+    "electron": "44.11.5",
+    "electron-builder": "26.18.0",
+    "phaser": "3.90.0",
     "typescript": "5.8.3",
     "vite": "6.3.5"
+  },
+  "description": "삼국 수성전 : 도원의 맹세",
+  "author": "Jerry Game Studio",
+  "main": "desktop/main.cjs",
+  "build": {
+    "appId": "com.jerrygamestudio.samgukdefense",
+    "productName": "SamgukDefense",
+    "copyright": "© 2026 Jerry Game Studio",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/main.cjs",
+      "desktop/preload.cjs",
+      "build/icon.png",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "executableName": "SamgukDefense"
+    },
+    "linux": {
+      "target": [
+        "dir"
+      ]
+    },
+    "electronLanguages": [
+      "ko",
+      "en-US",
+      "zh-CN",
+      "ja"
+    ],
+    "artifactName": "SamgukDefense-${version}-win-x64.${ext}"
   }
 }

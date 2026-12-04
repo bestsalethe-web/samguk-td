@@ -1,0 +1,16 @@
+/* scripts/desktop_fonts.py 가 만든 파일(직접 고치지 말 것) */
+@font-face { font-family: 'Gowun Batang'; font-style: normal; font-weight: 400; font-display: swap; src: url(./GowunBatang-400.woff2) format('woff2'); }
+@font-face { font-family: 'Gowun Batang'; font-style: normal; font-weight: 700; font-display: swap; src: url(./GowunBatang-700.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans KR'; font-style: normal; font-weight: 400; font-display: swap; src: url(./NotoSansKR-400.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans KR'; font-style: normal; font-weight: 500; font-display: swap; src: url(./NotoSansKR-500.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans KR'; font-style: normal; font-weight: 700; font-display: swap; src: url(./NotoSansKR-700.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans SC'; font-style: normal; font-weight: 400; font-display: swap; src: url(./NotoSansSC-400.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans SC'; font-style: normal; font-weight: 500; font-display: swap; src: url(./NotoSansSC-500.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans SC'; font-style: normal; font-weight: 700; font-display: swap; src: url(./NotoSansSC-700.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Serif SC'; font-style: normal; font-weight: 400; font-display: swap; src: url(./NotoSerifSC-400.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Serif SC'; font-style: normal; font-weight: 700; font-display: swap; src: url(./NotoSerifSC-700.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans JP'; font-style: normal; font-weight: 400; font-display: swap; src: url(./NotoSansJP-400.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans JP'; font-style: normal; font-weight: 500; font-display: swap; src: url(./NotoSansJP-500.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Sans JP'; font-style: normal; font-weight: 700; font-display: swap; src: url(./NotoSansJP-700.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Serif JP'; font-style: normal; font-weight: 400; font-display: swap; src: url(./NotoSerifJP-400.woff2) format('woff2'); }
+@font-face { font-family: 'Noto Serif JP'; font-style: normal; font-weight: 700; font-display: swap; src: url(./NotoSerifJP-700.woff2) format('woff2'); }
