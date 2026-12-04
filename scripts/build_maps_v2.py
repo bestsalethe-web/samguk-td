@@ -572,5 +572,19 @@ COMMON = {
 
 EXTRA.update({'1-1': extra_1_1, '1-2': extra_1_2, '1-3': extra_1_3})
 
+def apply_painted():
+    """scripts/map_art/bg_<id>.png(Gemini 통그림, 우리 렌더를 원본으로 다시 그린 것)이 있으면 최종 배경으로 쓴다.
+    길·부지 위치가 스테이지 JSON과 맞는지 확인된 그림만 넣는다."""
+    from PIL import Image
+    art = os.path.join(os.path.dirname(__file__), 'map_art')
+    for sid in ('1-1', '1-2', '1-3'):
+        src = os.path.join(art, f'bg_{sid}.png')
+        if os.path.exists(src):
+            Image.open(src).convert('RGB').resize((1280, 720), Image.LANCZOS).save(
+                os.path.join(bm.ROOT, 'public', 'maps', f'{sid}.png'), optimize=True)
+            print(sid, '통그림 적용', src)
+
+
 if __name__ == '__main__':
     bm.main()
+    apply_painted()
