@@ -5,6 +5,7 @@ import type { Enemy } from './entities';
 import { C, CSS, FONT, FONT_TITLE } from '../ui/theme';
 import type { Hero } from './hero';
 import type { DuelOutcome, DuelParams } from './duelRules';
+import { goodAt, perfectAt } from './duelRules';
 
 const W = 1280;
 const H = 720;
@@ -213,7 +214,7 @@ export class DuelScreen {
       this.add(sc.add.rectangle(tx, H - 42, 3, 22, C.vermHi));
       this.add(sc.add.text(tx, H - 62, `승리 ${p.target}`, { fontFamily: FONT, fontSize: '12px', color: CSS.verm }).setOrigin(0.5));
       this.add(sc.add.text(gx + gw, H - 62, `대승 ${p.rounds * 2}`, { fontFamily: FONT, fontSize: '12px', color: CSS.gold }).setOrigin(1, 0.5));
-      this.add(sc.add.text(W - 120, H - 50, `무력차 ${p.diff >= 0 ? '+' : ''}${p.diff}\n퍼펙트창 ${Math.round(p.perfectMs)}ms`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim, align: 'right' }).setOrigin(1, 0.5));
+      this.add(sc.add.text(W - 120, H - 50, `무력차 ${p.diff >= 0 ? '+' : ''}${p.diff}\n퍼펙트창 ${Math.round(p.perfectMs)}→${Math.round(perfectAt(p, p.rounds - 1))}ms`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim, align: 'right' }).setOrigin(1, 0.5));
     }
   }
 
@@ -321,8 +322,8 @@ export class DuelScreen {
       const pxPerMs = (RING_R0 - TARGET_R) / T;
       const g = this.zone;
       g.clear();
-      const good = (this.p.goodMs / 2) * pxPerMs;
-      const perf = (this.p.perfectMs / 2) * pxPerMs;
+      const good = (goodAt(this.p, round) / 2) * pxPerMs;
+      const perf = (perfectAt(this.p, round) / 2) * pxPerMs;
       g.lineStyle(good * 2, C.jadeHi, 0.22);
       g.strokeCircle(0, 0, TARGET_R);
       g.lineStyle(perf * 2, GOLD, 0.3);

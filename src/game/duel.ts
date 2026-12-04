@@ -4,7 +4,7 @@ import type { DuelRules } from '../types';
 import type { Enemy } from './entities';
 import { C, CSS, FONT, FONT_TITLE, UiButton, drawFrame } from '../ui/theme';
 import type { Hero } from './hero';
-import { DuelOutcome, DuelParams, duelParams, judgeTap, outcomeOf } from './duelRules';
+import { DuelOutcome, DuelParams, duelParams, goodAt, judgeTap, outcomeOf, perfectAt } from './duelRules';
 import { DuelScreen } from './duelScreen';
 
 /** 주격 조사(이/가) */
@@ -204,7 +204,7 @@ export class DuelSystem {
       ui.add(sc.add.rectangle(px + 14, y, pw - 28, 64, h === near ? 0x3a2a14 : C.ink2, 0.9).setOrigin(0).setStrokeStyle(h === near ? 2 : 1, C.gold, h === near ? 0.9 : 0.35));
       ui.add(sc.add.text(px + 28, y + 8, `${h.name}  무력 ${h.def.might}${h === near ? '   ◀ 공격 범위 안' : ''}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: h === near ? CSS.gold : CSS.paper, fontStyle: 'bold' }));
       ui.add(
-        sc.add.text(px + 28, y + 36, `무력차 ${p.rawDiff >= 0 ? '+' : ''}${p.rawDiff} → 보정 ${p.diff >= 0 ? '+' : ''}${p.diff} · ${p.rounds}합 목표 ${p.target}점 · 퍼펙트창 ${Math.round(p.perfectMs)}ms`, {
+        sc.add.text(px + 28, y + 36, `무력차 ${p.rawDiff >= 0 ? '+' : ''}${p.rawDiff} → 보정 ${p.diff >= 0 ? '+' : ''}${p.diff} · ${p.rounds}합 목표 ${p.target}점 · 퍼펙트창 ${Math.round(p.perfectMs)}→${Math.round(perfectAt(p, p.rounds - 1))}ms`, {
           fontFamily: FONT,
           fontSize: '13px',
           color: CSS.dim,
@@ -293,7 +293,7 @@ export class DuelSystem {
   private judge(errMs: number | null) {
     const s = this.s!;
     const p = s.params!;
-    const j = judgeTap(errMs, p);
+    const j = judgeTap(errMs, p, s.round);
     s.judges.push(j);
     s.score += j;
     s.phase = 'judged';
@@ -330,8 +330,8 @@ export class DuelSystem {
         const T = p.ringSecs[s.round] * 1000;
         const el = performance.now() - s.ringStart;
         const err = el - T;
-        s.screen?.setRing(el / T, Math.abs(err) <= p.goodMs / 2);
-        if (err > p.goodMs / 2) this.judge(null); // 입력 없음 = 미스
+        s.screen?.setRing(el / T, Math.abs(err) <= goodAt(p, s.round) / 2);
+        if (err > goodAt(p, s.round) / 2) this.judge(null); // 입력 없음 = 미스
         break;
       }
       case 'judged':

@@ -156,6 +156,10 @@ export interface DuelRules {
   ringSecs: number;
   ringSpeedUpMight: number;
   ringSpeedUp: number;
+  /** 합마다 링 속도 증가율(모든 적장) */
+  ringRoundSpeedUp?: number;
+  /** 합별 판정창 배율 [1합, 2합, …] */
+  roundWindowMult?: number[];
   autoBase: number;
   autoPerMight: number;
   autoMin: number;
