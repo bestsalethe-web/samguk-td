@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import type { GameData, Loadout, StageDef } from '../types';
 import { FAMILY_STYLE, FONT } from '../game/entities';
 import { defaultLoadout, forge, forgeCost, gearUnlocked, loadSave, resetForge, writeSave } from '../game/save';
-import { enemyIcon } from '../game/report';
+import { enemyIcon, ensureUnitAnims, preloadUnitSheets } from '../game/report';
 import { ensureUiTextures } from '../ui/theme';
 
 const W = 1280;
@@ -35,10 +35,12 @@ export class PrepScene extends Phaser.Scene {
     for (const [id, meta] of Object.entries(this.gd.sprites)) {
       if (meta.url && !this.textures.exists(`hero_${id}`)) this.load.spritesheet(`hero_${id}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
     }
+    preloadUnitSheets(this, this.gd);
   }
 
   create() {
     ensureUiTextures(this);
+    ensureUnitAnims(this, this.gd);
     const bgKey = `menu_${this.stage.id}`;
     if (this.textures.exists(bgKey)) this.add.image(W / 2, H / 2, bgKey).setDisplaySize(W, H).setAlpha(0.22);
     this.add.rectangle(W / 2, H / 2, W, H, 0x1b1713, this.textures.exists(bgKey) ? 0.86 : 1);
@@ -192,7 +194,7 @@ export class PrepScene extends Phaser.Scene {
       const d = gd.enemies[k];
       const seen = !!sv.codex[k];
       const x = rx + 40 + i * 140;
-      c.add(enemyIcon(this, k, d, x, iy + 196, 14));
+      c.add(enemyIcon(this, k, d, x, iy + 196, 14, seen));
       this.txt(c, x + 32, iy + 184, seen ? d.name : '???', 14, '#231f1c', true);
       this.txt(c, x + 32, iy + 202, seen ? `${d.kind}${d.power ? ` 무력 ${d.power}` : ''}` : '미확인', 11, '#5a4a30');
     });
