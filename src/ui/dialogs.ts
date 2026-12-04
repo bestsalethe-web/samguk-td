@@ -249,7 +249,7 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
 /** 크레딧 */
 export function openCredits(sc: Phaser.Scene) {
   const PW = 560;
-  const PH = 440;
+  const PH = 376;
   const px = W / 2 - PW / 2;
   const py = H / 2 - PH / 2;
   const m = new Modal(sc, () => {
@@ -257,12 +257,10 @@ export function openCredits(sc: Phaser.Scene) {
     head(sc, W / 2, py + 40, '列傳', '크레딧');
     const lines: [string, string][] = [
       ['제작', 'JERRY GAME STUDIO'],
-      ['기획 · 디렉션', '캐로트'],
-      ['개발 · 밸런스 · UI', 'Claude (Anthropic)'],
-      ['아트', 'Gemini 생성 원화 → 수묵 담채 보정'],
-      ['음악 · 효과음', 'AI로 생성한 배경음악 및 효과음'],
+      ['기획 · 디렉션', 'Jerry Game Studio'],
+      ['개발 · 밸런스 · UI · 아트', 'Jerry Game Studio'],
+      ['음악 · 효과음', 'Jerry Game Studio'],
       ['엔진', 'Phaser 3 · TypeScript · Vite'],
-      ['글꼴', 'Gowun Batang · Noto Sans KR (OFL)'],
       ['원전', '정사 삼국지 · 삼국지연의 (재해석)'],
     ];
     lines.forEach(([a, b], i) => {
@@ -270,7 +268,7 @@ export function openCredits(sc: Phaser.Scene) {
       sc.add.text(W / 2 - 16, y, a, { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(1, 0.5);
       sc.add.text(W / 2 + 16, y, b, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
     });
-    sc.add.rectangle(W / 2, py + 96 + 3.5 * 36, 2, 7 * 36 + 28, C.verm, 0.6);
+    sc.add.rectangle(W / 2, py + 96 + ((lines.length - 1) / 2) * 36, 2, (lines.length - 1) * 36 + 28, C.verm, 0.6);
     // 데모판 엔딩 크레딧 다시 보기(끝나면 이 화면으로 복귀)
     new UiButton(sc, W / 2 - 90, py + PH - 36, 160, 40, '엔딩 크레딧', () => {
       m.close();

@@ -89,7 +89,7 @@ export class TitleScene extends Phaser.Scene {
   private drawTitle() {
     const x = 84;
     // 판본 표식
-    this.add.text(W - 34, 34, 'MVP 체험판  ·  1장 도원결의  3전투', { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } }).setOrigin(1, 0);
+    this.add.text(W - 34, 34, '체험판  ·  1장 도원결의  3전투', { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } }).setOrigin(1, 0);
     this.add.text(x + 2, 72, '三 國 守 城 傳', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.dim }).setAlpha(0.9);
     const t = this.add.text(x, 100, '삼국 수성전', { fontFamily: FONT_TITLE, fontSize: '78px', color: CSS.gold, fontStyle: 'bold' }).setShadow(0, 4, '#000', 10, true, true);
     // 인장(桃園)
