@@ -13,14 +13,12 @@
     "desktop": "npm run build:desktop && electron .",
     "dist:win": "npm run build:desktop && electron-builder --win --x64"
   },
-  "dependencies": {
-    "phaser": "3.90.0"
-  },
   "devDependencies": {
-    "typescript": "5.8.3",
-    "vite": "6.3.5",
     "electron": "44.11.5",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "phaser": "3.90.0",
+    "typescript": "5.8.3",
+    "vite": "6.3.5"
   },
   "description": "삼국 수성전 : 도원의 맹세",
   "author": "Jerry Game Studio",
