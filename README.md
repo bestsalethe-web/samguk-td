@@ -61,4 +61,4 @@ npm run build    # dist/ 생성
 
 ## 아트
 
-`public/sprites/heroes/` 는 공유 폴더 `art_ref/sprites/` 의 3형제 동작 시트 v01(4열×3행, 셀 256px)입니다. 교체할 때는 같은 이름으로 덮어쓰면 됩니다. `heroes.json` 의 `sprite` 키를 지우면 회색 도형으로 돌아갑니다. 표시 크기는 `rules.spriteScale`(현재 0.6)로 조정합니다.
+`public/sprites/heroes/` 는 공유 폴더 `art_ref/sprites/` 의 3형제 동작 시트 v01(4열×3행, 셀 256px)입니다. 교체할 때는 같은 이름으로 덮어쓰면 됩니다. `heroes.json` 의 `sprite` 키를 지우면 회색 도형으로 돌아갑니다. 표시 크기는 `rules.spriteScale`(현재 0.6)로 조정합니다. 대기 중엔 정지 자세(`idleFrame`), 이동 중엔 `run` 애니메이션을 재생합니다. 시트에 run 행이 아직 없어 상하 반동·기울기로 임시 표현하며, 시트 4행(run)과 JSON `anims`에 `<영웅>_run` 이 들어오면 자동으로 그 동작을 씁니다.

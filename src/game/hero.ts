@@ -199,7 +199,7 @@ export class Hero implements Blocker, DamageSource {
     this.ring.setVisible(on);
   }
 
-  playAnim(name: 'idle' | 'attack' | 'skill') {
+  playAnim(name: 'idle' | 'attack' | 'skill' | 'run') {
     if (!this.sprite) {
       if (name !== 'idle' && this.body) this.scene.tweens.add({ targets: this.body, scale: { from: name === 'skill' ? 1.5 : 1.2, to: 1 }, duration: 180 });
       return;
@@ -220,7 +220,48 @@ export class Hero implements Blocker, DamageSource {
     if (this.sprite && Math.abs(x - this.pos.x) > 1) this.sprite.setFlipX(x < this.pos.x);
   }
 
+  // ───── 이동 모션 ─────
+  private lastPos: Pt | null = null;
+  private running = false;
+  private stride = 0; // 이동 거리 누적(보폭 위상)
+  private stillT = 0;
+
+  /** run 애니메이션(시트 4행)이 있으면 재생, 없으면 보폭 흔들림(상하 반동 + 좌우 기울기)으로 대체 */
+  private updateRun(moved: number) {
+    const target = (this.sprite ?? this.body) as (Phaser.GameObjects.Components.Transform & Phaser.GameObjects.GameObject) | null;
+    if (!target) return;
+    const baseY = this.sprite ? 12 : 0;
+    const runKey = `hero_${this.id}_run`;
+    const hasRun = !!this.sprite && this.scene.anims.exists(runKey);
+    const busy = !!this.sprite && this.sprite.anims.isPlaying && this.sprite.anims.currentAnim?.key !== runKey;
+    if (moved > 0.15 && !busy) {
+      this.stillT = 0;
+      if (!this.running) {
+        this.running = true;
+        if (hasRun) this.sprite!.play(runKey, true);
+      }
+      if (!hasRun) {
+        this.stride += moved;
+        const ph = this.stride * 0.16; // 약 20px마다 한 걸음
+        target.y = baseY - Math.abs(Math.sin(ph)) * 5;
+        target.rotation = Math.sin(ph) * 0.09 + (this.sprite?.flipX ? -0.06 : 0.06);
+      }
+    } else if (this.running) {
+      // 프레임 사이 미세 정지로 깜빡이지 않게 0.1초 이상 멈췄을 때만 대기 자세로
+      this.stillT += 1 / 60;
+      if (this.stillT < 0.1 && !busy) return;
+      this.running = false;
+      this.stride = 0;
+      target.y = baseY;
+      target.rotation = 0;
+      if (hasRun && !busy) this.playAnim('idle');
+    }
+  }
+
   sync() {
+    const moved = this.lastPos ? Math.hypot(this.pos.x - this.lastPos.x, this.pos.y - this.lastPos.y) : 0;
+    this.lastPos = { ...this.pos };
+    this.updateRun(moved);
     this.gfx.setPosition(this.pos.x, this.pos.y);
   }
 }
