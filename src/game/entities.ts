@@ -155,7 +155,7 @@ export class Enemy {
       this.body = shape;
       parts.push(shape);
       if (boss || leader) parts.push(scene.add.text(0, 0, def.name[0], { fontFamily: FONT, fontSize: `${r}px`, color: leader ? '#fff4d0' : '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5));
-      else if (def.speedAura) parts.push(scene.add.text(0, 0, '북', { fontFamily: FONT, fontSize: '13px', color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
+      else if (def.speedAura) parts.push(scene.add.text(0, 0, tl('북'), { fontFamily: FONT, fontSize: '13px', color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
       top = -r - 7;
     }
     this.barW = Math.min(44, r * 2 + 6);
@@ -164,7 +164,7 @@ export class Enemy {
     parts.push(barBg, this.hpBar);
     if (leader || (boss && this.sprite)) {
       const tag = scene.add
-        .text(0, top - 14, `${leader ? '적장' : '대현량사'} ${def.name}`, { fontFamily: FONT, fontSize: '12px', color: boss ? '#fff4d0' : '#e8c872', fontStyle: 'bold', backgroundColor: boss ? '#8a1f1ae8' : '#1b1713e8', padding: { x: 6, y: 2 } })
+        .text(0, top - 14, `${leader ? tl('적장') : tl('대현량사')} ${def.name}`, { fontFamily: FONT, fontSize: '12px', color: boss ? '#fff4d0' : '#e8c872', fontStyle: 'bold', backgroundColor: boss ? '#8a1f1ae8' : '#1b1713e8', padding: { x: 6, y: 2 } })
         .setOrigin(0.5);
       parts.push(tag);
     }
@@ -638,7 +638,7 @@ export class Tower implements DamageSource {
       this.label.setText(stars.trim()).setPosition(0, TOWER_FOOT + 8).setFontSize(13).setColor('#f2d27a').setStroke('#1d1f22', 3);
       return;
     }
-    this.label.setText(`${short}\n${this.def.tier}단${stars}`);
+    this.label.setText(tl('{0}\n{1}단{2}', [short, this.def.tier, stars]));
     this.label.setLineSpacing(2);
   }
 
@@ -855,11 +855,12 @@ export class Shell {
 
 /** 계열별 임시 도형 색·약칭(타워 아트 전까지) */
 export const FAMILY_STYLE: Record<TowerFamily, { color: number; short: string; name: string }> = {
-  archer: { color: 0x5a8f4a, short: '궁', name: '궁병' },
-  barracks: { color: 0x3f6aa8, short: '병', name: '병영' },
-  mage: { color: 0x7a4fa8, short: '책', name: '책사' },
-  siege: { color: 0x8a5a2a, short: '공', name: '공성' },
+  archer: { color: 0x5a8f4a, short: tl('궁'), name: tl('궁병') },
+  barracks: { color: 0x3f6aa8, short: tl('병'), name: tl('병영') },
+  mage: { color: 0x7a4fa8, short: tl('책'), name: tl('책사') },
+  siege: { color: 0x8a5a2a, short: tl('공'), name: tl('공성') },
 };
 
 import { FONT } from '../ui/theme';
+import { tl } from '../i18n';
 export { FONT };

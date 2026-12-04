@@ -3,10 +3,11 @@ import { bgm } from '../game/audio';
 import type { GameData } from '../types';
 import { C, CSS, FONT, FONT_TITLE, ensureUiTextures, frame } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
-import { openConfirm, openCredits, openDifficulty, openSettings } from '../ui/dialogs';
+import { langLabel, openConfirm, openCredits, openDifficulty, openLanguage, openSettings } from '../ui/dialogs';
 import { hasProgress, loadSave, newGame } from '../game/save';
 import { currentLead } from '../game/deploy';
 import { diffDef, currentDiff } from '../game/difficulty';
+import { LANG, tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -89,9 +90,9 @@ export class TitleScene extends Phaser.Scene {
   private drawTitle() {
     const x = 84;
     // 판본 표식
-    this.add.text(W - 34, 34, '체험판  ·  1장 도원결의  3전투', { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } }).setOrigin(1, 0);
+    this.add.text(W - 34, 34, tl('체험판  ·  1장 도원결의  3전투'), { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } }).setOrigin(1, 0);
     this.add.text(x + 2, 72, '三 國 守 城 傳', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.dim }).setAlpha(0.9);
-    const t = this.add.text(x, 100, '삼국 수성전', { fontFamily: FONT_TITLE, fontSize: '78px', color: CSS.gold, fontStyle: 'bold' }).setShadow(0, 4, '#000', 10, true, true);
+    const t = this.add.text(x, 100, tl('삼국 수성전'), { fontFamily: FONT_TITLE, fontSize: '78px', color: CSS.gold, fontStyle: 'bold' }).setShadow(0, 4, '#000', 10, true, true);
     // 인장(桃園)
     const sx = x + t.width + 46;
     const seal = this.add.container(sx, 146).setAngle(-6);
@@ -105,8 +106,8 @@ export class TitleScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(C.verm, 0.85).fillRect(x + 2, 206, 6, 6);
     g.lineStyle(1.5, C.gold, 0.6).lineBetween(x + 16, 209, x + 64, 209);
-    this.add.text(x + 74, 209, '도원의 맹세', { fontFamily: FONT_TITLE, fontSize: '28px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.add.text(x + 2, 244, '184년, 황건의 난 — 유비 · 관우 · 장비, 의병을 일으키다', { fontFamily: FONT, fontSize: '15px', color: CSS.dim });
+    this.add.text(x + 74, 209, tl('도원의 맹세'), { fontFamily: FONT_TITLE, fontSize: '28px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.add.text(x + 2, 244, tl('184년, 황건의 난 — 유비 · 관우 · 장비, 의병을 일으키다'), { fontFamily: FONT, fontSize: '15px', color: CSS.dim });
   }
 
   private buildMenu() {
@@ -114,9 +115,9 @@ export class TitleScene extends Phaser.Scene {
     this.items = [];
     if (hasProgress()) {
       const cleared = Object.keys(sv.stars).filter((k) => k !== 'boss').length;
-      this.items.push({ id: 'continue', label: '이어하기', sub: `${cleared}/3 전투 승리 · ${diffDef(this.gd, currentDiff()).name}${currentLead(this.gd) ? ` · 주전 ${this.gd.heroes[currentLead(this.gd)!].name}` : ''}` });
+      this.items.push({ id: 'continue', label: tl('이어하기'), sub: tl('{0}/3 전투 승리 · {1}{2}', [cleared, diffDef(this.gd, currentDiff()).name, currentLead(this.gd) ? tl(' · 주전 {0}', [this.gd.heroes[currentLead(this.gd)!].name]) : '']) });
     }
-    this.items.push({ id: 'new', label: '새로 시작' }, { id: 'settings', label: '설정' }, { id: 'lang', label: '언어 · Language', sub: '한국어' }, { id: 'codex', label: '도감' }, { id: 'credits', label: '크레딧' }, { id: 'quit', label: '종료' });
+    this.items.push({ id: 'new', label: tl('새로 시작') }, { id: 'settings', label: tl('설정') }, { id: 'lang', label: tl('언어 · Language'), sub: langLabel(LANG) }, { id: 'codex', label: tl('도감') }, { id: 'credits', label: tl('크레딧') }, { id: 'quit', label: tl('종료') });
     const x = 84;
     const y0 = 300;
     const RH = 50;
@@ -128,11 +129,15 @@ export class TitleScene extends Phaser.Scene {
       const y = y0 + i * RH + RH / 2;
       const bg = this.add.rectangle(x - 6, y, PW - 16, RH - 6, 0x000000, 0.001).setOrigin(0, 0.5).setDepth(2).setInteractive({ useHandCursor: true });
       const label = this.add.text(x + 40, y, it.label, { fontFamily: FONT_TITLE, fontSize: '24px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(3);
-      if (it.sub)
-        this.add
+      if (it.sub) {
+        const st = this.add
           .text(x + PW - 34, y, it.sub, { fontFamily: FONT, fontSize: '12px', color: CSS.gold, backgroundColor: '#2a231c', padding: { x: 7, y: 3 } })
           .setOrigin(1, 0.5)
           .setDepth(3);
+        // 번역 문구가 길면 이름과 겹치지 않게 축소
+        const room = PW - 34 - 40 - label.width - 18;
+        if (st.width > room) st.setScale(Math.max(0.6, room / st.width));
+      }
       bg.on('pointerover', () => {
         if (isModalOpen(this)) return;
         this.sel = i;
@@ -151,7 +156,7 @@ export class TitleScene extends Phaser.Scene {
     this.marker.add(this.add.rectangle(0, 0, 22, 22, C.verm).setAngle(45).setStrokeStyle(1.5, 0xf3e9d2, 0.7));
     this.marker.add(this.add.text(0, 0, '義', { fontFamily: FONT_TITLE, fontSize: '13px', color: '#fbf1dc', fontStyle: 'bold' }).setOrigin(0.5));
     this.add
-      .text(x - 6, y0 + PH - 2, '↑ ↓  고르기     Enter  결정     마우스 클릭도 됩니다', { fontFamily: FONT, fontSize: '13px', color: CSS.mute })
+      .text(x - 6, y0 + PH - 2, tl('↑ ↓  고르기     Enter  결정     마우스 클릭도 됩니다'), { fontFamily: FONT, fontSize: '13px', color: CSS.mute })
       .setDepth(3);
     this.sel = 0;
     this.paint();
@@ -183,14 +188,14 @@ export class TitleScene extends Phaser.Scene {
         return this.go('menu');
       case 'new':
         if (hasProgress())
-          openConfirm(this, '새로 시작', '지금까지의 진행(별·병장기·도감·장비)을 지우고\n탁현에서 다시 시작합니다.', '새로 시작', () => this.pickDifficulty(), { tone: 'verm' });
+          openConfirm(this, tl('새로 시작'), tl('지금까지의 진행(별·병장기·도감·장비)을 지우고\n탁현에서 다시 시작합니다.'), tl('새로 시작'), () => this.pickDifficulty(), { tone: 'verm' });
         else this.pickDifficulty();
         return;
       case 'settings':
         openSettings(this, this.gd, { onChange: () => this.scene.restart(), onReset: () => this.scene.restart() });
         return;
       case 'lang':
-        openConfirm(this, '언어 · Language', '현재 한국어만 지원합니다.\nEnglish is coming soon.', '확인', () => {}, { no: '닫기' });
+        openLanguage(this);
         return;
       case 'codex':
         return this.go('codex');
@@ -198,10 +203,10 @@ export class TitleScene extends Phaser.Scene {
         openCredits(this);
         return;
       case 'quit':
-        openConfirm(this, '종료', '진행은 자동으로 저장되어 있습니다.\n브라우저 탭을 닫으면 종료됩니다.', '창 닫기', () => {
+        openConfirm(this, tl('종료'), tl('진행은 자동으로 저장되어 있습니다.\n브라우저 탭을 닫으면 종료됩니다.'), tl('창 닫기'), () => {
           window.close();
           // 스크립트로 연 창이 아니면 닫히지 않음 → 안내만
-          this.time.delayedCall(200, () => openConfirm(this, '종료', '이 창은 직접 닫아 주세요 (Ctrl+W).', '확인', () => {}, { no: '닫기' }));
+          this.time.delayedCall(200, () => openConfirm(this, tl('종료'), tl('이 창은 직접 닫아 주세요 (Ctrl+W).'), tl('확인'), () => {}, { no: tl('닫기') }));
         });
         return;
     }
@@ -225,7 +230,7 @@ export class TitleScene extends Phaser.Scene {
   /** 오른쪽 아래 「오프닝 다시 보기」 */
   private replayLink() {
     const t = this.add
-      .text(W - 34, H - 34, '▶  오프닝 다시 보기', { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } })
+      .text(W - 34, H - 34, tl('▶  오프닝 다시 보기'), { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } })
       .setOrigin(1, 1)
       .setDepth(3)
       .setInteractive({ useHandCursor: true });

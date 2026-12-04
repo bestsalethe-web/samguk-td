@@ -23,7 +23,8 @@ import { itemIcon } from '../ui/itemIcons';
 import { bannerOf, isSolo, leadDeploy, restBrothers } from '../game/deploy';
 import { battleLevel, settleXp } from '../game/growth';
 import type { LeadBanner } from '../types';
-import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame, fitText } from '../ui/theme';
+import { tl } from '../i18n';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
 
@@ -245,8 +246,8 @@ export class GameScene extends Phaser.Scene {
       if (this.rallyTower) {
         const t = this.rallyTower;
         this.rallyTower = null;
-        if (t.moveRally({ x: p.worldX, y: p.worldY })) this.floatText(t.rally!, '집결', '#7fd0ff');
-        else this.toast(`집결지는 타워 반경 ${t.def.rallyRange ?? 150}px 안의 길만 가능합니다`, 2);
+        if (t.moveRally({ x: p.worldX, y: p.worldY })) this.floatText(t.rally!, tl('집결'), '#7fd0ff');
+        else this.toast(tl('집결지는 타워 반경 {0}px 안의 길만 가능합니다', [t.def.rallyRange ?? 150]), 2);
         this.rangeCircle.setVisible(false);
         return;
       }
@@ -262,8 +263,8 @@ export class GameScene extends Phaser.Scene {
     this.ready = true;
     if (!this.tut) this.toast(
       this.heroSys.heroes.length
-        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 척후 패의 「출진」으로 시작`
-        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 척후 패의 「출진」을 눌러 시작`,
+        ? tl('{0} {1} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 척후 패의 「출진」으로 시작', [this.stage.id, this.stage.name])
+        : tl('{0} {1} · 부지를 눌러 타워를 짓고, 척후 패의 「출진」을 눌러 시작', [this.stage.id, this.stage.name]),
     );
   }
 
@@ -287,7 +288,7 @@ export class GameScene extends Phaser.Scene {
           g.lineBetween(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0, a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
         }
       }
-      this.add.text(Math.max(p[0].x, 0) + 20, p[0].y - 24, '공중 경로', { fontFamily: FONT, fontSize: '13px', color: painted ? '#2f5f58' : '#9fd8f0', fontStyle: painted ? 'bold' : 'normal' }).setDepth(3);
+      this.add.text(Math.max(p[0].x, 0) + 20, p[0].y - 24, tl('공중 경로'), { fontFamily: FONT, fontSize: '13px', color: painted ? '#2f5f58' : '#9fd8f0', fontStyle: painted ? 'bold' : 'normal' }).setDepth(3);
     });
     for (const p of this.stage.paths.filter((_, idx) => !this.airPaths.has(idx))) {
       if (painted) break;
@@ -309,13 +310,13 @@ export class GameScene extends Phaser.Scene {
       if (painted) {
         const at = this.stage.baseLabel ?? { x: x - 20, y: e.y - 70 };
         this.add
-          .text(at.x, at.y, '본진', { fontFamily: FONT, fontSize: '15px', color: '#f4efe3', fontStyle: 'bold', backgroundColor: '#b23a2e', padding: { x: 6, y: 2 } })
+          .text(at.x, at.y, tl('본진'), { fontFamily: FONT, fontSize: '15px', color: '#f4efe3', fontStyle: 'bold', backgroundColor: '#b23a2e', padding: { x: 6, y: 2 } })
           .setOrigin(0.5)
           .setDepth(3);
         continue;
       }
       this.add.rectangle(x, e.y, 56, 90, 0x6b3a2a).setStrokeStyle(3, 0x2a1a12).setDepth(2);
-      this.add.text(x, e.y, '본진', { fontFamily: FONT, fontSize: '15px', color: '#fff' }).setOrigin(0.5).setDepth(3);
+      this.add.text(x, e.y, tl('본진'), { fontFamily: FONT, fontSize: '15px', color: '#fff' }).setOrigin(0.5).setDepth(3);
     }
     // 부지
     this.stage.slots.forEach((s, i) => {
@@ -368,17 +369,17 @@ export class GameScene extends Phaser.Scene {
     this.hudTime = this.add.text(278, HUD_H / 2 - 1, '', { fontFamily: FONT, fontSize: '15px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(91);
     this.add.text(336, HUD_H / 2 - 1, `${this.stage.id} ${this.stage.name}`, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(91);
     const by = HUD_H / 2 - 1;
-    new UiButton(this, W - 10, by, 64, 32, '나가기', () => this.endGame('quit'), { origin: 'right', tone: 'verm', size: 13 });
-    new UiButton(this, W - 80, by, 48, 32, '기록', () => this.downloadLog(), { origin: 'right', size: 13 });
-    this.speedBtn = new UiButton(this, W - 134, by, 70, 32, `▶ ${this.speed}배속`, () => this.cycleSpeed(), { origin: 'right', size: 13 });
-    this.pauseBtn = new UiButton(this, W - 210, by, 84, 32, 'Ⅱ 일시정지', () => this.togglePause(), { origin: 'right', size: 13 });
-    this.autoBtn = new UiButton(this, W - 300, by, 80, 32, '스킬 수동', () => this.toggleAutoSkill(), { origin: 'right', size: 13 });
+    new UiButton(this, W - 10, by, 64, 32, tl('나가기'), () => this.endGame('quit'), { origin: 'right', tone: 'verm', size: 13 });
+    new UiButton(this, W - 80, by, 48, 32, tl('기록'), () => this.downloadLog(), { origin: 'right', size: 13 });
+    this.speedBtn = new UiButton(this, W - 134, by, 70, 32, tl('▶ {0}배속', [this.speed]), () => this.cycleSpeed(), { origin: 'right', size: 13 });
+    this.pauseBtn = new UiButton(this, W - 210, by, 84, 32, tl('Ⅱ 일시정지'), () => this.togglePause(), { origin: 'right', size: 13 });
+    this.autoBtn = new UiButton(this, W - 300, by, 80, 32, tl('스킬 수동'), () => this.toggleAutoSkill(), { origin: 'right', size: 13 });
   }
 
   private toggleAutoSkill() {
     this.heroSys.autoSkill = !this.heroSys.autoSkill;
     if (this.strat) this.strat.auto = this.heroSys.autoSkill;
-    this.autoBtn.setText(this.heroSys.autoSkill ? '스킬 자동' : '스킬 수동');
+    this.autoBtn.setText(this.heroSys.autoSkill ? tl('스킬 자동') : tl('스킬 수동'));
   }
 
   private updateHud() {
@@ -402,9 +403,9 @@ export class GameScene extends Phaser.Scene {
 
   /** 척후 깃발 아래 문구 */
   private scoutLabel(): string {
-    if (this.phase === 'prep') return 'W1 출진 대기';
+    if (this.phase === 'prep') return tl('W1 출진 대기');
     const bonus = this.earlyBonus();
-    return `W${this.waveIdx + 2} · ${Math.ceil(this.countdown)}초${bonus > 0 ? ` · +${bonus}금` : ''}`;
+    return tl('W{0} · {1}초{2}', [this.waveIdx + 2, Math.ceil(this.countdown), bonus > 0 ? tl(' · +{0}금', [bonus]) : '']);
   }
 
   /** 다음 웨이브에 적이 지나갈 경로 */
@@ -438,7 +439,7 @@ export class GameScene extends Phaser.Scene {
     if (!wave) return '';
     const grade = this.intelGrade();
     const multi = this.paths.length > 1;
-    const lines: string[] = [`척후 보고 · W${idx + 1} · 첩보 ${grade}단계${grade === 0 ? ' (책사 없음)' : grade === 1 ? ' (책사)' : ' (군사부)'}`];
+    const lines: string[] = [tl('척후 보고 · W{0} · 첩보 {1}단계{2}', [idx + 1, grade, grade === 0 ? tl(' (책사 없음)') : grade === 1 ? tl(' (책사)') : tl(' (군사부)')])];
     // 출현 순번 계산용 시간순 목록
     const order: { t: number; enemy: string; path: number }[] = [];
     for (const sp of wave.spawns) for (let k = 0; k < sp.count; k++) order.push({ t: sp.delay + k * sp.interval, enemy: sp.enemy, path: sp.path });
@@ -447,9 +448,9 @@ export class GameScene extends Phaser.Scene {
     for (let p = 0; p < Math.min(pathCount, this.paths.length); p++) {
       if (only && !only.includes(p)) continue;
       const here = order.filter((o) => Math.min(o.path, this.paths.length - 1) === p);
-      const head = multi ? `경로 ${p + 1}: ` : '';
+      const head = multi ? tl('경로 {0}: ', [p + 1]) : '';
       if (!here.length) {
-        lines.push(`${head}적 없음`);
+        lines.push(tl('{0}적 없음', [head]));
         continue;
       }
       if (grade === 0) {
@@ -459,10 +460,10 @@ export class GameScene extends Phaser.Scene {
         const counts = new Map<string, number>();
         for (const o of here) if (this.gd.enemies[o.enemy]?.kind === '일반') counts.set(o.enemy, (counts.get(o.enemy) ?? 0) + 1);
         const list = [...counts].map(([k, n]) => `${this.gd.enemies[k]?.name ?? k}×${n}`).join(' · ');
-        lines.push(`${head}${list || (grade >= 2 ? '일반 병력 없음' : '병력 정보 불명')}`);
+        lines.push(`${head}${list || (grade >= 2 ? tl('일반 병력 없음') : tl('병력 정보 불명'))}`);
       }
     }
-    if (grade < 2) lines.push(grade === 0 ? '※ 책사 타워를 지으면 종류·수량 공개' : '※ 군사부(책사 3단계)면 적장·사기 저항 공개');
+    if (grade < 2) lines.push(grade === 0 ? tl('※ 책사 타워를 지으면 종류·수량 공개') : tl('※ 군사부(책사 3단계)면 적장·사기 저항 공개'));
     if (grade >= 2) {
       const dist = new Map<string, number>();
       for (const o of order) {
@@ -472,13 +473,13 @@ export class GameScene extends Phaser.Scene {
         const g = d.morale ?? '하';
         dist.set(g, (dist.get(g) ?? 0) + 1);
       }
-      const ordered = ['하', '중', '상', '면역'].filter((g) => dist.has(g)).map((g) => `${g} ${dist.get(g)}`);
-      if (ordered.length) lines.push(`사기 저항: ${ordered.join(' · ')}`);
+      const ordered = ['하', '중', '상', '면역'].filter((g) => dist.has(g)).map((g) => `${tl(g)} ${dist.get(g)}`);
+      if (ordered.length) lines.push(tl('사기 저항: {0}', [ordered.join(' · ')]));
       const leaders = order.map((o, i) => ({ ...o, i })).filter((o) => this.gd.enemies[o.enemy]?.kind !== '일반' && (!only || only.includes(Math.min(o.path, this.paths.length - 1))));
       lines.push(
         leaders.length
-          ? `적장: ${leaders.map((o) => `${this.gd.enemies[o.enemy].name}(${multi ? `경로 ${o.path + 1}, ` : ''}${o.i + 1}번째 출현)`).join(', ')}`
-          : '적장: 없음',
+          ? tl('적장: {0}', [leaders.map((o) => tl('{0}({1}{2}번째 출현)', [this.gd.enemies[o.enemy].name, multi ? tl('경로 {0}, ', [o.path + 1]) : '', o.i + 1])).join(', ')])
+          : tl('적장: 없음'),
       );
     }
     return lines.join('\n');
@@ -486,20 +487,20 @@ export class GameScene extends Phaser.Scene {
 
   private enemyCategory(key: string): string {
     const d = this.gd.enemies[key];
-    return d?.category ?? (d?.cavalry ? '기병' : '보병');
+    return d?.category ?? (d?.cavalry ? tl('기병') : tl('보병'));
   }
 
   private cycleSpeed() {
     const seq = [1, 2, 4];
     this.speed = seq[(seq.indexOf(this.speed) + 1) % seq.length] ?? 1;
-    this.speedBtn.setText(`${this.speed > 1 ? '▶▶' : '▶'} ${this.speed}배속`).setTone(this.speed > 1 ? 'gold' : 'ink');
+    this.speedBtn.setText(tl('{0} {1}배속', [this.speed > 1 ? '▶▶' : '▶', this.speed])).setTone(this.speed > 1 ? 'gold' : 'ink');
   }
 
   private togglePause() {
     if (this.phase === 'over') return;
     this.paused = !this.paused;
-    this.pauseBtn.setText(this.paused ? '▶ 계속' : 'Ⅱ 일시정지').setTone(this.paused ? 'jade' : 'ink');
-    if (this.paused) this.toast('일시정지 (스페이스: 계속)', 99999);
+    this.pauseBtn.setText(this.paused ? tl('▶ 계속') : tl('Ⅱ 일시정지')).setTone(this.paused ? 'jade' : 'ink');
+    if (this.paused) this.toast(tl('일시정지 (스페이스: 계속)'), 99999);
     else this.toastText.setVisible(false);
   }
 
@@ -522,7 +523,7 @@ export class GameScene extends Phaser.Scene {
       const at = lead ? { x: lead.post.x + 40, y: lead.post.y + 30 } : h.post;
       this.heroSys.joinLate(h, at);
       this.burst(at, 0xf2d27a, 50);
-      this.toast(early ? `${h.name} 합류! 장보 일기토 승리로 앞당겨 도착 — 3형제 결속` : `${h.name} 합류! 장각 결전에 3형제가 모였다`, 4);
+      this.toast(early ? tl('{0} 합류! 장보 일기토 승리로 앞당겨 도착 — 3형제 결속', [h.name]) : tl('{0} 합류! 장각 결전에 3형제가 모였다', [h.name]), 4);
       sfx(this, 'wave_start');
       if (h.log) h.log.summons++;
     }
@@ -555,7 +556,7 @@ export class GameScene extends Phaser.Scene {
     });
     const q = new URLSearchParams(location.search);
     if (q.get('autoskill') === '1') this.heroSys.autoSkill = true;
-    this.autoBtn.setText(this.heroSys.autoSkill ? '스킬 자동' : '스킬 수동');
+    this.autoBtn.setText(this.heroSys.autoSkill ? tl('스킬 자동') : tl('스킬 수동'));
     if (this.noHeroes || !this.stage.heroes?.length) return;
     const mid = this.paths[0].pointAt(this.paths[0].length * 0.55);
     const spots = this.stage.heroSpots?.length ? this.stage.heroSpots : [mid];
@@ -616,7 +617,7 @@ export class GameScene extends Phaser.Scene {
     if (this.selHero) {
       this.closePanel();
       this.showHeroRange(this.selHero);
-      this.toast(`${this.selHero.name} 선택 · 이동할 곳을 클릭 (ESC 취소)`, 2);
+      this.toast(tl('{0} 선택 · 이동할 곳을 클릭 (ESC 취소)', [this.selHero.name]), 2);
     } else this.rangeCircle.setVisible(false);
   }
 
@@ -658,7 +659,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.selectHero(null);
     this.placing = h;
-    this.toast(`${h.name} 원군: 배치할 곳을 클릭`, 3);
+    this.toast(tl('{0} 원군: 배치할 곳을 클릭', [h.name]), 3);
   }
 
   /** 영웅 카드: 화면 오른쪽 위 세로 배치(기획안 1-3 차용 금지: 좌하단 영웅+주문 바 배치 회피) */
@@ -693,7 +694,7 @@ export class GameScene extends Phaser.Scene {
         void sk;
       });
       const passives = h.skills.filter((sk) => !sk.def.active).map((sk) => sk.def.name).join('·');
-      this.add.text(x0 + 14, y0 + 84, h.gearNames.length ? `장비 ${h.gearNames.join('·')}` : `패시브 ${passives}`, { fontFamily: FONT, fontSize: '10px', color: CSS.mute }).setDepth(86);
+      this.add.text(x0 + 14, y0 + 84, h.gearNames.length ? tl('장비 {0}', [h.gearNames.join('·')]) : tl('패시브 {0}', [passives]), { fontFamily: FONT, fontSize: '10px', color: CSS.mute }).setDepth(86);
       let reinf: HeroCard['reinf'] = null;
       if (h.reinforcement) {
         const rb = this.add.rectangle(x0 + 12, y0 + 52, CARD_W - 22, 26, 0x5a4520).setOrigin(0).setStrokeStyle(1, C.goldHi, 0.8).setDepth(88).setInteractive({ useHandCursor: true });
@@ -711,18 +712,19 @@ export class GameScene extends Phaser.Scene {
   private updateCards() {
     for (const c of this.cards) {
       const h = c.hero;
-      const bondTxt = h.present && h.alive && h.bond >= 2 ? ` · 결속 ${h.bond}인` : '';
-      c.title.setText(`${h.isLead ? '主 ' : ''}${h.name} Lv${h.level}${h.reinforcement ? ' (원군)' : ''}${bondTxt}`);
+      const bondTxt = h.present && h.alive && h.bond >= 2 ? tl(' · 결속 {0}인', [h.bond]) : '';
+      c.title.setScale(1).setText(`${h.isLead ? '主 ' : ''}${h.name} Lv${h.level}${h.reinforcement ? tl(' (원군)') : ''}${bondTxt}`);
+      fitText(c.title, CARD_W - 24);
       let st: string;
       if (h.lateJoin) {
         const lj = h.lateJoin;
-        st = lj.earlyWave && lj.duelLeader ? `W${lj.wave} 합류 (일기토 승리 W${lj.earlyWave})` : `W${lj.wave} 합류`;
-        if (lj.earlyWave && lj.duelLeader && this.duelWins.has(lj.duelLeader)) st = `W${lj.earlyWave} 시작 때 합류`;
-      } else if (h.benched) st = '일기토 패배 · 다음 웨이브 복귀';
-      else if (!h.present) st = '대기 중';
-      else if (!h.alive) st = h.reinforcement ? '전사(귀환)' : `부활 ${Math.ceil(h.respawnT)}초`;
-      else st = `HP ${Math.ceil(h.hp)}/${h.maxHp} · ${h.ordered ? '이동' : h.inContact ? '교전' : '대기'}`;
-      if (h.warGod > 0) st += ` · 무신 +${Math.round(h.warGod * 100)}%`;
+        st = lj.earlyWave && lj.duelLeader ? tl('W{0} 합류 (일기토 승리 W{1})', [lj.wave, lj.earlyWave]) : tl('W{0} 합류', [lj.wave]);
+        if (lj.earlyWave && lj.duelLeader && this.duelWins.has(lj.duelLeader)) st = tl('W{0} 시작 때 합류', [lj.earlyWave]);
+      } else if (h.benched) st = tl('일기토 패배 · 다음 웨이브 복귀');
+      else if (!h.present) st = tl('대기 중');
+      else if (!h.alive) st = h.reinforcement ? tl('전사(귀환)') : tl('부활 {0}초', [Math.ceil(h.respawnT)]);
+      else st = `HP ${Math.ceil(h.hp)}/${h.maxHp} · ${h.ordered ? tl('이동') : h.inContact ? tl('교전') : tl('대기')}`;
+      if (h.warGod > 0) st += tl(' · 무신 +{0}%', [Math.round(h.warGod * 100)]);
       c.status.setText(st);
       const hpR = h.present ? Math.max(0, h.hp / h.maxHp) : 0;
       c.hpBar.width = (CARD_W - 24) * hpR;
@@ -734,8 +736,9 @@ export class GameScene extends Phaser.Scene {
         const why = this.heroSys.canCast(h, sk);
         const ready = !why;
         b.bg.setFillStyle(ready ? 0x2f4a32 : C.ink2).setStrokeStyle(1, ready ? C.jadeHi : C.gold, ready ? 0.9 : 0.4);
-        b.text.setText(`${sk.def.name}\n${sk.cd > 0 ? `${Math.ceil(sk.cd)}초` : ready ? `준비(${keys[b.skill]})` : why}`);
-        b.text.setFontSize(10);
+        b.text.setText(`${sk.def.name}\n${sk.cd > 0 ? tl('{0}초', [Math.ceil(sk.cd)]) : ready ? tl('준비({0})', [keys[b.skill]]) : why}`);
+        b.text.setFontSize(10).setScale(1);
+        fitText(b.text, b.bg.width - 4);
         b.bg.setVisible(!c.reinf || h.present);
         b.text.setVisible(!c.reinf || h.present);
       }
@@ -744,7 +747,7 @@ export class GameScene extends Phaser.Scene {
         c.reinf.bg.setVisible(!h.present);
         c.reinf.text.setVisible(!h.present);
         c.reinf.bg.setFillStyle(rs.ok ? 0x6e5428 : 0x2a231c);
-        c.reinf.text.setText(this.placing === h ? '배치할 곳 클릭' : rs.label);
+        c.reinf.text.setText(this.placing === h ? tl('배치할 곳 클릭') : rs.label);
       }
     }
   }
@@ -777,9 +780,9 @@ export class GameScene extends Phaser.Scene {
       const nextKey = tower.def.next;
       const next = nextKey ? this.gd.towers[nextKey] : undefined;
       if (next && nextKey && next.tier <= this.stage.towerTierCap) {
-        rows.push({ title: `강화 → ${next.name}`, cost: next.cost, desc: this.describe(next), icon: `tower_${nextKey}`, enabled: this.gold >= next.cost, cb: () => this.upgrade(i), hover: () => this.showRange(s, next) });
+        rows.push({ title: tl('강화 → {0}', [next.name]), cost: next.cost, desc: this.describe(next), icon: `tower_${nextKey}`, enabled: this.gold >= next.cost, cb: () => this.upgrade(i), hover: () => this.showRange(s, next) });
       } else {
-        rows.push({ title: next ? `이 스테이지 최대 단계(${this.stage.towerTierCap})` : '최종 단계', enabled: false, cb: () => {} });
+        rows.push({ title: next ? tl('이 스테이지 최대 단계({0})', [this.stage.towerTierCap]) : tl('최종 단계'), enabled: false, cb: () => {} });
       }
       const m = tower.def.mastery;
       if (m) {
@@ -787,16 +790,16 @@ export class GameScene extends Phaser.Scene {
         const lvl = tower.masteryLevel;
         rows.push(
           cost != null
-            ? { title: `숙련 「${m.name}」 Lv${lvl + 1}`, cost, desc: m.desc[lvl] ?? '', enabled: this.gold >= cost, cb: () => this.buyMastery(i) }
-            : { title: `숙련 「${m.name}」 최대(Lv${lvl})`, desc: m.desc[lvl - 1] ?? '', enabled: false, cb: () => {} },
+            ? { title: tl('숙련 「{0}」 Lv{1}', [m.name, lvl + 1]), cost, desc: m.desc[lvl] ?? '', enabled: this.gold >= cost, cb: () => this.buyMastery(i) }
+            : { title: tl('숙련 「{0}」 최대(Lv{1})', [m.name, lvl]), desc: m.desc[lvl - 1] ?? '', enabled: false, cb: () => {} },
         );
       }
-      if (tower.def.family === 'barracks') rows.push({ title: '집결지 이동', desc: `반경 ${tower.def.rallyRange ?? 150}px 안의 길 클릭`, enabled: true, cb: () => this.beginRally(tower) });
-      rows.push({ title: '판매', refund: this.refundOf(tower), enabled: true, cb: () => this.sell(i) });
+      if (tower.def.family === 'barracks') rows.push({ title: tl('집결지 이동'), desc: tl('반경 {0}px 안의 길 클릭', [tower.def.rallyRange ?? 150]), enabled: true, cb: () => this.beginRally(tower) });
+      rows.push({ title: tl('판매'), refund: this.refundOf(tower), enabled: true, cb: () => this.sell(i) });
       this.showRange(s, tower.def);
     }
-    const head = tower ? tower.def.name : `부지 ${i + 1} · 건설`;
-    const sub = tower ? `투자 ${tower.invested}금` : `보유 ${this.gold}금`;
+    const head = tower ? tower.def.name : tl('부지 {0} · 건설', [i + 1]);
+    const sub = tower ? tl('투자 {0}금', [tower.invested]) : tl('보유 {0}금', [this.gold]);
     const items: Phaser.GameObjects.GameObject[] = [];
     const pw = 400;
     const rowH = (r: Row) => (r.desc ? 48 : 36);
@@ -830,7 +833,7 @@ export class GameScene extends Phaser.Scene {
       if (r.cost != null || sell) {
         const label = sell ? `+${r.refund}` : `${r.cost}`;
         const col = sell ? '#ffb4a6' : r.enabled ? CSS.gold : '#8a5a4a';
-        items.push(this.add.text(pw - 20, y + h / 2, `${label}금`, { fontFamily: FONT_TITLE, fontSize: '16px', color: col, fontStyle: 'bold' }).setOrigin(1, 0.5));
+        items.push(this.add.text(pw - 20, y + h / 2, tl('{0}금', [label]), { fontFamily: FONT_TITLE, fontSize: '16px', color: col, fontStyle: 'bold' }).setOrigin(1, 0.5));
       }
       if (r.enabled) {
         rb.setInteractive({ useHandCursor: true });
@@ -861,15 +864,15 @@ export class GameScene extends Phaser.Scene {
     this.placing = null;
     this.rallyTower = t;
     this.rangeCircle.setPosition(t.pos.x, t.pos.y).setRadius(t.def.rallyRange ?? 150).setVisible(true);
-    this.toast('병사 집결지: 원 안의 길을 클릭 (ESC 취소)', 3);
+    this.toast(tl('병사 집결지: 원 안의 길을 클릭 (ESC 취소)'), 3);
   }
 
   private describe(def: TowerDef): string {
-    const base = `피해 ${def.dmgMin}~${def.dmgMax} / ${def.attackSpeed}초 · 사거리 ${def.range}`;
+    const base = tl('피해 {0}~{1} / {2}초 · 사거리 {3}', [def.dmgMin, def.dmgMax, def.attackSpeed, def.range]);
     if (def.family === 'archer') return base;
-    if (def.family === 'mage') return `${base} · 술법`;
-    if (def.family === 'siege') return `${base} · 광역 ${def.splashRadius}`;
-    return `병사 ${def.soldierCount}명 HP ${def.soldierHp}${def.soldierArmor ? ` 방어 ${Math.round(def.soldierArmor * 100)}%` : ''}`;
+    if (def.family === 'mage') return tl('{0} · 술법', [base]);
+    if (def.family === 'siege') return tl('{0} · 광역 {1}', [base, def.splashRadius]);
+    return tl('병사 {0}명 HP {1}{2}', [def.soldierCount, def.soldierHp, def.soldierArmor ? tl(' 방어 {0}%', [Math.round(def.soldierArmor * 100)]) : '']);
   }
 
   private showRange(p: Pt, def: TowerDef) {
@@ -917,7 +920,7 @@ export class GameScene extends Phaser.Scene {
     this.tele.goldSpent += cost;
     t.buyMastery();
     this.towerFx.upgrade(t.def.family, t.base, t.muzzle, '練', true);
-    this.floatText(t.pos, `숙련 Lv${t.masteryLevel}`, '#f2d27a');
+    this.floatText(t.pos, tl('숙련 Lv{0}', [t.masteryLevel]), '#f2d27a');
     return true;
   }
 
@@ -949,7 +952,7 @@ export class GameScene extends Phaser.Scene {
       this.gold += bonus;
       this.strat.reduceCooldowns(Math.floor(this.countdown));
       this.startWave(this.waveIdx + 1, bonus);
-      if (bonus > 0) this.toast(`조기 출진 +${bonus}금`, 2);
+      if (bonus > 0) this.toast(tl('조기 출진 +{0}금', [bonus]), 2);
     }
   }
 
@@ -993,7 +996,7 @@ export class GameScene extends Phaser.Scene {
     const NUM = '一二三四五六七八九十';
     const han = idx < 10 ? NUM[idx] : String(idx + 1);
     const t1 = this.add.text(W / 2 - 110, y, `第${han}波`, { fontFamily: FONT_TITLE, fontSize: '28px', color: last ? CSS.verm : CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setDepth(98);
-    const t2 = this.add.text(W / 2 + 60, y, last ? `마지막 웨이브 ${idx + 1}/${total}` : `웨이브 ${idx + 1}/${total} 진격`, { fontFamily: FONT, fontSize: '18px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(98);
+    const t2 = this.add.text(W / 2 + 60, y, last ? tl('마지막 웨이브 {0}/{1}', [idx + 1, total]) : tl('웨이브 {0}/{1} 진격', [idx + 1, total]), { fontFamily: FONT, fontSize: '18px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(98);
     const all = [band, t1, t2];
     for (const o of all) o.setAlpha(0);
     band.setScale(0.6, 1);
@@ -1005,7 +1008,7 @@ export class GameScene extends Phaser.Scene {
   private spawn(key: string, pathIdx: number) {
     const def = this.gd.enemies[key];
     if (!def) {
-      console.warn('알 수 없는 적', key);
+      console.warn(tl('알 수 없는 적'), key);
       return;
     }
     const path = this.paths[Math.min(pathIdx, this.paths.length - 1)];
@@ -1027,10 +1030,10 @@ export class GameScene extends Phaser.Scene {
       if (this.duel.canOffer(e)) {
         this.duel.offer(e);
         // 적장 첫 등장: 적 정보 카드. 일기토 신청 창은 영웅 공격 범위에 들어올 때 자동으로 뜸
-        if (intro) this.reports.show(intro.key, intro.def, intro.extra, `일기토: 영웅 공격 범위에 들어오면 신청 창이 뜹니다 (남은 ${this.duel.left}회)`);
+        if (intro) this.reports.show(intro.key, intro.def, intro.extra, tl('일기토: 영웅 공격 범위에 들어오면 신청 창이 뜹니다 (남은 {0}회)', [this.duel.left]));
       } else {
-        if (intro) this.reports.show(intro.key, intro.def, intro.extra, def.kind === '보스' ? '일기토 불가: 술사(장각)는 일기토를 받지 않습니다' : '이번 스테이지 일기토 횟수를 모두 썼습니다');
-        this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
+        if (intro) this.reports.show(intro.key, intro.def, intro.extra, def.kind === '보스' ? tl('일기토 불가: 술사(장각)는 일기토를 받지 않습니다') : tl('이번 스테이지 일기토 횟수를 모두 썼습니다'));
+        this.toast(tl('{0} 등장: {1} (HP {2})', [tl(def.kind), def.name, e.maxHp]), 3);
       }
     }
   }
@@ -1468,8 +1471,8 @@ export class GameScene extends Phaser.Scene {
       e.log.endT = this.now;
       e.log.firstHitT = e.firstHitT;
       e.log.dwell = e.dwell;
-      if (!e.duelKilled) this.toast(`${e.def.name} 처치 (+${e.def.gold}금, 첫 피격부터 ${(this.now - (e.firstHitT ?? this.now)).toFixed(1)}초)`, 3);
-      if (e.def.kind === '적장' && !escaped) this.reward(`leaderKill:${e.key}`, this.gd.gear.rewards.leaderKill, `적장 ${e.def.name} 첫 격파`);
+      if (!e.duelKilled) this.toast(tl('{0} 처치 (+{1}금, 첫 피격부터 {2}초)', [e.def.name, e.def.gold, (this.now - (e.firstHitT ?? this.now)).toFixed(1)]), 3);
+      if (e.def.kind === '적장' && !escaped) this.reward(`leaderKill:${e.key}`, this.gd.gear.rewards.leaderKill, tl('적장 {0} 첫 격파', [e.def.name]));
     }
     this.floatText(e.pos, `+${gold}`, wasFleeing ? '#cfc9b8' : '#f2d27a');
   }
@@ -1537,10 +1540,10 @@ export class GameScene extends Phaser.Scene {
     if (r.outcome === 'lose') {
       e.atkBuffT = this.gd.rules.duel.loseAtkSecs;
       e.atkBuffPct = this.gd.rules.duel.loseAtkBuff;
-      this.morale.change(e.wave, mr.duelLose, '일기토 패배');
+      this.morale.change(e.wave, mr.duelLose, tl('일기토 패배'));
       this.heroSys.bench(r.hero);
       if (this.selHero === r.hero) this.selectHero(null);
-      this.toast(`일기토 패배: ${r.hero.name} 이탈(다음 웨이브 복귀), ${e.def.name} 공격 +${Math.round(this.gd.rules.duel.loseAtkBuff * 100)}% · 적 사기 +${mr.duelLose}`, 4);
+      this.toast(tl('일기토 패배: {0} 이탈(다음 웨이브 복귀), {1} 공격 +{2}% · 적 사기 +{3}', [r.hero.name, e.def.name, Math.round(this.gd.rules.duel.loseAtkBuff * 100), mr.duelLose]), 4);
       return;
     }
     e.duelKilled = true;
@@ -1549,19 +1552,19 @@ export class GameScene extends Phaser.Scene {
     if (e.log) e.log.result = 'killed';
     r.hero.log.kills++;
     this.kill(e);
-    if (r.outcome === 'perfect') this.reward(`duelPerfect:${e.key}`, this.gd.gear.rewards.duelPerfect, `${e.def.name} 일기토 첫 대승`);
+    if (r.outcome === 'perfect') this.reward(`duelPerfect:${e.key}`, this.gd.gear.rewards.duelPerfect, tl('{0} 일기토 첫 대승', [e.def.name]));
     const gr = this.gd.heroRules.growth;
     if (gr) this.duelXp[r.hero.id] = (this.duelXp[r.hero.id] ?? 0) + (r.outcome === 'perfect' ? gr.duelPerfect : gr.duelWin);
     // 일기토 전리품: 적장 고유 장비 1회 획득 → 출진 준비에서 장착
     const loot = this.stage.test || this.botMode ? null : grantLoot(this.gd, e.key);
     if (loot) {
-      this.rewardLines.push(`전리품 「${loot.item.name}」(${this.gd.loot.slots[loot.item.slot]} · ${loot.item.desc}) 획득 → 출진 준비에서 장착`);
+      this.rewardLines.push(tl('전리품 「{0}」({1} · {2}) 획득 → 출진 준비에서 장착', [loot.item.name, this.gd.loot.slots[loot.item.slot], loot.item.desc]));
       this.lootBanner(loot.id, loot.item.name, loot.item.hanja, this.gd.loot.slots[loot.item.slot], loot.item.desc);
     }
     const loss = r.auto ? mr.duelAutoWin : r.outcome === 'perfect' ? mr.duelPerfect : mr.duelWin;
-    this.morale.change(e.wave, -loss, r.outcome === 'perfect' ? '일기토 대승' : '일기토 승리');
+    this.morale.change(e.wave, -loss, r.outcome === 'perfect' ? tl('일기토 대승') : tl('일기토 승리'));
     this.burst(e.pos, 0xffe066, 60);
-    this.toast(`일기토 ${r.outcome === 'perfect' ? '대승' : '승리'}: ${r.hero.name}, ${e.def.name} 처치 · 적 사기 -${loss}`, 4);
+    this.toast(tl('일기토 {0}: {1}, {2} 처치 · 적 사기 -{3}', [r.outcome === 'perfect' ? tl('대승') : tl('승리'), r.hero.name, e.def.name, loss]), 4);
   }
 
   // ───────────────────────── 맵 오브젝트(기획안 3-10) ─────────────────────────
@@ -1578,11 +1581,11 @@ export class GameScene extends Phaser.Scene {
     const r = this.recruits[i];
     if (!r || this.phase === 'over') return false;
     if (r.cd > 0) {
-      this.toast(`${r.def.name}: 재사용까지 ${Math.ceil(r.cd)}초`, 1.5);
+      this.toast(tl('{0}: 재사용까지 {1}초', [r.def.name, Math.ceil(r.cd)]), 1.5);
       return false;
     }
     if (this.gold < r.def.cost) {
-      this.toast(`${r.def.name}: 금 ${r.def.cost} 필요`, 1.5);
+      this.toast(tl('{0}: 금 {1} 필요', [r.def.name, r.def.cost]), 1.5);
       return false;
     }
     this.gold -= r.def.cost;
@@ -1592,8 +1595,8 @@ export class GameScene extends Phaser.Scene {
     const bonus = r.def.bonusHero && this.heroSys.heroes.some((h) => h.id === r.def.bonusHero && h.present && h.alive);
     const n = (bonus ? r.def.militiaBonus ?? r.def.militia : r.def.militia) + (this.banner?.militiaAdd ?? 0);
     this.heroSys.spawnMilitia(r.pos, r.def.rally, n, r.def.duration, r);
-    this.floatText(r.def.rally, `의용병 ${n}명 합류`, '#bfe8a0');
-    this.toast(`${r.def.name}: 의용병 ${n}명 ${r.def.duration}초 합류${bonus ? ' (유비 출전 +2)' : ''} · -${r.def.cost}금`, 2);
+    this.floatText(r.def.rally, tl('의용병 {0}명 합류', [n]), '#bfe8a0');
+    this.toast(tl('{0}: 의용병 {1}명 {2}초 합류{3} · -{4}금', [r.def.name, n, r.def.duration, bonus ? tl(' (유비 출전 +2)') : '', r.def.cost]), 2);
     return true;
   }
 
@@ -1624,8 +1627,8 @@ export class GameScene extends Phaser.Scene {
     if (this.stage.test || this.botMode) return;
     const got = grantFirst(key, amount);
     if (!got) return;
-    this.rewardLines.push(`${why} 병장기 +${got}`);
-    this.floatText({ x: W / 2, y: HUD_H + 60 }, `병장기 +${got} (${why})`, '#ffe066');
+    this.rewardLines.push(tl('{0} 병장기 +{1}', [why, got]));
+    this.floatText({ x: W / 2, y: HUD_H + 60 }, tl('병장기 +{0} ({1})', [got, why]), '#ffe066');
     // 병장기 아이콘이 튀어 올랐다 사라짐
     const ic = itemIcon(this, W / 2, HUD_H + 34, 'armament', 44, { frame: false, depth: 158 });
     if (ic) {
@@ -1645,7 +1648,7 @@ export class GameScene extends Phaser.Scene {
     const pic = itemIcon(this, 0, 0, id, 64, { active: true });
     const seal = pic ? this.add.container(W / 2 - 190, y, pic).setDepth(160) : this.add.rectangle(W / 2 - 190, y, 54, 54, C.verm).setStrokeStyle(2, C.goldHi).setAngle(-6).setDepth(160);
     const sh = pic ? this.add.zone(0, 0, 1, 1) : this.add.text(W / 2 - 190, y, hanja, { fontFamily: FONT_TITLE, fontSize: '34px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(161).setAngle(-6);
-    const t1 = this.add.text(W / 2 - 150, y - 14, `전리품 획득 · ${slot}`, { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setOrigin(0, 0.5).setDepth(161);
+    const t1 = this.add.text(W / 2 - 150, y - 14, tl('전리품 획득 · {0}', [slot]), { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setOrigin(0, 0.5).setDepth(161);
     const t2 = this.add.text(W / 2 - 150, y + 12, `「${name}」  ${desc}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.paper, fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0, 0.5).setDepth(161);
     const all = [band, seal, sh, t1, t2];
     this.tweens.add({ targets: [seal, sh], scale: { from: 2.4, to: 1 }, duration: 260, ease: 'Back.Out' });
@@ -1738,54 +1741,54 @@ export class GameScene extends Phaser.Scene {
     const wave0 = this.stage.waves[1] ?? this.stage.waves[0];
     const earlyMax = wave0?.earlyCallMax ?? 40;
     const mr = r.morale;
-    const name = lead0?.name ?? '장수';
+    const name = lead0?.name ?? tl('장수');
     const steps: TutStep[] = [
       {
         id: 'intro',
         kind: 'info',
-        title: '탁현을 지켜라',
+        title: tl('탁현을 지켜라'),
         target: () => {
           const b = this.stage.baseLabel ?? { x: W - 60, y: H / 2 };
           return { x: b.x - 70, y: b.y - 24, w: 140, h: 120 };
         },
         text: () =>
-          `황건적이 길을 따라 이 본진(탁현 마을 문)으로 몰려옵니다.\n적이 본진에 닿을 때마다 생명이 줄고, 0이 되면 패배입니다. ${this.stage.waves.length}개 웨이브를 모두 막아 내면 승리입니다.`,
+          tl('황건적이 길을 따라 이 본진(탁현 마을 문)으로 몰려옵니다.\n적이 본진에 닿을 때마다 생명이 줄고, 0이 되면 패배입니다. {0}개 웨이브를 모두 막아 내면 승리입니다.', [this.stage.waves.length]),
       },
       {
         id: 'hud',
         kind: 'info',
-        title: '생명 · 군자금 · 웨이브',
+        title: tl('생명 · 군자금 · 웨이브'),
         target: () => ({ x: 6, y: 4, w: 324, h: 40 }),
-        text: () => '命 = 남은 생명, 金 = 군자금, 波 = 웨이브 진행입니다.\n금으로 망루(타워)를 짓고 강화합니다. 적을 쓰러뜨리면 금이 들어옵니다.',
+        text: () => tl('命 = 남은 생명, 金 = 군자금, 波 = 웨이브 진행입니다.\n금으로 망루(타워)를 짓고 강화합니다. 적을 쓰러뜨리면 금이 들어옵니다.'),
       },
       {
         id: 'build',
         kind: 'act',
-        title: '망루 짓기',
+        title: tl('망루 짓기'),
         target: () => (built() >= 0 ? slotRect(built()) : slotRect(rec)),
-        text: () => '빛나는 부지를 눌러 망루를 지으십시오. (다른 빈 부지도 됩니다)\n궁수 망루는 멀리서 활을 쏘고, 의용병 막사는 병사가 길을 막아 섭니다.',
+        text: () => tl('빛나는 부지를 눌러 망루를 지으십시오. (다른 빈 부지도 됩니다)\n궁수 망루는 멀리서 활을 쏘고, 의용병 막사는 병사가 길을 막아 섭니다.'),
         done: () => built() >= 0,
       },
       {
         id: 'upgrade',
         kind: 'act',
         optional: true,
-        title: '망루 강화',
+        title: tl('망루 강화'),
         target: () => slotRect(Math.max(0, built())),
-        text: () => `지은 망루를 다시 누르면 강화·판매 메뉴가 열립니다.\n「강화」로 한 단계 올려 보십시오. 이 스테이지는 ${this.stage.towerTierCap}단계까지 올릴 수 있습니다.`,
+        text: () => tl('지은 망루를 다시 누르면 강화·판매 메뉴가 열립니다.\n「강화」로 한 단계 올려 보십시오. 이 스테이지는 {0}단계까지 올릴 수 있습니다.', [this.stage.towerTierCap]),
         done: () => this.towers.some((t) => t != null && t.def.tier >= 2),
       },
       {
         id: 'hero',
         kind: 'act',
         optional: true,
-        title: '장수 이동 · 주둔',
+        title: tl('장수 이동 · 주둔'),
         skipIf: () => !lead0,
         target: () => {
           const h = lead();
           return h ? { x: h.pos.x - 30, y: h.pos.y - 62, w: 60, h: 76 } : null;
         },
-        text: () => `주전 ${name}입니다. 장수를 누르면 선택되고 둘레에 교전 범위(원)가 보입니다.\n그다음 맵을 누르면 그 자리로 가서 주둔합니다. 길목으로 옮겨 보십시오.`,
+        text: () => tl('주전 {0}입니다. 장수를 누르면 선택되고 둘레에 교전 범위(원)가 보입니다.\n그다음 맵을 누르면 그 자리로 가서 주둔합니다. 길목으로 옮겨 보십시오.', [name]),
         done: () => {
           const h = lead();
           return !!h && !!post0 && Math.hypot(h.post.x - post0.x, h.post.y - post0.y) > 12;
@@ -1794,77 +1797,77 @@ export class GameScene extends Phaser.Scene {
       {
         id: 'card',
         kind: 'info',
-        title: '장수 카드 · 스킬',
+        title: tl('장수 카드 · 스킬'),
         skipIf: () => !this.cards.length,
         target: () => bounds(this.cards[0]?.bg),
-        text: () => '장수의 체력과 스킬 상태입니다.\n스킬 단추를 누르거나, 장수를 선택한 뒤 Q·W 키로 씁니다. 위쪽 「스킬 수동」을 누르면 자동 사용으로 바뀝니다.',
+        text: () => tl('장수의 체력과 스킬 상태입니다.\n스킬 단추를 누르거나, 장수를 선택한 뒤 Q·W 키로 씁니다. 위쪽 「스킬 수동」을 누르면 자동 사용으로 바뀝니다.'),
       },
       {
         id: 'strat',
         kind: 'info',
-        title: `계책 「${strat0?.def.name ?? ''}」`,
+        title: tl('계책 「{0}」', [strat0?.def.name ?? '']),
         skipIf: () => !strat0,
         target: () => bounds(strat0?.bg),
-        text: () => `카드를 누른 뒤 맵을 누르면 그 자리에 계책이 발동합니다(단축키 Z).\n쓰고 나면 재사용 대기 시간이 돌고, 조기 출진하면 대기 시간이 줄어듭니다.`,
+        text: () => tl('카드를 누른 뒤 맵을 누르면 그 자리에 계책이 발동합니다(단축키 Z).\n쓰고 나면 재사용 대기 시간이 돌고, 조기 출진하면 대기 시간이 줄어듭니다.'),
       },
       {
         id: 'scout',
         kind: 'act',
-        title: '척후 패 · 출진',
+        title: tl('척후 패 · 출진'),
         target: flag,
-        text: () => '윗부분(斥)을 누르면 다음 웨이브의 적과 진격로를 미리 봅니다.\n준비가 끝나면 아래 「출진」 단추를 눌러 첫 웨이브를 시작하십시오.',
+        text: () => tl('윗부분(斥)을 누르면 다음 웨이브의 적과 진격로를 미리 봅니다.\n준비가 끝나면 아래 「출진」 단추를 눌러 첫 웨이브를 시작하십시오.'),
         done: () => this.phase !== 'prep',
       },
       {
         id: 'morale',
         kind: 'info',
-        title: '황건 사기',
+        title: tl('황건 사기'),
         after: ['scout'],
         trigger: () => this.morale.waves.length > 0 && this.now - (this.tele.waves[0]?.startT ?? this.now) >= 4,
         target: () => ({ x: 488, y: 2, w: 404, h: 44 }),
         text: () =>
-          `적을 빨리 쓰러뜨릴수록 웨이브의 사기가 꺾입니다. ${mr.shaken} 이하 동요, ${mr.confused} 이하 혼란, ${mr.collapse} 이하 붕괴 — 붕괴하면 적이 달아납니다.\n적이 본진에 닿으면 사기가 오릅니다.`,
+          tl('적을 빨리 쓰러뜨릴수록 웨이브의 사기가 꺾입니다. {0} 이하 동요, {1} 이하 혼란, {2} 이하 붕괴 — 붕괴하면 적이 달아납니다.\n적이 본진에 닿으면 사기가 오릅니다.', [mr.shaken, mr.confused, mr.collapse]),
       },
       {
         id: 'speed',
         kind: 'info',
-        title: '일시정지 · 배속',
+        title: tl('일시정지 · 배속'),
         after: ['morale'],
         target: () => ({ x: W - 384, y: 6, w: 254, h: 36 }),
-        text: () => '「Ⅱ 일시정지」(스페이스)로 멈춘 채 생각하고, 배속으로 흐름을 빠르게 할 수 있습니다.\n「스킬 수동/자동」은 장수 스킬·계책 자동 사용 전환입니다.',
+        text: () => tl('「Ⅱ 일시정지」(스페이스)로 멈춘 채 생각하고, 배속으로 흐름을 빠르게 할 수 있습니다.\n「스킬 수동/자동」은 장수 스킬·계책 자동 사용 전환입니다.'),
       },
       {
         id: 'early',
         kind: 'info',
-        title: '조기 출진',
+        title: tl('조기 출진'),
         after: ['speed'],
         trigger: () => this.phase === 'waiting',
         target: flag,
-        text: () => `다음 웨이브까지 ${r.waveWait}초를 기다립니다.\n그 전에 「출진」을 누르면 남은 1초당 ${r.earlyCallPerSec}금(최대 ${earlyMax}금)을 더 받습니다. 방어가 단단하면 앞당기십시오.`,
+        text: () => tl('다음 웨이브까지 {0}초를 기다립니다.\n그 전에 「출진」을 누르면 남은 1초당 {1}금(최대 {2}금)을 더 받습니다. 방어가 단단하면 앞당기십시오.', [r.waveWait, r.earlyCallPerSec, earlyMax]),
       },
       {
         id: 'keys',
         kind: 'info',
-        title: '조작 요약',
+        title: tl('조작 요약'),
         after: ['early', 'speed'],
         text: () =>
-          '부지 클릭: 건설·강화·판매\n1: 주전 선택 → 맵 클릭: 이동\nQ·W: 장수 스킬   Z: 계책   D: 일기토 신청 창\n스페이스: 일시정지   ESC: 선택 취소\n새 적과 적장이 나타나면 그때 다시 알려 드리겠습니다.',
+          tl('부지 클릭: 건설·강화·판매\n1: 주전 선택 → 맵 클릭: 이동\nQ·W: 장수 스킬   Z: 계책   D: 일기토 신청 창\n스페이스: 일시정지   ESC: 선택 취소\n새 적과 적장이 나타나면 그때 다시 알려 드리겠습니다.'),
       },
       {
         id: 'report',
         kind: 'note',
-        title: '적 정보 카드',
+        title: tl('적 정보 카드'),
         after: ['scout'],
         skipIf: () => !this.reports.enabled,
         trigger: () => this.reports.busy,
         at: () => ({ x: W - BUBBLE_W - 10, y: HUD_H + 10 }),
-        text: () => '처음 만난 적의 특징·약점입니다. 확인하면 도감에 등록됩니다.\n카드 왼쪽 아래 「다시 보지 않기」에 체크하면 앞으로 카드를 띄우지 않습니다(설정에서 다시 켬).',
+        text: () => tl('처음 만난 적의 특징·약점입니다. 확인하면 도감에 등록됩니다.\n카드 왼쪽 아래 「다시 보지 않기」에 체크하면 앞으로 카드를 띄우지 않습니다(설정에서 다시 켬).'),
         done: () => !this.reports.busy,
       },
       {
         id: 'duel',
         kind: 'info',
-        title: '적장 출현 · 일기토',
+        title: tl('적장 출현 · 일기토'),
         after: ['scout'],
         skipIf: () => !(this.stage.duels ?? 0),
         trigger: () => this.duel.offers.length > 0,
@@ -1874,18 +1877,18 @@ export class GameScene extends Phaser.Scene {
         },
         text: () => {
           const e = this.duel.offers[0]?.enemy;
-          return `적장 ${e?.def.name ?? ''}${e?.def.power != null ? `(무력 ${e.def.power})` : ''}이 나타났습니다. 머리 위 「⚔ 일기토 대기」 깃발이 표시입니다.\n적장이 장수의 교전 범위(원)에 들어오면 전투가 멈추고 일기토 신청 창이 뜹니다. 주전을 적장의 진로 앞에 세우십시오.`;
+          return tl('적장 {0}{1}이 나타났습니다. 머리 위 「⚔ 일기토 대기」 깃발이 표시입니다.\n적장이 장수의 교전 범위(원)에 들어오면 전투가 멈추고 일기토 신청 창이 뜹니다. 주전을 적장의 진로 앞에 세우십시오.', [e?.def.name ?? '', e?.def.power != null ? tl('(무력 {0})', [e.def.power]) : '']);
         },
       },
       {
         id: 'duelPick',
         kind: 'note',
-        title: '일기토 신청',
+        title: tl('일기토 신청'),
         after: ['duel'],
         trigger: () => this.duel.picking,
         at: () => ({ x: W / 2 - BUBBLE_W / 2, y: 6 }), // 신청 창(화면 가운데) 위쪽
         text: () =>
-          `「결투(타이밍)」: 좁아지는 고리가 표식에 겹칠 때 스페이스·클릭. 「자동 결투」: 표시된 승률로 판정.\n${r.duel.pickSecs}초 안에 고르지 않으면 자동 결투. 이기면 적장을 즉시 베고 적 사기가 크게 꺾입니다.`,
+          tl('「결투(타이밍)」: 좁아지는 고리가 표식에 겹칠 때 스페이스·클릭. 「자동 결투」: 표시된 승률로 판정.\n{0}초 안에 고르지 않으면 자동 결투. 이기면 적장을 즉시 베고 적 사기가 크게 꺾입니다.', [r.duel.pickSecs]),
         done: () => !this.duel.picking,
       },
     ];

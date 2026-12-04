@@ -1,10 +1,12 @@
 import type { GameData, GearData, LootData, HeroDef, HeroRules, SpriteMeta, StageDef, StratagemDef } from './types';
+import { tl, localizeData } from './i18n';
 
 // 모든 밸런스 데이터는 public/data/*.json 에서 런타임 로드 → 코드 수정 없이 조정 가능
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(`data/${path}?v=${Date.now()}`);
-  if (!res.ok) throw new Error(`${path} 로드 실패 (${res.status})`);
-  return res.json() as Promise<T>;
+  if (!res.ok) throw new Error(tl('{0} 로드 실패 ({1})', [path, res.status]));
+  // 표시 문자열(이름·설명 등)을 현재 언어로. kind·morale 같은 로직 값은 그대로
+  return localizeData((await res.json()) as T);
 }
 
 function strip<T extends object>(o: T): T {

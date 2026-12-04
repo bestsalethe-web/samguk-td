@@ -2,6 +2,7 @@
 // 검토안 v0.2 권고대로 버전 필드(v)를 둬서 이후 구조 변경 시 이관 가능하게 함
 import type { GameData, Loadout, StageDef } from '../types';
 import { deployHeroes, deployValid, leadDeploy } from './deploy';
+import { tl } from '../i18n';
 
 const KEY = 'samguk_td_save';
 const VERSION = 1;
@@ -138,16 +139,16 @@ export function settleWin(gd: GameData, stage: StageDef, lives: number): { stars
   const wasUnlocked = gearUnlocked(gd);
   s.stars[stage.id] = Math.max(s.stars[stage.id] ?? 0, stars);
   const fc = grantFirst(`firstClear:${stage.id}`, gd.gear.rewards.firstClear);
-  if (fc) lines.push(`첫 클리어 병장기 +${fc}`);
+  if (fc) lines.push(tl('첫 클리어 병장기 +{0}', [fc]));
   got += fc;
   if (stars >= 3) {
     const ts = grantFirst(`threeStar:${stage.id}`, gd.gear.rewards.threeStar);
-    if (ts) lines.push(`3성 첫 달성 병장기 +${ts}`);
+    if (ts) lines.push(tl('3성 첫 달성 병장기 +{0}', [ts]));
     got += ts;
   }
   if (!wasUnlocked && gearUnlocked(gd)) {
     for (const [id, a] of Object.entries(gd.gear.armors)) s.armors[id] = Math.max(s.armors[id] ?? 0, a.count);
-    lines.push(`장비 해금: 무기 단련 1단계 · ${Object.values(gd.gear.armors).map((a) => a.name).join('·')} 획득 (출진 준비에서 장착)`);
+    lines.push(tl('장비 해금: 무기 단련 1단계 · {0} 획득 (출진 준비에서 장착)', [Object.values(gd.gear.armors).map((a) => a.name).join('·')]));
   }
   writeSave();
   return { stars, lines, armament: got };

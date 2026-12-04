@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { bgm, sfx } from '../game/audio';
 import { loadSave, writeSave } from '../game/save';
 import { C, CSS, FONT, FONT_TITLE, ensureUiTextures } from '../ui/theme';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -28,9 +29,9 @@ const CUTS: Cut[] = [
   {
     img: 'intro_1',
     seal: '漢',
-    chip: '中平 元年 · 184년',
-    title: '기울어 가는 한(漢)',
-    body: ['사백 년을 이어 온 한 왕실이 기울었다.', '환관이 조정을 쥐고, 흉년과 역병이 들을 휩쓸어', '백성은 기댈 곳을 잃었다.'],
+    chip: tl('中平 元年 · 184년'),
+    title: tl('기울어 가는 한(漢)'),
+    body: [tl('사백 년을 이어 온 한 왕실이 기울었다.'), tl('환관이 조정을 쥐고, 흉년과 역병이 들을 휩쓸어'), tl('백성은 기댈 곳을 잃었다.')],
     pan: [-40, 0],
     fx: 'ash',
     ms: 9500,
@@ -38,9 +39,9 @@ const CUTS: Cut[] = [
   {
     img: 'intro_2',
     seal: '黃',
-    chip: '기주 거록 · 태평도',
-    title: '황건의 난',
-    body: ['“창천은 이미 죽었으니, 황천이 일어서리라.”', '대현량사 장각이 부르짖자', '누런 두건을 두른 무리 수십만이 들고일어났다.'],
+    chip: tl('기주 거록 · 태평도'),
+    title: tl('황건의 난'),
+    body: [tl('“창천은 이미 죽었으니, 황천이 일어서리라.”'), tl('대현량사 장각이 부르짖자'), tl('누런 두건을 두른 무리 수십만이 들고일어났다.')],
     pan: [40, -10],
     fx: 'ember',
     cue: 'boss_appear',
@@ -49,9 +50,9 @@ const CUTS: Cut[] = [
   {
     img: 'intro_3',
     seal: '榜',
-    chip: '유주 탁군 탁현',
-    title: '의병을 모으는 방(榜)',
-    body: ['고을마다 의병을 모으는 방이 나붙던 날,', '돗자리를 짜던 한실의 후예 유비 앞에', '붉은 얼굴의 관우와 범 수염의 장비가 섰다.'],
+    chip: tl('유주 탁군 탁현'),
+    title: tl('의병을 모으는 방(榜)'),
+    body: [tl('고을마다 의병을 모으는 방이 나붙던 날,'), tl('돗자리를 짜던 한실의 후예 유비 앞에'), tl('붉은 얼굴의 관우와 범 수염의 장비가 섰다.')],
     pan: [-36, 6],
     fx: 'dust',
     ms: 10000,
@@ -59,9 +60,9 @@ const CUTS: Cut[] = [
   {
     img: 'intro_4',
     seal: '桃',
-    chip: '장비의 집 뒤 복숭아 동산',
-    title: '도원결의',
-    body: ['검은 소와 흰 말을 잡아 하늘과 땅에 고하고', '세 사람은 형제의 의를 맺었다.'],
+    chip: tl('장비의 집 뒤 복숭아 동산'),
+    title: tl('도원결의'),
+    body: [tl('검은 소와 흰 말을 잡아 하늘과 땅에 고하고'), tl('세 사람은 형제의 의를 맺었다.')],
     pan: [30, 0],
     fx: 'petal',
     cue: 'duel_gong',
@@ -69,7 +70,7 @@ const CUTS: Cut[] = [
   },
 ];
 
-const OATH = ['같은 해 같은 달 같은 날에 태어나지 못했으나', '같은 해 같은 달 같은 날에 죽기를 원하노라'];
+const OATH = [tl('같은 해 같은 달 같은 날에 태어나지 못했으나'), tl('같은 해 같은 달 같은 날에 죽기를 원하노라')];
 
 /**
  * 오프닝(최초 실행 1회): 수묵 컷 4장 + 자막 → 도원의 맹세 → 타이틀.
@@ -130,7 +131,7 @@ export class IntroScene extends Phaser.Scene {
     g.lineStyle(1, C.gold, 0.45).lineBetween(0, BAR + 0.5, W, BAR + 0.5).lineBetween(0, H - BAR - 0.5, W, H - BAR - 0.5);
     g.lineStyle(1, C.gold, 0.15).lineBetween(0, BAR + 4.5, W, BAR + 4.5).lineBetween(0, H - BAR - 4.5, W, H - BAR - 4.5);
     this.add.text(36, BAR / 2, '序 章', { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(31);
-    this.add.text(96, BAR / 2, '도원의 맹세', { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(31);
+    this.add.text(96, BAR / 2, tl('도원의 맹세'), { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(31);
 
     // 진행 점(컷 수만큼, 마름모)
     CUTS.forEach((_, i) => {
@@ -143,7 +144,7 @@ export class IntroScene extends Phaser.Scene {
     const by = H - BAR / 2;
     const bw = 132;
     const bg = this.add.rectangle(bx, by, bw, 32, C.ink2, 0.85).setOrigin(1, 0.5).setStrokeStyle(1, C.gold, 0.7).setDepth(31).setInteractive({ useHandCursor: true });
-    const t = this.add.text(bx - bw / 2 + 8, by, '건너뛰기  ▸▸', { fontFamily: FONT, fontSize: '14px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(32);
+    const t = this.add.text(bx - bw / 2 + 8, by, tl('건너뛰기  ▸▸'), { fontFamily: FONT, fontSize: '14px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(32);
     const s = this.add.rectangle(bx - bw + 16, by, 14, 14, C.verm).setAngle(45).setStrokeStyle(1, 0xf3e9d2, 0.6).setDepth(32);
     bg.on('pointerover', () => {
       bg.setFillStyle(C.ink3, 0.95);
@@ -158,7 +159,7 @@ export class IntroScene extends Phaser.Scene {
       this.finish();
     });
     this.tweens.add({ targets: s, angle: 405, duration: 6000, repeat: -1 });
-    this.add.text(W - 36 - bw - 18, by, '클릭 · Space  다음     Esc  건너뛰기', { fontFamily: FONT, fontSize: '12px', color: CSS.mute }).setOrigin(1, 0.5).setDepth(31);
+    this.add.text(W - 36 - bw - 18, by, tl('클릭 · Space  다음     Esc  건너뛰기'), { fontFamily: FONT, fontSize: '12px', color: CSS.mute }).setOrigin(1, 0.5).setDepth(31);
   }
 
   /** 첫 화면: 먹 방울이 번지며 연호 표기 */
@@ -166,7 +167,7 @@ export class IntroScene extends Phaser.Scene {
     this.busy = true;
     const blot = this.add.image(W / 2, H / 2, 'intro_blot').setDepth(1).setScale(0.05).setAlpha(0.9).setTint(0x14110d);
     const t1 = this.add.text(W / 2, H / 2 - 18, '後 漢 末', { fontFamily: FONT_TITLE, fontSize: '44px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2).setAlpha(0).setLetterSpacing?.(6);
-    const t2 = this.add.text(W / 2, H / 2 + 36, '천하가 어지러우니, 영웅이 일어나다', { fontFamily: FONT, fontSize: '17px', color: CSS.dim }).setOrigin(0.5).setDepth(2).setAlpha(0);
+    const t2 = this.add.text(W / 2, H / 2 + 36, tl('천하가 어지러우니, 영웅이 일어나다'), { fontFamily: FONT, fontSize: '17px', color: CSS.dim }).setOrigin(0.5).setDepth(2).setAlpha(0);
     this.tweens.add({ targets: blot, scale: 1.4, alpha: 0.75, duration: 1600, ease: 'Cubic.Out' });
     this.tweens.add({ targets: t1, alpha: 1, duration: 900, delay: 400 });
     this.tweens.add({ targets: t2, alpha: 1, duration: 900, delay: 900 });

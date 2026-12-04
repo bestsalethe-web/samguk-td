@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { bgm } from '../game/audio';
 import type { GameData } from '../types';
-import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, frame, mapLabel } from '../ui/theme';
+import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, frame, mapLabel, fitText } from '../ui/theme';
 import { isModalOpen } from '../ui/modal';
 import { openDifficulty, openSettings } from '../ui/dialogs';
 import { stageXpLog } from '../game/growth';
@@ -9,6 +9,7 @@ import { ALL_NODES, CHAPTERS, chapterOf, currentNode, nodeState, type CampaignNo
 import { devUnlock, loadSave } from '../game/save';
 import { currentDiff, diffDef } from '../game/difficulty';
 import { deployHeroes, leadDeploy, restBrothers } from '../game/deploy';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -99,7 +100,7 @@ export class WorldMapScene extends Phaser.Scene {
     });
     this.cameras.main.fadeIn(400, 10, 8, 6);
     if (this.fromId) this.playAdvance(this.fromId);
-    else if (this.intro) this.time.delayedCall(450, () => this.banner('184년 — 황건의 난', '탁현에서 의병을 일으키다'));
+    else if (this.intro) this.time.delayedCall(450, () => this.banner(tl('184년 — 황건의 난'), tl('탁현에서 의병을 일으키다')));
   }
 
   // ───────────────────────── 지도 ─────────────────────────
@@ -213,11 +214,11 @@ export class WorldMapScene extends Phaser.Scene {
     const d = stage.deploy;
     if (!d) return (stage.heroes ?? []).map(nm).join(' · ') || '-';
     const ld = leadDeploy(this.gd, stage);
-    if (!ld) return d.count === 1 ? '주전 단독' : `주전 포함 ${d.count}명`;
+    if (!ld) return d.count === 1 ? tl('주전 단독') : tl('주전 포함 {0}명', [d.count]);
     const heroes = deployHeroes(this.gd, stage, ld.lead, loadSave().loadouts[stage.id]?.heroes);
     const rest = restBrothers(this.gd, heroes);
-    const tail = rest.length && d.reinforce ? ` +${rest.map(nm).join('·')} 원군` : rest.length && d.lateJoin ? ` +${rest.map(nm).join('·')} 합류` : '';
-    return (heroes.length === 1 ? `${nm(heroes[0])} 단독` : heroes.map(nm).join(' · ')) + tail;
+    const tail = rest.length && d.reinforce ? tl(' +{0} 원군', [rest.map(nm).join('·')]) : rest.length && d.lateJoin ? tl(' +{0} 합류', [rest.map(nm).join('·')]) : '';
+    return (heroes.length === 1 ? tl('{0} 단독', [nm(heroes[0])]) : heroes.map(nm).join(' · ')) + tail;
   }
 
   /** 시작 금: 단독 출전이면 단기 보정(soloGold) 포함 — 전투 시작 금과 같게 */
@@ -257,7 +258,7 @@ export class WorldMapScene extends Phaser.Scene {
     this.armyAt = a;
     this.routePos.set(a.x, a.y);
     this.placeArmy();
-    this.time.delayedCall(500, () => this.marchTo_(to, () => this.banner('새 싸움터', `${to.name} — ${to.place}`)));
+    this.time.delayedCall(500, () => this.marchTo_(to, () => this.banner(tl('새 싸움터'), `${to.name} — ${to.place}`)));
   }
 
   private arriveCb: (() => void) | null = null;
@@ -391,18 +392,18 @@ export class WorldMapScene extends Phaser.Scene {
     if (this.textures.exists('ui_lacquer')) this.add.tileSprite(0, 0, W, TOP, 'ui_lacquer').setOrigin(0).setDepth(20);
     this.add.rectangle(0, 0, W, TOP, C.ink2, 0.45).setOrigin(0).setDepth(20);
     this.add.rectangle(0, TOP, W, 1.5, C.gold, 0.85).setOrigin(0).setDepth(20);
-    new UiButton(this, 18, TOP / 2, 112, 36, '← 타이틀', () => this.go('title'), { origin: 'left', size: 14, depth: 21 });
+    new UiButton(this, 18, TOP / 2, 112, 36, tl('← 타이틀'), () => this.go('title'), { origin: 'left', size: 14, depth: 21 });
     this.add.text(150, TOP / 2, '天下', { fontFamily: FONT_TITLE, fontSize: '28px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(21);
-    this.add.text(214, TOP / 2, '천하 지도', { fontFamily: FONT_TITLE, fontSize: '22px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(21);
+    this.add.text(214, TOP / 2, tl('천하 지도'), { fontFamily: FONT_TITLE, fontSize: '22px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(21);
     const sv = loadSave();
     const cleared = CHAPTERS[0].nodes.filter((n) => (sv.stars[n.id] ?? 0) > 0).length;
     const stars = CHAPTERS[0].nodes.reduce((a, n) => a + (sv.stars[n.id] ?? 0), 0);
-    this.add.text(340, TOP / 2, `1장 도원결의  ${cleared}/3 승리 · ★ ${stars}/9 · 병장기 ${sv.armament}`, { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(21);
+    this.add.text(340, TOP / 2, tl('1장 도원결의  {0}/3 승리 · ★ {1}/9 · 병장기 {2}', [cleared, stars, sv.armament]), { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(21);
     const d = diffDef(this.gd, currentDiff());
     const keys = Object.keys(this.gd.enemies).filter((k) => this.gd.enemies[k].report);
-    new UiButton(this, W - 18, TOP / 2, 74, 36, '설정', () => openSettings(this, this.gd, { onChange: () => this.scene.restart(), onReset: () => this.scene.restart() }), { origin: 'right', size: 14, depth: 21 });
-    new UiButton(this, W - 100, TOP / 2, 128, 36, `圖鑑 도감 ${keys.filter((k) => sv.codex[k]).length}/${keys.length}`, () => this.go('codex'), { origin: 'right', size: 14, depth: 21 });
-    new UiButton(this, W - 236, TOP / 2, 150, 36, `난이도: ${d.name}`, () =>
+    new UiButton(this, W - 18, TOP / 2, 74, 36, tl('설정'), () => openSettings(this, this.gd, { onChange: () => this.scene.restart(), onReset: () => this.scene.restart() }), { origin: 'right', size: 14, depth: 21 });
+    new UiButton(this, W - 100, TOP / 2, 128, 36, tl('圖鑑 도감 {0}/{1}', [keys.filter((k) => sv.codex[k]).length, keys.length]), () => this.go('codex'), { origin: 'right', size: 14, depth: 21 });
+    new UiButton(this, W - 236, TOP / 2, 150, 36, tl('난이도: {0}', [d.name]), () =>
       openDifficulty(this, this.gd, { mode: 'change', onPick: () => this.scene.restart() }), { origin: 'right', size: 14, depth: 21, tone: currentDiff() === 'normal' ? 'ink' : currentDiff() === 'hard' ? 'verm' : 'jade' });
   }
 
@@ -438,13 +439,13 @@ export class WorldMapScene extends Phaser.Scene {
     frame(this, PX, y0, PW, PH, { depth: 30, alpha: 0.93 });
     const x = PX + 22;
     let y = y0 + 22;
-    this.add.text(x, y, `${ch.no}장  ${ch.title}`, { fontFamily: FONT_TITLE, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setDepth(31);
+    this.add.text(x, y, tl('{0}장  {1}', [ch.no, ch.title]), { fontFamily: FONT_TITLE, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setDepth(31);
     this.add.text(PX + PW - 22, y + 1, ch.hanja, { fontFamily: FONT_TITLE, fontSize: '14px', color: CSS.mute }).setOrigin(1, 0).setDepth(31);
     y += 30;
     const known = st !== 'unknown';
-    this.add.text(x, y, known ? n.name : '아직 모르는 곳', { fontFamily: FONT_TITLE, fontSize: '30px', color: CSS.paper, fontStyle: 'bold' }).setDepth(31);
+    fitText(this.add.text(x, y, known ? n.name : tl('아직 모르는 곳'), { fontFamily: FONT_TITLE, fontSize: '30px', color: CSS.paper, fontStyle: 'bold' }).setDepth(31), PW - 44);
     y += 46;
-    this.add.text(x, y, known ? `${n.place}  ·  ${n.year}년` : `${n.year}년 무렵`, { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setDepth(31);
+    this.add.text(x, y, known ? tl('{0}  ·  {1}년', [n.place, n.year]) : tl('{0}년 무렵', [n.year]), { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setDepth(31);
     y += 30;
     const g = this.add.graphics().setDepth(31);
     g.lineStyle(1, C.gold, 0.35).lineBetween(x, y, PX + PW - 22, y);
@@ -455,21 +456,22 @@ export class WorldMapScene extends Phaser.Scene {
       this.add.text(x, y, n.story ?? stage.note, { fontFamily: FONT, fontSize: '14px', color: CSS.paper, lineSpacing: 6, wordWrap: { width: PW - 44, useAdvancedWrap: true } }).setDepth(31);
       y += 104;
       const facts: [string, string][] = [
-        ['웨이브', `${stage.waves.length}`],
-        ['시작 금 · 생명', `${this.startGoldOf(stage)} · ${stage.lives}`],
-        ['출전 영웅', this.rosterText(stage)],
-        ['적장', n.boss ? `${n.boss} (보스)` : stage.duels ? '있음 · 일기토' : '-'],
-        ['최고 기록', (sv.stars[n.id] ?? 0) > 0 ? '★'.repeat(sv.stars[n.id]) + '☆'.repeat(3 - sv.stars[n.id]) : '미클리어'],
+        [tl('웨이브'), `${stage.waves.length}`],
+        [tl('시작 금 · 생명'), `${this.startGoldOf(stage)} · ${stage.lives}`],
+        [tl('출전 영웅'), this.rosterText(stage)],
+        [tl('적장'), n.boss ? tl('{0} (보스)', [n.boss]) : stage.duels ? tl('있음 · 일기토') : '-'],
+        [tl('최고 기록'), (sv.stars[n.id] ?? 0) > 0 ? '★'.repeat(sv.stars[n.id]) + '☆'.repeat(3 - sv.stars[n.id]) : tl('미클리어')],
       ];
       for (const [k, v] of facts) {
-        this.add.text(x, y, k, { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setDepth(31);
-        this.add.text(PX + PW - 22, y, v, { fontFamily: FONT, fontSize: '13px', color: k === '최고 기록' ? CSS.gold : CSS.paper, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(31);
+        const kt = this.add.text(x, y, k, { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setDepth(31);
+        const vt = this.add.text(PX + PW - 22, y, v, { fontFamily: FONT, fontSize: '13px', color: k === tl('최고 기록') ? CSS.gold : CSS.paper, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(31);
+        fitText(vt, PW - 44 - kt.width - 10);
         y += 25;
       }
       // 첫 승리 때 받은 경험치(장수 성장)
       const xl = stageXpLog(n.id);
       if (xl && Object.keys(xl).length) {
-        this.add.text(x, y, '획득 경험치', { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setDepth(31);
+        this.add.text(x, y, tl('획득 경험치'), { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setDepth(31);
         y += 20;
         this.add
           .text(PX + PW - 22, y, Object.entries(xl).map(([id, v]) => `${this.gd.heroes[id]?.name ?? id} +${v}`).join(' · '), { fontFamily: FONT, fontSize: '12px', color: CSS.jade, fontStyle: 'bold' })
@@ -480,23 +482,23 @@ export class WorldMapScene extends Phaser.Scene {
       y += 12;
       if (st === 'locked') {
         const prev = ALL_NODES[ALL_NODES.indexOf(n) - 1];
-        this.add.text(PX + PW / 2, y + 22, `${prev?.name ?? '이전 전투'} 승리 후 열립니다`, { fontFamily: FONT, fontSize: '14px', color: CSS.verm, fontStyle: 'bold' }).setOrigin(0.5).setDepth(31);
+        this.add.text(PX + PW / 2, y + 22, tl('{0} 승리 후 열립니다', [prev?.name ?? tl('이전 전투')]), { fontFamily: FONT, fontSize: '14px', color: CSS.verm, fontStyle: 'bold' }).setOrigin(0.5).setDepth(31);
       } else {
-        new UiButton(this, PX + PW / 2, y + 24, PW - 44, 50, st === 'cleared' ? '다시 출진 준비  ▶' : '출진 준비  ▶', () => this.sortie(), { size: 18, depth: 32, tone: st === 'next' ? 'verm' : 'gold' });
+        new UiButton(this, PX + PW / 2, y + 24, PW - 44, 50, st === 'cleared' ? tl('다시 출진 준비  ▶') : tl('출진 준비  ▶'), () => this.sortie(), { size: 18, depth: 32, tone: st === 'next' ? 'verm' : 'gold' });
       }
     } else {
       this.add
-        .text(x, y, `${ch.no}장 「${ch.title}」(${ch.years}년)\n\n앞선 싸움을 이겨 나가면\n이 땅의 이야기가 열립니다.\n\n체험판은 1장까지 플레이할 수 있습니다.`, { fontFamily: FONT, fontSize: '14px', color: CSS.dim, lineSpacing: 5, wordWrap: { width: PW - 44 } })
+        .text(x, y, tl('{0}장 「{1}」({2}년)\n\n앞선 싸움을 이겨 나가면\n이 땅의 이야기가 열립니다.\n\n체험판은 1장까지 플레이할 수 있습니다.', [ch.no, ch.title, ch.years]), { fontFamily: FONT, fontSize: '14px', color: CSS.dim, lineSpacing: 5, wordWrap: { width: PW - 44 } })
         .setDepth(31);
     }
     // 범례
     const ly = H - 16 - 146;
     this.add.graphics().setDepth(31).lineStyle(1, C.gold, 0.25).lineBetween(x, ly - 10, PX + PW - 22, ly - 10);
     const legend: [number, string, string][] = [
-      [0x2f4a32, '✓', '승리한 곳'],
-      [C.verm, '戰', '다음 싸움터'],
-      [C.ink2, '1-3', '아직 잠긴 싸움터'],
-      [0x1b1713, '?', '아직 모르는 곳'],
+      [0x2f4a32, '✓', tl('승리한 곳')],
+      [C.verm, '戰', tl('다음 싸움터')],
+      [C.ink2, '1-3', tl('아직 잠긴 싸움터')],
+      [0x1b1713, '?', tl('아직 모르는 곳')],
     ];
     legend.forEach(([col, t, lab], i) => {
       const lx = x + (i % 2) * 132;
@@ -508,17 +510,17 @@ export class WorldMapScene extends Phaser.Scene {
     const fy = ly + 82;
     this.add.rectangle(x + 11, fy, 18, 22, C.verm).setStrokeStyle(1, C.goldHi, 0.9).setDepth(31);
     this.add.text(x + 11, fy, '劉', { fontFamily: FONT_TITLE, fontSize: '12px', color: '#fbf1dc', fontStyle: 'bold' }).setOrigin(0.5).setDepth(31);
-    this.add.text(x + 28, fy, '3형제 군 (현재 위치)', { fontFamily: FONT, fontSize: '12px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(31);
+    this.add.text(x + 28, fy, tl('3형제 군 (현재 위치)'), { fontFamily: FONT, fontSize: '12px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(31);
     // 실측용 장각 스테이지(개발)
     const boss = this.gd.stages.find((s) => s.test);
     if (boss)
       this.add
-        .text(PX + PW - 22, fy, '실측: 장각 ›', { fontFamily: FONT, fontSize: '11px', color: CSS.mute })
+        .text(PX + PW - 22, fy, tl('실측: 장각 ›'), { fontFamily: FONT, fontSize: '11px', color: CSS.mute })
         .setOrigin(1, 0.5)
         .setDepth(31)
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => !isModalOpen(this) && this.go('game', { stageId: boss.id }));
-    this.add.text(PX + PW / 2, H - 34, '← → 싸움터 고르기 · Enter 출진 · Esc 타이틀', { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(0.5, 0).setDepth(31);
+    this.add.text(PX + PW / 2, H - 34, tl('← → 싸움터 고르기 · Enter 출진 · Esc 타이틀'), { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(0.5, 0).setDepth(31);
     this.panel = this.children.list.filter((o) => !before.has(o));
   }
 

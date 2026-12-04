@@ -1,13 +1,31 @@
 import Phaser from 'phaser';
 import { sfx } from '../game/audio';
+import { LANG, type Lang } from '../i18n';
 
 /**
  * 공통 UI 스타일(수묵 칠기 테마): 먹색 바탕 + 금색 테두리 + 인주 강조.
  * 화면별 UI는 이 파일의 색·글꼴·frame/UiButton 을 써서 통일한다.
  */
-export const FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Nanum Gothic",sans-serif';
+const KO_SANS = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Nanum Gothic"';
+const KO_SERIF = '"Gowun Batang","Noto Serif KR","Batang"';
+/** 언어별 글꼴(한국어·영어 = Noto Sans KR/Gowun Batang, 중국어 간체 = Noto SC, 일본어 = Noto JP). 웹 글꼴은 main.ts에서 로드 */
+export const LANG_FONT: Record<Lang, string> = {
+  ko: `${KO_SANS},sans-serif`,
+  en: `${KO_SANS},sans-serif`,
+  zh: '"Noto Sans SC","Microsoft YaHei","PingFang SC",sans-serif',
+  ja: '"Noto Sans JP","Yu Gothic","Hiragino Sans","Meiryo",sans-serif',
+};
+const LANG_FONT_TITLE: Record<Lang, string> = {
+  ko: `${KO_SERIF},serif`,
+  en: `${KO_SERIF},serif`,
+  zh: '"Noto Serif SC","SimSun","Songti SC",serif',
+  ja: '"Noto Serif JP","Yu Mincho","Hiragino Mincho ProN",serif',
+};
+export const FONT = LANG_FONT[LANG];
+/** 이 언어의 웹 글꼴 [본문, 제목] 이름(document.fonts.load 용) */
+export const WEB_FONTS: [string, string] = ({ ko: ['Noto Sans KR', 'Gowun Batang'], en: ['Noto Sans KR', 'Gowun Batang'], zh: ['Noto Sans SC', 'Noto Serif SC'], ja: ['Noto Sans JP', 'Noto Serif JP'] } as Record<Lang, [string, string]>)[LANG];
 /** 제목·숫자 강조용 붓글씨 느낌 세리프 */
-export const FONT_TITLE = '"Gowun Batang","Noto Serif KR","Batang",serif';
+export const FONT_TITLE = LANG_FONT_TITLE[LANG];
 
 export const C = {
   ink: 0x1b1713,
@@ -165,6 +183,7 @@ export class UiButton {
     this.bg = sc.add.rectangle(x, y, w, h, t.fill, 0.72).setOrigin(ox, 0.5).setStrokeStyle(1.2, t.line, 0.85).setDepth(depth).setInteractive({ useHandCursor: true });
     const cx = x + (0.5 - ox) * w;
     this.text = sc.add.text(cx, y, label, { fontFamily: FONT, fontSize: `${o.size ?? 14}px`, color: t.text, fontStyle: 'bold', align: 'center' }).setOrigin(0.5).setDepth(depth + 1);
+    fitText(this.text, w - 10);
     this.bg.on('pointerover', () => this.enabled && this.bg.setFillStyle(TONE[this.tone].hover, 0.85));
     this.bg.on('pointerout', () => this.bg.setFillStyle(TONE[this.tone].fill, 0.72));
     this.bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
@@ -177,7 +196,8 @@ export class UiButton {
     });
   }
   setText(s: string) {
-    this.text.setText(s);
+    this.text.setScale(1).setText(s);
+    fitText(this.text, this.bg.width - 10);
     return this;
   }
   setTone(tone: Tone) {
@@ -210,4 +230,10 @@ export class UiButton {
 /** 지도 위 글자(먹 테두리) */
 export function mapLabel(size: number, color: string = CSS.paper): Phaser.Types.GameObjects.Text.TextStyle {
   return { fontFamily: FONT, fontSize: `${size}px`, color, fontStyle: 'bold', stroke: '#14110d', strokeThickness: Math.max(3, Math.round(size / 4)) };
+}
+
+/** 번역 문구가 칸보다 길면 글자를 줄여 맞춘다(최소 60%). 짧으면 그대로 */
+export function fitText<T extends Phaser.GameObjects.Text>(t: T, maxW: number, min = 0.6): T {
+  if (maxW > 0 && t.width > maxW) t.setScale(Math.max(min, maxW / t.width));
+  return t;
 }

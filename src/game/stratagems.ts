@@ -4,10 +4,11 @@ import { sfx } from './audio';
 import type { GameData, Pt, StratagemDef } from '../types';
 import { PathLine, dist } from './path';
 import { DamageSource, Enemy, FONT } from './entities';
-import { C, CSS, FONT_TITLE } from '../ui/theme';
+import { C, CSS, FONT_TITLE, fitText } from '../ui/theme';
 import type { HeroSystem } from './hero';
 import { gradeOf } from './morale';
 import { FireLook, ensureStratTextures, fireField, fireVolley, reinforceArrive, sealStamp } from './stratFx';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -113,7 +114,7 @@ export class StratagemSystem {
       const sealCol = id === 'fire' ? C.verm : C.jade;
       sc.add.rectangle(x + 14, y + 12, 24, 24, sealCol).setOrigin(0).setStrokeStyle(1, 0xf3e9d2, 0.6).setDepth(88);
       sc.add.text(x + 26, y + 24, id === 'fire' ? '火' : id === 'reinforce' ? '援' : def.name[0], { fontFamily: FONT_TITLE, fontSize: '16px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(88);
-      const title = sc.add.text(x + 46, y + 24, def.name, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(88);
+      const title = fitText(sc.add.text(x + 46, y + 24, def.name, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(88), CARD_W - 54);
       const sub = sc.add.text(x + CARD_W / 2, y + 52, '', { fontFamily: FONT, fontSize: '12px', color: CSS.paper, align: 'center' }).setOrigin(0.5).setDepth(88);
       const slot: Slot = { id, def, cd: 0, src: new StratSource(id, def.name), bg, shade, title, sub, x, y, wasReady: true };
       bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
@@ -154,7 +155,7 @@ export class StratagemSystem {
       return;
     }
     if (slot.cd > 0) {
-      this.ctx.toast(`${slot.def.name}: ${Math.ceil(slot.cd)}초 후 사용 가능`, 1.5);
+      this.ctx.toast(tl('{0}: {1}초 후 사용 가능', [slot.def.name, Math.ceil(slot.cd)]), 1.5);
       return;
     }
     this.targeting = slot;
@@ -163,8 +164,8 @@ export class StratagemSystem {
     this.aimSpin.setVisible(slot.id === 'fire');
     const ap = this.ctx.scene.input.activePointer;
     this.moveAim({ x: ap.worldX, y: ap.worldY });
-    this.aimLabel.setText(slot.id === 'fire' ? '화공: 클릭한 곳에 불' : '원군: 길 위를 클릭').setVisible(true);
-    this.ctx.toast(`${slot.def.name}: 맵을 클릭해 사용 (ESC·카드 다시 누르면 취소)`, 3);
+    this.aimLabel.setText(slot.id === 'fire' ? tl('화공: 클릭한 곳에 불') : tl('원군: 길 위를 클릭')).setVisible(true);
+    this.ctx.toast(tl('{0}: 맵을 클릭해 사용 (ESC·카드 다시 누르면 취소)', [slot.def.name]), 3);
   }
 
   cancel() {
@@ -239,14 +240,14 @@ export class StratagemSystem {
       const near = this.nearestGround(p);
       const snap = slot.def.snap ?? 120;
       if (!near || near.d > snap) {
-        this.ctx.toast(`원군 호출: 길에서 ${snap}px 안을 클릭하세요`, 2);
+        this.ctx.toast(tl('원군 호출: 길에서 {0}px 안을 클릭하세요', [snap]), 2);
         return false;
       }
       const n = (slot.def.militia ?? 3) + (this.ctx.militiaAdd ?? 0);
       const life = slot.def.duration ?? 15;
       this.ctx.heroSys.spawnMilitia(near.pt, near.pt, n, life, slot.src);
       this.reinforceFx(near.pt, n, life);
-      this.ctx.float({ x: near.pt.x, y: near.pt.y + 30 }, `의용병 ${n}명 ${life}초`, '#bfe8a0');
+      this.ctx.float({ x: near.pt.x, y: near.pt.y + 30 }, tl('의용병 {0}명 {1}초', [n, life]), '#bfe8a0');
     } else if (slot.id === 'fire') {
       this.spawnFire(slot, p);
     } else return false;
@@ -264,7 +265,7 @@ export class StratagemSystem {
     const r = slot.def.radius ?? 120;
     const total = slot.def.duration ?? 5;
     const z: FireZone = { pos: { ...p }, life: total, total, slot, hitWaves: new Set(), look: null, dying: false, burnT: 0 };
-    sealStamp(sc, p.x, Math.max(70, p.y - r * 0.65 - 40), '火', '화공', 0xb23a2e, 0xff8a3a);
+    sealStamp(sc, p.x, Math.max(70, p.y - r * 0.65 - 40), '火', tl('화공'), 0xb23a2e, 0xff8a3a);
     // 불화살 일제 사격 → 착화. 피해 판정은 시전 즉시(기존과 같음), 그림만 0.4초 뒤 불이 붙음
     fireVolley(sc, p, r, () => {
       if (z.life <= 0) return;
@@ -276,7 +277,7 @@ export class StratagemSystem {
 
   private reinforceFx(p: Pt, n: number, life: number) {
     const sc = this.ctx.scene;
-    sealStamp(sc, p.x, Math.max(70, p.y - 96), '援', '원군 호출', 0x3f6e45, 0xbfe8a0);
+    sealStamp(sc, p.x, Math.max(70, p.y - 96), '援', tl('원군 호출'), 0x3f6e45, 0xbfe8a0);
     const posts: Pt[] = [];
     for (let k = 0; k < n; k++) {
       const a = (k / n) * Math.PI * 2;
@@ -324,8 +325,8 @@ export class StratagemSystem {
           if (z.hitWaves.has(w)) continue;
           z.hitWaves.add(w);
           z.slot.src.log.moraleHits++;
-          this.ctx.moraleChange(w, -(def.moraleLoss ?? 15), '화공');
-          this.ctx.float({ x: z.pos.x, y: z.pos.y - 20 }, `화공 성공 · 사기 -${def.moraleLoss ?? 15}`, '#ffcf5a');
+          this.ctx.moraleChange(w, -(def.moraleLoss ?? 15), tl('화공'));
+          this.ctx.float({ x: z.pos.x, y: z.pos.y - 20 }, tl('화공 성공 · 사기 -{0}', [def.moraleLoss ?? 15]), '#ffcf5a');
         }
       }
       for (const e of inside) this.ctx.deal(z.slot.src, e, (def.dps ?? 40) * dt);
@@ -363,7 +364,7 @@ export class StratagemSystem {
       const sel = this.targeting === s;
       s.bg.setStrokeStyle(sel ? 3 : 2, sel ? 0xfff4d0 : ready ? C.goldHi : 0x5a4a32);
       s.bg.setFillStyle(ready ? (s.id === 'fire' ? 0x6a1f14 : 0x2a4a26) : C.ink, ready ? 0.72 : 0.5);
-      s.sub.setText(sel ? '맵 클릭 (ESC 취소)' : ready ? `준비 (${KEYS[i]})` : `${Math.ceil(s.cd)}초`);
+      s.sub.setText(sel ? tl('맵 클릭 (ESC 취소)') : ready ? tl('준비 ({0})', [KEYS[i]]) : tl('{0}초', [Math.ceil(s.cd)]));
     });
   }
 

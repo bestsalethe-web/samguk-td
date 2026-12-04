@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 import { sfx } from './audio';
 import { loadSave, writeSave } from './save';
 import { C, CSS, FONT, FONT_TITLE, UiButton, drawFrame } from '../ui/theme';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -107,7 +108,7 @@ export class Tutorial {
   skip() {
     this.close();
     this.markDone();
-    this.host.toast('튜토리얼을 건너뛰었습니다 · 설정에서 다시 볼 수 있습니다', 3);
+    this.host.toast(tl('튜토리얼을 건너뛰었습니다 · 설정에서 다시 볼 수 있습니다'), 3);
   }
 
   /** 전투 종료(승리·패배): 이후 다시 띄우지 않음 */
@@ -146,7 +147,7 @@ export class Tutorial {
     if (this.steps.every((s) => this.done.has(s.id))) {
       this.close();
       this.markDone();
-      this.host.toast('튜토리얼 완료 · 설정에서 다시 볼 수 있습니다', 3);
+      this.host.toast(tl('튜토리얼 완료 · 설정에서 다시 볼 수 있습니다'), 3);
     }
   }
 
@@ -238,13 +239,13 @@ export class Tutorial {
     const tx = px + P + 16;
     items.push(sc.add.text(tx, 20, s.title, { fontFamily: FONT_TITLE, fontSize: '19px', color: CSS.gold, fontStyle: 'bold', wordWrap: { width: BW - tx - pad } }));
     const total = this.steps.filter((x) => !this.skipped.has(x.id) && !x.skipIf?.()).length;
-    items.push(sc.add.text(tx, 54, `간옹 · 유비의 고향 친구`, { fontFamily: FONT, fontSize: '12px', color: CSS.dim }));
+    items.push(sc.add.text(tx, 54, tl('간옹 · 유비의 고향 친구'), { fontFamily: FONT, fontSize: '12px', color: CSS.dim }));
     items.push(sc.add.text(BW - pad, 56, `${this.shownCount}/${Math.max(total, this.shownCount)}`, { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(1, 0));
     items.push(sc.add.graphics().lineStyle(1, C.gold, 0.3).lineBetween(pad, HEAD, BW - pad, HEAD));
     items.push(body);
     // 아래: 건너뛰기(왼쪽) · 할 일 또는 다음(오른쪽)
     const fy = foot + (bh - foot) / 2 - 2;
-    const skip = sc.add.text(pad, fy, '튜토리얼 건너뛰기', { fontFamily: FONT, fontSize: '12px', color: CSS.mute }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+    const skip = sc.add.text(pad, fy, tl('튜토리얼 건너뛰기'), { fontFamily: FONT, fontSize: '12px', color: CSS.mute }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
     skip.on('pointerover', () => skip.setColor(CSS.verm));
     skip.on('pointerout', () => skip.setColor(CSS.mute));
     skip.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
@@ -253,11 +254,11 @@ export class Tutorial {
     });
     items.push(skip);
     if (hasNext) {
-      const b = new UiButton(sc, BW - pad, fy, s.kind === 'info' ? 118 : 96, 32, s.kind === 'info' ? '다음 ▸ (스페이스)' : '다음 ▸', () => this.finishStep(), { origin: 'right', size: 13, tone: s.kind === 'info' ? 'verm' : 'ink', depth: 1 });
+      const b = new UiButton(sc, BW - pad, fy, s.kind === 'info' ? 118 : 96, 32, s.kind === 'info' ? tl('다음 ▸ (스페이스)') : tl('다음 ▸'), () => this.finishStep(), { origin: 'right', size: 13, tone: s.kind === 'info' ? 'verm' : 'ink', depth: 1 });
       items.push(...[b.tile, b.bg, b.text].filter((o): o is NonNullable<typeof o> => o != null));
     }
     if (s.kind === 'act') {
-      const t = sc.add.text(hasNext ? BW - pad - 106 : BW - pad, fy, '▶ 직접 해 보십시오', { fontFamily: FONT, fontSize: '13px', color: CSS.jade, fontStyle: 'bold' }).setOrigin(1, 0.5);
+      const t = sc.add.text(hasNext ? BW - pad - 106 : BW - pad, fy, tl('▶ 직접 해 보십시오'), { fontFamily: FONT, fontSize: '13px', color: CSS.jade, fontStyle: 'bold' }).setOrigin(1, 0.5);
       items.push(t);
       sc.tweens.add({ targets: t, alpha: { from: 1, to: 0.45 }, duration: 700, yoyo: true, repeat: -1 });
     }

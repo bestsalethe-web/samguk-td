@@ -1,10 +1,11 @@
 import Phaser from 'phaser';
 import type { GameData } from '../types';
-import { C, CSS, FONT, FONT_TITLE, UiButton, drawFrame, frame } from './theme';
+import { C, CSS, FONT, FONT_TITLE, LANG_FONT, UiButton, drawFrame, frame } from './theme';
 import { Modal } from './modal';
 import { DIFF_IDS, DIFF_SEAL, DIFF_TAG, currentDiff, diffLines } from '../game/difficulty';
 import { loadSave, resetSave, writeSave, type DifficultyId } from '../game/save';
 import { setSoundOn, setVolumeStep, sfx, soundOn, volumeStep } from '../game/audio';
+import { LANG, LANGS, setLang, tl, type Lang } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -32,9 +33,9 @@ export function openDifficulty(sc: Phaser.Scene, gd: GameData, o: { mode: 'new' 
   const py = H / 2 - PH / 2;
   const m = new Modal(sc, () => {
     frame(sc, px, py, PW, PH, { depth: 1, alpha: 0.97 });
-    head(sc, W / 2, py + 44, '難易', '난이도');
+    head(sc, W / 2, py + 44, '難易', tl('난이도'));
     sc.add
-      .text(W / 2, py + 82, o.mode === 'new' ? '3형제의 첫 싸움을 어떤 무게로 치를지 고르십시오' : '다음 전투부터 적용됩니다', { fontFamily: FONT, fontSize: '14px', color: CSS.dim })
+      .text(W / 2, py + 82, o.mode === 'new' ? tl('3형제의 첫 싸움을 어떤 무게로 치를지 고르십시오') : tl('다음 전투부터 적용됩니다'), { fontFamily: FONT, fontSize: '14px', color: CSS.dim })
       .setOrigin(0.5);
     DIFF_IDS.forEach((id, i) => {
       const x = W / 2 + (i - 1) * (CW + 26) - CW / 2;
@@ -46,12 +47,12 @@ export function openDifficulty(sc: Phaser.Scene, gd: GameData, o: { mode: 'new' 
       sc.add.rectangle(x - 8, y + CHh - 3, CW + 16, 7, 0x4a3520).setOrigin(0).setStrokeStyle(1, C.gold, 0.6).setDepth(3);
       const seal = sc.add.rectangle(x + CW / 2, y + 74, 76, 76, i === 2 ? C.verm : i === 1 ? 0x8a6a2a : C.jade).setStrokeStyle(2, C.paper, 0.6).setDepth(3).setAngle(i === 1 ? 0 : i === 0 ? -4 : 4);
       sc.add.text(x + CW / 2, y + 74, DIFF_SEAL[id], { fontFamily: FONT_TITLE, fontSize: '44px', color: '#fbf1dc', fontStyle: 'bold' }).setOrigin(0.5).setDepth(4);
-      sc.add.text(x + CW / 2, y + 150, gd.rules.difficulty?.[id]?.name ?? ['입문', '보통', '어려움'][i], { fontFamily: FONT_TITLE, fontSize: '30px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(4);
+      sc.add.text(x + CW / 2, y + 150, gd.rules.difficulty?.[id]?.name ?? [tl('입문'), tl('보통'), tl('어려움')][i], { fontFamily: FONT_TITLE, fontSize: '30px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(4);
       sc.add.text(x + CW / 2, y + 186, DIFF_TAG[id], { fontFamily: FONT, fontSize: '14px', color: CSS.gold }).setOrigin(0.5).setDepth(4);
       const g = sc.add.graphics().setDepth(4);
       g.lineStyle(1, C.gold, 0.35).lineBetween(x + 30, y + 210, x + CW - 30, y + 210);
       diffLines(gd, id).forEach((l, k) => sc.add.text(x + CW / 2, y + 236 + k * 26, l, { fontFamily: FONT, fontSize: '15px', color: CSS.paper }).setOrigin(0.5).setDepth(4));
-      if (id === 'normal') sc.add.text(x + CW - 10, y + 12, '권장', { fontFamily: FONT, fontSize: '12px', color: '#fff1c8', backgroundColor: '#8a6a2a', padding: { x: 6, y: 2 }, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(4);
+      if (id === 'normal') sc.add.text(x + CW - 10, y + 12, tl('권장'), { fontFamily: FONT, fontSize: '12px', color: '#fff1c8', backgroundColor: '#8a6a2a', padding: { x: 6, y: 2 }, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(4);
       bg.on('pointerover', () => {
         sel = i;
         paint();
@@ -60,11 +61,11 @@ export function openDifficulty(sc: Phaser.Scene, gd: GameData, o: { mode: 'new' 
       cards.push({ bg, deco, seal, x, y });
     });
     sc.add
-      .text(W / 2, py + PH - 84, '난이도는 적의 병력·공격만 바꿉니다. 병장기·첫 클리어 보상은 같습니다. 설정·천하 지도에서 언제든 바꿀 수 있습니다.', { fontFamily: FONT, fontSize: '13px', color: CSS.mute })
+      .text(W / 2, py + PH - 84, tl('난이도는 적의 병력·공격만 바꿉니다. 병장기·첫 클리어 보상은 같습니다. 설정·천하 지도에서 언제든 바꿀 수 있습니다.'), { fontFamily: FONT, fontSize: '13px', color: CSS.mute })
       .setOrigin(0.5);
-    new UiButton(sc, W / 2 - 90, py + PH - 42, 160, 42, '돌아가기', () => cancel(), { size: 15, depth: 5 });
-    new UiButton(sc, W / 2 + 90, py + PH - 42, 160, 42, o.mode === 'new' ? '이 난이도로 출발' : '적용', () => pick(), { size: 15, depth: 5, tone: 'gold' });
-    sc.add.text(W / 2, py + PH + 22, '← → 고르기   Enter 결정   Esc 돌아가기', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5);
+    new UiButton(sc, W / 2 - 90, py + PH - 42, 160, 42, tl('돌아가기'), () => cancel(), { size: 15, depth: 5 });
+    new UiButton(sc, W / 2 + 90, py + PH - 42, 160, 42, o.mode === 'new' ? tl('이 난이도로 출발') : tl('적용'), () => pick(), { size: 15, depth: 5, tone: 'gold' });
+    sc.add.text(W / 2, py + PH + 22, tl('← → 고르기   Enter 결정   Esc 돌아가기'), { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(0.5);
   });
   const paint = () =>
     cards.forEach((c, i) => {
@@ -97,6 +98,43 @@ export function openDifficulty(sc: Phaser.Scene, gd: GameData, o: { mode: 'new' 
   return m;
 }
 
+export function langLabel(l: Lang): string {
+  return LANGS.find((x) => x.id === l)?.label ?? l;
+}
+
+/** 언어 선택: 한국어 · English · 简体中文 · 日本語. 고르면 저장 후 다시 불러옴 */
+export function openLanguage(sc: Phaser.Scene) {
+  const PW = 460;
+  const PH = 150 + LANGS.length * 54;
+  const px = W / 2 - PW / 2;
+  const py = H / 2 - PH / 2;
+  let sel = Math.max(0, LANGS.findIndex((l) => l.id === LANG));
+  const btns: UiButton[] = [];
+  const pick = (i: number) => {
+    m.close();
+    if (LANGS[i].id !== LANG) setLang(LANGS[i].id);
+  };
+  const m = new Modal(sc, () => {
+    frame(sc, px, py, PW, PH, { depth: 1, alpha: 0.97 });
+    sc.add.text(W / 2, py + 38, '言語 · Language', { fontFamily: FONT_TITLE, fontSize: '22px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5);
+    LANGS.forEach((l, i) => {
+      // 각 언어 이름은 그 언어 글꼴로(한·중·일 글리프 모양 차이)
+      const b = new UiButton(sc, W / 2, py + 92 + i * 54, 280, 44, l.label, () => pick(i), { size: 17, depth: 5, tone: l.id === LANG ? 'gold' : 'ink' });
+      b.text.setFontFamily(LANG_FONT[l.id]);
+      btns.push(b);
+    });
+    sc.add.text(W / 2, py + PH - 30, tl('바꾸면 게임을 다시 불러옵니다(진행은 유지)'), { fontFamily: FONT, fontSize: '12px', color: CSS.mute }).setOrigin(0.5);
+  });
+  m.onKey((k) => {
+    if (k === 'ArrowUp') sel = (sel + LANGS.length - 1) % LANGS.length;
+    else if (k === 'ArrowDown') sel = (sel + 1) % LANGS.length;
+    else if (k === 'Enter' || k === ' ') return pick(sel);
+    else if (k === 'Escape') return m.close();
+    btns.forEach((b, i) => b.text.setColor(i === sel ? CSS.gold : CSS.paper));
+  });
+  return m;
+}
+
 /** 예/아니오 확인창 */
 export function openConfirm(sc: Phaser.Scene, title: string, body: string, yes: string, onYes: () => void, o: { no?: string; tone?: 'verm' | 'gold' } = {}) {
   const PW = 520;
@@ -107,7 +145,7 @@ export function openConfirm(sc: Phaser.Scene, title: string, body: string, yes: 
     frame(sc, px, py, PW, PH, { depth: 1, alpha: 0.97, accent: o.tone === 'verm' ? C.vermHi : C.gold });
     sc.add.text(W / 2, py + 38, title, { fontFamily: FONT_TITLE, fontSize: '22px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5);
     sc.add.text(W / 2, py + 96, body, { fontFamily: FONT, fontSize: '15px', color: CSS.paper, align: 'center', lineSpacing: 6, wordWrap: { width: PW - 60 } }).setOrigin(0.5);
-    new UiButton(sc, W / 2 - 90, py + PH - 40, 150, 40, o.no ?? '취소', () => m.close(), { size: 15, depth: 5 });
+    new UiButton(sc, W / 2 - 90, py + PH - 40, 150, 40, o.no ?? tl('취소'), () => m.close(), { size: 15, depth: 5 });
     new UiButton(sc, W / 2 + 90, py + PH - 40, 150, 40, yes, () => {
       m.close();
       onYes();
@@ -143,9 +181,9 @@ function volumeControl(sc: Phaser.Scene, right: number, y: number, kind: 'bgm' |
       r.setFillStyle(on ? (i >= 7 ? C.goldHi : C.gold) : C.ink3, on ? 1 : 0.9).setStrokeStyle(1, on ? C.goldHi : C.gold, on ? 0.9 : 0.35);
       r.setAlpha(live ? 1 : 0.35); // 꺼짐: 단계는 보존하고 흐리게
     });
-    label.setText(v === 0 ? '끔' : String(v));
+    label.setText(v === 0 ? tl('끔') : String(v));
     label.setColor(v === 0 || !live ? CSS.mute : CSS.gold);
-    toggle.setText(live ? '켜짐' : '꺼짐');
+    toggle.setText(live ? tl('켜짐') : tl('꺼짐'));
     toggle.setTone(live ? 'jade' : 'ink');
   };
   const set = (v: number) => {
@@ -192,7 +230,7 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
   };
   m = new Modal(sc, () => {
     frame(sc, px, py, PW, PH, { depth: 1, alpha: 0.97 });
-    head(sc, W / 2, py + 40, '設定', '설정');
+    head(sc, W / 2, py + 40, '設定', tl('설정'));
     const row = (k: number, label: string, sub: string) => {
       const y = py + 100 + k * 68;
       sc.add.text(px + 40, y - 9, label, { fontFamily: FONT_TITLE, fontSize: '19px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
@@ -201,7 +239,7 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
       return y;
     };
     // 난이도: 3단 선택
-    const y0 = row(0, '난이도', '적 병력·공격 배율. 다음 전투부터 적용');
+    const y0 = row(0, tl('난이도'), tl('적 병력·공격 배율. 다음 전투부터 적용'));
     DIFF_IDS.forEach((id, i) => {
       const on = sv.settings.difficulty === id;
       new UiButton(sc, px + PW - 40 - (2 - i) * 104, y0, 96, 36, gd.rules.difficulty?.[id]?.name ?? id, () => {
@@ -211,25 +249,25 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
         rebuild();
       }, { origin: 'right', size: 14, depth: 5, tone: on ? 'gold' : 'ink' });
     });
-    volumeControl(sc, px + PW - 40, row(1, '배경음악', '타이틀·전투·일기토 음악'), 'bgm');
-    volumeControl(sc, px + PW - 40, row(2, '효과음', '공격·스킬·버튼 소리'), 'sfx');
-    const y1 = row(3, '적 정보 카드', '처음 만난 적의 정보 카드를 전투 중에 띄웁니다');
-    new UiButton(sc, px + PW - 40, y1, 120, 36, sv.settings.reportCards ? '켜짐' : '꺼짐', () => {
+    volumeControl(sc, px + PW - 40, row(1, tl('배경음악'), tl('타이틀·전투·일기토 음악')), 'bgm');
+    volumeControl(sc, px + PW - 40, row(2, tl('효과음'), tl('공격·스킬·버튼 소리')), 'sfx');
+    const y1 = row(3, tl('적 정보 카드'), tl('처음 만난 적의 정보 카드를 전투 중에 띄웁니다'));
+    new UiButton(sc, px + PW - 40, y1, 120, 36, sv.settings.reportCards ? tl('켜짐') : tl('꺼짐'), () => {
       sv.settings.reportCards = !sv.settings.reportCards;
       writeSave();
       rebuild();
     }, { origin: 'right', size: 14, depth: 5, tone: sv.settings.reportCards ? 'jade' : 'ink' });
-    const yt = row(4, '튜토리얼', '1-1 첫 전투의 조작 안내(처음 한 번만 표시)');
-    new UiButton(sc, px + PW - 40, yt, 120, 36, sv.settings.tutorialDone ? '다시 보기' : '다음 1-1에서', () => {
+    const yt = row(4, tl('튜토리얼'), tl('1-1 첫 전투의 조작 안내(처음 한 번만 표시)'));
+    new UiButton(sc, px + PW - 40, yt, 120, 36, sv.settings.tutorialDone ? tl('다시 보기') : tl('다음 1-1에서'), () => {
       sv.settings.tutorialDone = !sv.settings.tutorialDone;
       writeSave();
       rebuild();
     }, { origin: 'right', size: 14, depth: 5, tone: sv.settings.tutorialDone ? 'ink' : 'jade' });
-    const y2 = row(5, '언어 · Language', '영어는 준비 중입니다 (English coming soon)');
-    new UiButton(sc, px + PW - 40, y2, 120, 36, '한국어', () => {}, { origin: 'right', size: 14, depth: 5, tone: 'gold' });
-    const y3 = row(6, '진행 초기화', '별·병장기·도감·장비가 모두 지워집니다');
-    new UiButton(sc, px + PW - 40, y3, 120, 36, '초기화…', () => {
-      openConfirm(sc, '진행 초기화', '지금까지의 별·병장기·도감·장비 기록을 모두 지웁니다.\n되돌릴 수 없습니다.', '초기화', () => {
+    const y2 = row(5, tl('언어 · Language'), tl('바꾸면 게임을 다시 불러옵니다(진행은 유지)'));
+    new UiButton(sc, px + PW - 40, y2, 120, 36, langLabel(LANG), () => openLanguage(sc), { origin: 'right', size: 14, depth: 5, tone: 'gold' });
+    const y3 = row(6, tl('진행 초기화'), tl('별·병장기·도감·장비가 모두 지워집니다'));
+    new UiButton(sc, px + PW - 40, y3, 120, 36, tl('초기화…'), () => {
+      openConfirm(sc, tl('진행 초기화'), tl('지금까지의 별·병장기·도감·장비 기록을 모두 지웁니다.\n되돌릴 수 없습니다.'), tl('초기화'), () => {
         const keep = { ...loadSave().settings };
         resetSave();
         Object.assign(loadSave().settings, keep);
@@ -238,7 +276,7 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
         o.onReset?.();
       }, { tone: 'verm' });
     }, { origin: 'right', size: 14, depth: 5, tone: 'verm' });
-    new UiButton(sc, W / 2, py + PH - 36, 180, 42, '닫기', () => m.close(), { size: 15, depth: 5 });
+    new UiButton(sc, W / 2, py + PH - 36, 180, 42, tl('닫기'), () => m.close(), { size: 15, depth: 5 });
   });
   m.onKey((k) => {
     if (k === 'Escape' || k === 'Enter') m.close();
@@ -254,14 +292,14 @@ export function openCredits(sc: Phaser.Scene) {
   const py = H / 2 - PH / 2;
   const m = new Modal(sc, () => {
     frame(sc, px, py, PW, PH, { depth: 1, alpha: 0.97 });
-    head(sc, W / 2, py + 40, '列傳', '크레딧');
+    head(sc, W / 2, py + 40, '列傳', tl('크레딧'));
     const lines: [string, string][] = [
-      ['제작', 'JERRY GAME STUDIO'],
-      ['기획 · 디렉션', 'Jerry Game Studio'],
-      ['개발 · 밸런스 · UI · 아트', 'Jerry Game Studio'],
-      ['음악 · 효과음', 'Jerry Game Studio'],
-      ['엔진', 'Phaser 3 · TypeScript · Vite'],
-      ['원전', '정사 삼국지 · 삼국지연의 (재해석)'],
+      [tl('제작'), 'JERRY GAME STUDIO'],
+      [tl('기획 · 디렉션'), 'Jerry Game Studio'],
+      [tl('개발 · 밸런스 · UI · 아트'), 'Jerry Game Studio'],
+      [tl('음악 · 효과음'), 'Jerry Game Studio'],
+      [tl('엔진'), 'Phaser 3 · TypeScript · Vite'],
+      [tl('원전'), tl('정사 삼국지 · 삼국지연의 (재해석)')],
     ];
     lines.forEach(([a, b], i) => {
       const y = py + 96 + i * 36;
@@ -270,11 +308,11 @@ export function openCredits(sc: Phaser.Scene) {
     });
     sc.add.rectangle(W / 2, py + 96 + ((lines.length - 1) / 2) * 36, 2, (lines.length - 1) * 36 + 28, C.verm, 0.6);
     // 데모판 엔딩 크레딧 다시 보기(끝나면 이 화면으로 복귀)
-    new UiButton(sc, W / 2 - 90, py + PH - 36, 160, 40, '엔딩 크레딧', () => {
+    new UiButton(sc, W / 2 - 90, py + PH - 36, 160, 40, tl('엔딩 크레딧'), () => {
       m.close();
       sc.scene.start('ending', { next: sc.scene.key });
     }, { size: 15, depth: 5, tone: 'jade' });
-    new UiButton(sc, W / 2 + 90, py + PH - 36, 160, 40, '닫기', () => m.close(), { size: 15, depth: 5 });
+    new UiButton(sc, W / 2 + 90, py + PH - 36, 160, 40, tl('닫기'), () => m.close(), { size: 15, depth: 5 });
   });
   m.onKey((k) => {
     if (k === 'Escape' || k === 'Enter') m.close();

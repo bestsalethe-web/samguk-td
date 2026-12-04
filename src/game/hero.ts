@@ -10,6 +10,7 @@ const MILITIA_FOOT = 8;
 const C_JADE = C_THEME.jade;
 const C_JADE_HI = C_THEME.jadeHi;
 import { SkillFx } from './skillFx';
+import { tl } from '../i18n';
 
 // ───────────────────────── 실측 기록 ─────────────────────────
 export interface HeroLog {
@@ -191,7 +192,7 @@ export class Hero implements Blocker, DamageSource {
       this.flurryAdd = wl.flurryAdd ?? 0;
       this.bleedSecsAdd = wl.bleedSecsAdd ?? 0;
       this.slowSecsAdd = wl.slowSecsAdd ?? 0;
-      this.gearNames.push(`${weaponName} 단련1`);
+      this.gearNames.push(tl('{0} 단련1', [weaponName]));
     }
     if (armor) {
       this.armorAdd = armor.armorAdd;
@@ -564,10 +565,10 @@ export class HeroSystem {
   reinforceState(h: Hero): { ok: boolean; label: string } {
     const r = h.reinforcement;
     if (!r) return { ok: false, label: '' };
-    if (h.present) return { ok: false, label: `원군 ${Math.ceil(h.presentT)}초` };
-    if (this.ctx.waveNumber() < r.fromWave) return { ok: false, label: `원군 W${r.fromWave}부터` };
-    if (h.callCd > 0) return { ok: false, label: `원군 대기 ${Math.ceil(h.callCd)}초` };
-    return { ok: true, label: `${h.name} 합류(${r.duration}초)` };
+    if (h.present) return { ok: false, label: tl('원군 {0}초', [Math.ceil(h.presentT)]) };
+    if (this.ctx.waveNumber() < r.fromWave) return { ok: false, label: tl('원군 W{0}부터', [r.fromWave]) };
+    if (h.callCd > 0) return { ok: false, label: tl('원군 대기 {0}초', [Math.ceil(h.callCd)]) };
+    return { ok: true, label: tl('{0} 합류({1}초)', [h.name, r.duration]) };
   }
 
   summon(h: Hero, at: Pt): boolean {
@@ -587,7 +588,7 @@ export class HeroSystem {
     this.ctx.scene.tweens.add({ targets: h.gfx, scale: 1, duration: 250 });
     h.log.summons++;
     h.sync();
-    this.ctx.toast(`${h.name} 원군 합류 (${r.duration}초)`, 2);
+    this.ctx.toast(tl('{0} 원군 합류 ({1}초)', [h.name, r.duration]), 2);
     return true;
   }
 
@@ -611,7 +612,7 @@ export class HeroSystem {
       h.present = true;
       this.revive(h);
       h.gfx.setVisible(true);
-      this.ctx.toast(`${h.name} 복귀`, 2);
+      this.ctx.toast(tl('{0} 복귀', [h.name]), 2);
     }
   }
 
@@ -849,24 +850,24 @@ export class HeroSystem {
 
   /** 사용 가능 여부: null 이면 가능, 문자열이면 불가 사유 */
   canCast(h: Hero, s: SkillState): string | null {
-    if (h.benched) return '이탈';
-    if (!h.present) return '출전 전';
-    if (!h.alive) return '부활 대기';
-    if (s.cd > 0) return `대기 ${Math.ceil(s.cd)}초`;
+    if (h.benched) return tl('이탈');
+    if (!h.present) return tl('출전 전');
+    if (!h.alive) return tl('부활 대기');
+    if (s.cd > 0) return tl('대기 {0}초', [Math.ceil(s.cd)]);
     const d = s.def;
     switch (d.kind) {
       case 'flurry':
-        return this.flurryTarget(h, s) ? null : '대상 없음';
+        return this.flurryTarget(h, s) ? null : tl('대상 없음');
       case 'cleave':
-        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : '대상 없음';
+        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : tl('대상 없음');
       case 'roar':
-        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : '대상 없음';
+        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : tl('대상 없음');
       case 'sweep':
-        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : '대상 없음';
+        return this.enemiesNear(h.pos, Number(d.radius)).length ? null : tl('대상 없음');
       case 'rally':
         return null;
       default:
-        return '패시브';
+        return tl('패시브');
     }
   }
 

@@ -3,9 +3,10 @@ import Phaser from 'phaser';
 import type { MoraleGrade, MoraleRules } from '../types';
 import type { Enemy } from './entities';
 import { FONT } from './entities';
+import { tl } from '../i18n';
 
 export type MoraleStage = 0 | 1 | 2 | 3; // 정상 · 동요 · 혼란 · 붕괴
-export const STAGE_NAME = ['정상', '동요', '혼란', '붕괴'] as const;
+export const STAGE_NAME = [tl('정상'), tl('동요'), tl('혼란'), tl('붕괴')] as const;
 const STAGE_COLOR = [0x6fbf5a, 0xe0c04a, 0xe08a3a, 0xd9443a];
 const STAGE_CSS = ['#9fe07a', '#ffd95a', '#ffaa55', '#ff6a5a'];
 
@@ -90,13 +91,13 @@ export class MoraleSystem {
     if (left <= 0) return;
     const d = Math.min(this.r.roar, left);
     m.roarLoss += d;
-    this.change(wave, -d, '일갈');
+    this.change(wave, -d, tl('일갈'));
   }
 
   onKill(e: Enemy) {
     const g = gradeOf(e);
     if (g === '지휘관') {
-      if (!e.duelKilled) this.change(e.wave, -this.r.leaderKill, `${e.def.name} 처치`);
+      if (!e.duelKilled) this.change(e.wave, -this.r.leaderKill, tl('{0} 처치', [e.def.name]));
     } else {
       const loss = this.r.killLoss[g] ?? 0;
       if (loss) this.change(e.wave, -loss);
@@ -104,7 +105,7 @@ export class MoraleSystem {
   }
 
   onLeak(e: Enemy) {
-    this.change(e.wave, this.r.leak, '진지 도달');
+    this.change(e.wave, this.r.leak, tl('진지 도달'));
   }
 
   private updateStage(m: WaveMorale) {
@@ -193,7 +194,7 @@ export class MoraleSystem {
     const sc = this.ctx.scene;
     const st = m.stage;
     const big = st === 3;
-    const msg = st === 3 ? `W${m.wave + 1} 황건군 붕괴! 궤주  +${this.r.collapseBonus}금` : st === 2 ? `W${m.wave + 1} 황건군 혼란` : `W${m.wave + 1} 황건군 동요`;
+    const msg = st === 3 ? tl('W{0} 황건군 붕괴! 궤주  +{1}금', [m.wave + 1, this.r.collapseBonus]) : st === 2 ? tl('W{0} 황건군 혼란', [m.wave + 1]) : tl('W{0} 황건군 동요', [m.wave + 1]);
     const t = sc.add
       .text(640, big ? 300 : 250, msg, {
         fontFamily: FONT,
@@ -262,7 +263,7 @@ export class MoraleSystem {
       const y = 31;
       b.bg.setPosition(x, y).setSize(BW, BH);
       b.fill.setPosition(x + 1.5, y).setSize(Math.max(0, (BW - 3) * (m.value / 100)), BH - 3).setFillStyle(STAGE_COLOR[m.stage]);
-      b.text.setPosition(x, 15).setText(`W${w + 1} 황건 사기 ${Math.ceil(m.value)} · ${STAGE_NAME[m.stage]}`).setColor(STAGE_CSS[m.stage]);
+      b.text.setPosition(x, 15).setText(tl('W{0} 황건 사기 {1} · {2}', [w + 1, Math.ceil(m.value), STAGE_NAME[m.stage]])).setColor(STAGE_CSS[m.stage]);
       [this.r.shaken, this.r.confused, this.r.collapse].forEach((v, k) => b.marks[k].setPosition(x + 1.5 + (BW - 3) * (v / 100), y));
     });
   }

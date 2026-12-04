@@ -7,6 +7,7 @@ import { ENEMY_COLORS, FAMILY_STYLE, FONT } from './entities';
 import type { Enemy } from './entities';
 import { loadSave, registerCodex, writeSave } from './save';
 import { C, CSS, FONT_TITLE, drawFrame } from '../ui/theme';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -72,7 +73,7 @@ export function enemyIcon(sc: Phaser.Scene, key: string, def: EnemyDef, x: numbe
   else if (def.archerReduction) parts.push(sc.add.rectangle(0, 0, r * 2, r * 2, color).setStrokeStyle(3, 0x4a3a20));
   else parts.push(sc.add.circle(0, 0, r, color).setStrokeStyle(3, 0x222222));
   if (boss || leader) parts.push(sc.add.text(0, 0, def.name[0], { fontFamily: FONT, fontSize: `${Math.round(r * 0.95)}px`, color: leader ? '#fff4d0' : '#f2d27a', fontStyle: 'bold' }).setOrigin(0.5));
-  else if (def.speedAura) parts.push(sc.add.text(0, 0, '북', { fontFamily: FONT, fontSize: `${Math.round(r * 0.8)}px`, color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
+  else if (def.speedAura) parts.push(sc.add.text(0, 0, tl('북'), { fontFamily: FONT, fontSize: `${Math.round(r * 0.8)}px`, color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
   const c = sc.add.container(x, y, parts);
   if (!seen) c.setAlpha(0.25);
   return c;
@@ -83,14 +84,14 @@ export function reportBody(sc: Phaser.Scene, key: string, def: EnemyDef, x: numb
   const rp = def.report;
   const objs: Phaser.GameObjects.GameObject[] = [];
   objs.push(enemyIcon(sc, key, def, x + 52, y + 56, def.kind === '일반' ? 26 : 30));
-  const kind = def.kind === '일반' ? (def.flying ? '공중' : def.cavalry ? '기병' : '보병') : def.kind;
+  const kind = def.kind === '일반' ? (def.flying ? tl('공중') : def.cavalry ? tl('기병') : tl('보병')) : tl(def.kind);
   const tagBg = def.kind === '보스' ? '#7a1f1f' : def.kind === '적장' ? '#8a2a1f' : '#3a3026';
   const name = sc.add.text(x + 112, y + 6, def.name, { fontFamily: FONT_TITLE, fontSize: '32px', color: CSS.paper, fontStyle: 'bold' });
   objs.push(name);
   objs.push(
-    sc.add.text(x + 112 + name.width + 12, y + 16, `${kind}${def.power ? ` · 무력 ${def.power}` : ''}`, { fontFamily: FONT, fontSize: '15px', color: '#fbe3da', backgroundColor: tagBg, padding: { x: 7, y: 3 } }),
+    sc.add.text(x + 112 + name.width + 12, y + 16, `${kind}${def.power ? tl(' · 무력 {0}', [def.power]) : ''}`, { fontFamily: FONT, fontSize: '15px', color: '#fbe3da', backgroundColor: tagBg, padding: { x: 7, y: 3 } }),
   );
-  const stat = `체력 ${def.hp.toLocaleString()} · 이속 ${def.speed} · 물리방어 ${Math.round(def.armor * 100)}% · 술법저항 ${Math.round(def.magicResist * 100)}% · 목숨 ${def.livesCost} · 사기 저항 ${def.morale ?? '하'}`;
+  const stat = tl('체력 {0} · 이속 {1} · 물리방어 {2}% · 술법저항 {3}% · 목숨 {4} · 사기 저항 {5}', [def.hp.toLocaleString(), def.speed, Math.round(def.armor * 100), Math.round(def.magicResist * 100), def.livesCost, tl(def.morale ?? '하')]);
   objs.push(sc.add.text(x + 112, y + 52, stat, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }));
   let yy = y + 82;
   for (const t of rp?.traits ?? []) {
@@ -98,7 +99,7 @@ export function reportBody(sc: Phaser.Scene, key: string, def: EnemyDef, x: numb
     yy += 27;
   }
   yy += 4;
-  objs.push(sc.add.text(x + 112, yy + 4, '약점 타워', { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' }));
+  objs.push(sc.add.text(x + 112, yy + 4, tl('약점 타워'), { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' }));
   let bx = x + 196;
   for (const f of rp?.weak ?? []) {
     const st = FAMILY_STYLE[f];
@@ -201,7 +202,7 @@ export class ReportSystem {
     const def = e.def;
     this.mark(key);
     if (def.kind !== '일반') {
-      const extra = [...this.deferred].map((k) => `신규 병력 「${this.ctx.gd.enemies[k].name}」: ${this.ctx.gd.enemies[k].report?.traits[0] ?? ''}`);
+      const extra = [...this.deferred].map((k) => tl('신규 병력 「{0}」: {1}', [this.ctx.gd.enemies[k].name, this.ctx.gd.enemies[k].report?.traits[0] ?? '']));
       for (const k of this.deferred) this.mark(k);
       this.deferred.clear();
       return this.enabled ? { key, def, extra } : null;
@@ -209,11 +210,11 @@ export class ReportSystem {
     if (!this.enabled || def.report?.basic) return null;
     if (this.deferred.has(key)) {
       // 카드 없이 등록, 적장 카드에 한 줄 병기(deferred 유지)
-      this.ctx.toast(`신규 적 「${def.name}」 등장 · 적장 보고에 함께 기록`, 2.5);
+      this.ctx.toast(tl('신규 적 「{0}」 등장 · 적장 보고에 함께 기록', [def.name]), 2.5);
       return null;
     }
     if (this.shown.length >= this.cap) {
-      this.ctx.toast(`신규 적 「${def.name}」 도감 등록 (보고 카드는 스테이지당 ${this.cap}장)`, 2.5);
+      this.ctx.toast(tl('신규 적 「{0}」 도감 등록 (보고 카드는 스테이지당 {1}장)', [def.name, this.cap]), 2.5);
       return null;
     }
     this.shown.push(key);
@@ -236,8 +237,8 @@ export class ReportSystem {
     dim.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     this.dimLayer = dim;
     ui.add(themedPanel(sc, px, py, pw, ph, def.kind === '보스' ? C.vermHi : C.gold, def.kind === '보스' ? 0x5a1a14 : C.ink3));
-    ui.add(sc.add.text(px + 20, py + 23, def.kind === '보스' ? '敵情 · 적 정보 — 보스 출현' : '敵情 · 적 정보 — 신규 적', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
-    ui.add(sc.add.text(px + pw - 20, py + 23, '확인 시 도감 등록', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
+    ui.add(sc.add.text(px + 20, py + 23, def.kind === '보스' ? tl('敵情 · 적 정보 — 보스 출현') : tl('敵情 · 적 정보 — 신규 적'), { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
+    ui.add(sc.add.text(px + pw - 20, py + 23, tl('확인 시 도감 등록'), { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
     const inner = sc.add.container(px + 10, py + 56, body.objs);
     ui.add(inner);
     if (footer) ui.add(sc.add.text(px + 30, py + 56 + body.h, footer, { fontFamily: FONT, fontSize: '15px', color: '#ff9a8a', fontStyle: 'bold' }));
@@ -251,13 +252,13 @@ export class ReportSystem {
       this.close();
     });
     ui.add(ok);
-    ui.add(sc.add.text(bx, by, '확인 (스페이스)', { fontFamily: FONT, fontSize: '18px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5));
+    ui.add(sc.add.text(bx, by, tl('확인 (스페이스)'), { fontFamily: FONT, fontSize: '18px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5));
     // 「다시 보지 않기」 체크(왼쪽 아래). 체크 후 닫으면 적 정보 카드 꺼짐(설정에서 다시 켬)
     this.dontShow = false;
     const cx = px + 26;
     const box = sc.add.rectangle(cx, by, 24, 24, C.ink, 0.9).setStrokeStyle(1.5, C.gold, 0.9).setInteractive({ useHandCursor: true });
     const tick = sc.add.text(cx, by - 1, '✓', { fontFamily: FONT, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setVisible(false);
-    const lbl = sc.add.text(cx + 20, by, '다시 보지 않기', { fontFamily: FONT, fontSize: '17px', color: CSS.paper }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+    const lbl = sc.add.text(cx + 20, by, tl('다시 보지 않기'), { fontFamily: FONT, fontSize: '17px', color: CSS.paper }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
     const toggle = (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev?.stopPropagation?.();
       this.dontShow = !this.dontShow;
@@ -287,7 +288,7 @@ export class ReportSystem {
       this.enabled = false;
       loadSave().settings.reportCards = false;
       writeSave();
-      this.ctx.toast('적 정보 카드를 껐습니다 (설정에서 다시 켤 수 있음)', 3);
+      this.ctx.toast(tl('적 정보 카드를 껐습니다 (설정에서 다시 켤 수 있음)'), 3);
     }
     this.ctx.setModal(false);
     this.onClose?.();

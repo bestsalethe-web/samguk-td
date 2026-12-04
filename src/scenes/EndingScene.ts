@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { bgm } from '../game/audio';
 import { loadSave, writeSave } from '../game/save';
-import { C, CSS, FONT, FONT_TITLE, ensureUiTextures } from '../ui/theme';
+import { C, CSS, FONT, FONT_TITLE, ensureUiTextures, WEB_FONTS } from '../ui/theme';
+import { tl } from '../i18n';
 
 const W = 1280;
 const H = 720;
@@ -24,44 +25,44 @@ type Line =
  * 제작사 표기는 Jerry Game Studio 로 통일.
  */
 export const ENDING_LINES: Line[] = [
-  { k: 'title', t: '삼국 수성전 : 도원의 맹세' },
+  { k: 'title', t: tl('삼국 수성전 : 도원의 맹세') },
   { k: 'en', t: 'THREE KINGDOMS DEFENSE : OATH OF THE PEACH GARDEN' },
   { k: 'gap', h: 34 },
   { k: 'badge', t: 'PROLOGUE / DEMO CLEAR' },
   { k: 'gap', h: 120 },
-  { k: 'body', t: '도원결의(桃園結義).' },
-  { k: 'body', t: '복숭아꽃 아래 형제의 의를 맺은 세 사람은' },
-  { k: 'body', t: '탁현에서 광종에 이르기까지 황건의 물결을 막아 내고' },
-  { k: 'body', t: '천공장군 장각의 누런 깃발을 꺾었습니다.' },
+  { k: 'body', t: tl('도원결의(桃園結義).') },
+  { k: 'body', t: tl('복숭아꽃 아래 형제의 의를 맺은 세 사람은') },
+  { k: 'body', t: tl('탁현에서 광종에 이르기까지 황건의 물결을 막아 내고') },
+  { k: 'body', t: tl('천공장군 장각의 누런 깃발을 꺾었습니다.') },
   { k: 'gap', h: 30 },
-  { k: 'body', t: '하지만 천하를 향한 거대한 소용돌이는' },
-  { k: 'body', t: '이제 막 시작되었을 뿐입니다.' },
+  { k: 'body', t: tl('하지만 천하를 향한 거대한 소용돌이는') },
+  { k: 'body', t: tl('이제 막 시작되었을 뿐입니다.') },
   { k: 'gap', h: 90 },
   { k: 'rule' },
   { k: 'gap', h: 90 },
-  { k: 'head', t: '기획 · 개발 · 아트 · 연출' },
+  { k: 'head', t: tl('기획 · 개발 · 아트 · 연출') },
   { k: 'name', t: 'Jerry Game Studio' },
   { k: 'gap', h: 40 },
-  { k: 'role', t: '시나리오 및 전술 시스템 설계' },
-  { k: 'role', t: '2D 전장 그래픽 및 일기토 연출' },
-  { k: 'role', t: 'UI/UX 및 밸런스 디자인' },
+  { k: 'role', t: tl('시나리오 및 전술 시스템 설계') },
+  { k: 'role', t: tl('2D 전장 그래픽 및 일기토 연출') },
+  { k: 'role', t: tl('UI/UX 및 밸런스 디자인') },
   { k: 'name', t: 'Jerry Game Studio' },
   { k: 'gap', h: 60 },
-  { k: 'head', t: '음악 · 효과음' },
+  { k: 'head', t: tl('음악 · 효과음') },
   { k: 'name', t: 'Jerry Game Studio' },
   { k: 'gap', h: 90 },
   { k: 'rule' },
   { k: 'gap', h: 90 },
-  { k: 'head', t: '감사의 말씀' },
+  { k: 'head', t: tl('감사의 말씀') },
   { k: 'gap', h: 10 },
-  { k: 'body', t: '『삼국 수성전: 도원의 맹세』의 첫 여정을' },
-  { k: 'body', t: '함께해 주신 모든 분들께 감사드립니다.' },
+  { k: 'body', t: tl('『삼국 수성전: 도원의 맹세』의 첫 여정을') },
+  { k: 'body', t: tl('함께해 주신 모든 분들께 감사드립니다.') },
   { k: 'gap', h: 30 },
-  { k: 'body', t: '이어지는 본편에서는 더욱 거대한 전장과' },
-  { k: 'body', t: '새로운 동료들, 그리고 당신의 선택에 따라 달라지는' },
-  { k: 'body', t: '운명의 갈림길이 기다리고 있습니다.' },
+  { k: 'body', t: tl('이어지는 본편에서는 더욱 거대한 전장과') },
+  { k: 'body', t: tl('새로운 동료들, 그리고 당신의 선택에 따라 달라지는') },
+  { k: 'body', t: tl('운명의 갈림길이 기다리고 있습니다.') },
   { k: 'gap', h: 30 },
-  { k: 'body', t: '다음 전장에서 다시 뵙겠습니다.' },
+  { k: 'body', t: tl('다음 전장에서 다시 뵙겠습니다.') },
   { k: 'gap', h: 90 },
   { k: 'rule' },
   { k: 'gap', h: 90 },
@@ -121,13 +122,13 @@ export class EndingScene extends Phaser.Scene {
     this.drawBackground();
     // 웹 글꼴은 글자 묶음(subset)별로 내려받음 → 크레딧 문구에 쓰인 글자를 먼저 받아야 글꼴이 섞이지 않음
     const text = ENDING_LINES.map((l) => ('t' in l ? l.t : '')).join('');
-    const want = ['400 24px "Gowun Batang"', '700 24px "Gowun Batang"', '400 16px "Noto Sans KR"', '700 16px "Noto Sans KR"'];
+    const want = [`400 24px "${WEB_FONTS[1]}"`, `700 24px "${WEB_FONTS[1]}"`, `400 16px "${WEB_FONTS[0]}"`, `700 16px "${WEB_FONTS[0]}"`];
     Promise.race([Promise.all(want.map((f) => document.fonts.load(f, text))), new Promise((r) => setTimeout(r, 2500))])
       .catch(() => undefined)
       .then(() => this.sys.isActive() && this.buildRoll());
     this.petals();
     // 조작 안내
-    const hint = this.add.text(W - 28, H - 24, '누르고 있기: 빠르게   ·   Esc: 건너뛰기', { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setOrigin(1, 1).setDepth(20).setAlpha(0);
+    const hint = this.add.text(W - 28, H - 24, tl('누르고 있기: 빠르게   ·   Esc: 건너뛰기'), { fontFamily: FONT, fontSize: '13px', color: CSS.mute }).setOrigin(1, 1).setDepth(20).setAlpha(0);
     this.tweens.add({ targets: hint, alpha: 0.85, delay: 1500, duration: 800 });
     this.input.on('pointerdown', () => (this.fast = true));
     this.input.on('pointerup', () => (this.fast = false));
@@ -229,7 +230,7 @@ export class EndingScene extends Phaser.Scene {
   }
 
   private endPrompt() {
-    const t = this.add.text(W / 2, H - 70, '클릭하거나 아무 키나 눌러 계속', { fontFamily: FONT, fontSize: '15px', color: CSS.dim }).setOrigin(0.5).setDepth(20).setAlpha(0);
+    const t = this.add.text(W / 2, H - 70, tl('클릭하거나 아무 키나 눌러 계속'), { fontFamily: FONT, fontSize: '15px', color: CSS.dim }).setOrigin(0.5).setDepth(20).setAlpha(0);
     this.tweens.add({ targets: t, alpha: 0.9, duration: 700, yoyo: true, repeat: -1, hold: 900, delay: 1200 });
     this.time.delayedCall(1200, () => {
       this.input.once('pointerdown', () => this.finish());
