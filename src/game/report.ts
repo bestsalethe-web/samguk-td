@@ -5,7 +5,7 @@ import Phaser from 'phaser';
 import type { EnemyDef, GameData, SpawnDef, SpriteMeta, StageDef } from '../types';
 import { ENEMY_COLORS, FAMILY_STYLE, FONT } from './entities';
 import type { Enemy } from './entities';
-import { loadSave, registerCodex } from './save';
+import { loadSave, registerCodex, writeSave } from './save';
 import { C, CSS, FONT_TITLE, drawFrame } from '../ui/theme';
 
 const W = 1280;
@@ -157,6 +157,9 @@ export class ReportSystem {
   private seen: Set<string>;
   private deferred = new Set<string>();
   private open: Phaser.GameObjects.Container | null = null;
+  private dimLayer: Phaser.GameObjects.Rectangle | null = null;
+  /** 카드의 「다시 보지 않기」 체크 상태(닫을 때 설정에 반영) */
+  private dontShow = false;
   private onClose: (() => void) | null = null;
 
   constructor(private ctx: ReportCtx) {
@@ -228,9 +231,10 @@ export class ReportSystem {
     const px = W / 2 - pw / 2;
     const py = H / 2 - ph / 2;
     const ui = sc.add.container(0, 0).setDepth(210);
-    const dim = sc.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive();
+    // 배경 어둡게(약하게): 카드 밖 클릭이 전투로 새지 않게
+    const dim = sc.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.35).setInteractive().setDepth(209);
     dim.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
-    ui.add(dim);
+    this.dimLayer = dim;
     ui.add(themedPanel(sc, px, py, pw, ph, def.kind === '보스' ? C.vermHi : C.gold, def.kind === '보스' ? 0x5a1a14 : C.ink3));
     ui.add(sc.add.text(px + 20, py + 23, def.kind === '보스' ? '敵情 · 적 정보 — 보스 출현' : '敵情 · 적 정보 — 신규 적', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
     ui.add(sc.add.text(px + pw - 20, py + 23, '확인 시 도감 등록', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
@@ -248,6 +252,24 @@ export class ReportSystem {
     });
     ui.add(ok);
     ui.add(sc.add.text(bx, by, '확인 (스페이스)', { fontFamily: FONT, fontSize: '18px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5));
+    // 「다시 보지 않기」 체크(왼쪽 아래). 체크 후 닫으면 적 정보 카드 꺼짐(설정에서 다시 켬)
+    this.dontShow = false;
+    const cx = px + 26;
+    const box = sc.add.rectangle(cx, by, 24, 24, C.ink, 0.9).setStrokeStyle(1.5, C.gold, 0.9).setInteractive({ useHandCursor: true });
+    const tick = sc.add.text(cx, by - 1, '✓', { fontFamily: FONT, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5).setVisible(false);
+    const lbl = sc.add.text(cx + 20, by, '다시 보지 않기', { fontFamily: FONT, fontSize: '17px', color: CSS.paper }).setOrigin(0, 0.5).setInteractive({ useHandCursor: true });
+    const toggle = (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
+      ev?.stopPropagation?.();
+      this.dontShow = !this.dontShow;
+      tick.setVisible(this.dontShow);
+      box.setStrokeStyle(1.5, this.dontShow ? C.goldHi : C.gold, 0.9);
+    };
+    box.on('pointerdown', toggle);
+    lbl.on('pointerdown', toggle);
+    ui.add([box, tick, lbl]);
+    // 크기 축소(화면 중앙 기준 72%)
+    const k = 0.72;
+    ui.setScale(k).setPosition(((1 - k) * W) / 2, ((1 - k) * H) / 2);
     ui.setAlpha(0);
     sc.tweens.add({ targets: ui, alpha: 1, duration: 160 });
     this.open = ui;
@@ -258,6 +280,15 @@ export class ReportSystem {
     if (!this.open) return;
     this.open.destroy();
     this.open = null;
+    this.dimLayer?.destroy();
+    this.dimLayer = null;
+    if (this.dontShow) {
+      this.dontShow = false;
+      this.enabled = false;
+      loadSave().settings.reportCards = false;
+      writeSave();
+      this.ctx.toast('적 정보 카드를 껐습니다 (설정에서 다시 켤 수 있음)', 3);
+    }
     this.ctx.setModal(false);
     this.onClose?.();
     this.onClose = null;
