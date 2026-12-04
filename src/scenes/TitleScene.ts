@@ -193,7 +193,7 @@ export class TitleScene extends Phaser.Scene {
         openConfirm(this, '언어 · Language', '현재 한국어만 지원합니다.\nEnglish is coming soon.', '확인', () => {}, { no: '닫기' });
         return;
       case 'codex':
-        return this.go('codex');
+        return this.go('codex', { from: 'title' });
       case 'credits':
         openCredits(this);
         return;
