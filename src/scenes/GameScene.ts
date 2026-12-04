@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { currentDiff, diffDef } from '../game/difficulty';
 import type { GameData, Loadout, Pt, StageDef, TowerDef } from '../types';
 import { PathLine, dist, rand } from '../game/path';
 import { Blocker, DamageSource, Enemy, FONT, Projectile, Shell, Soldier, Tower, UNIT_META } from '../game/entities';
@@ -83,7 +84,7 @@ export class GameScene extends Phaser.Scene {
   scout!: ScoutSystem;
   /** create 완료(씬 객체가 재사용되므로 자동 실측은 이 값을 기다림) */
   ready = false;
-  /** 적정 보고 카드 등 전투 정지 화면 */
+  /** 적 정보 카드 등 전투 정지 화면 */
   private modal = false;
   /** 이번 판 병장기 획득 기록 */
   private rewardLines: string[] = [];
@@ -921,7 +922,8 @@ export class GameScene extends Phaser.Scene {
     }
     const path = this.paths[Math.min(pathIdx, this.paths.length - 1)];
     const hpMult = def.kind === '일반' ? (1 + this.gd.rules.hpGrowthPerWave * this.waveIdx) * (this.stage.enemyHpMult ?? 1) : 1;
-    const e = new Enemy(this, key, def, path, this.waveIdx, hpMult, this.now, def.sprite ? this.gd.unitSprites[def.sprite] : undefined);
+    const e = new Enemy(this, key, def, path, this.waveIdx, hpMult * this.diff.enemyHp, this.now, def.sprite ? this.gd.unitSprites[def.sprite] : undefined);
+    e.diffAtk = this.diff.enemyAtk;
     this.enemies.push(e);
     this.tele.type(key, def.name).spawned++;
     this.tele.waves[this.waveIdx].spawned++;
@@ -932,7 +934,7 @@ export class GameScene extends Phaser.Scene {
       if (def.bossSkills) this.boss.add(e);
       if (this.duel.canOffer(e)) {
         this.duel.offer(e);
-        // 적장 첫 등장: 적정 보고 카드. 일기토 신청 창은 영웅 공격 범위에 들어올 때 자동으로 뜸
+        // 적장 첫 등장: 적 정보 카드. 일기토 신청 창은 영웅 공격 범위에 들어올 때 자동으로 뜸
         if (intro) this.reports.show(intro.key, intro.def, intro.extra, `일기토: 영웅 공격 범위에 들어오면 신청 창이 뜹니다 (남은 ${this.duel.left}회)`);
       } else {
         if (intro) this.reports.show(intro.key, intro.def, intro.extra, def.kind === '보스' ? '일기토 불가: 술사(장각)는 일기토를 받지 않습니다' : '이번 스테이지 일기토 횟수를 모두 썼습니다');
@@ -946,7 +948,8 @@ export class GameScene extends Phaser.Scene {
     const def = this.gd.enemies[key];
     if (!def) return null;
     const hpMult = def.kind === '일반' ? (1 + this.gd.rules.hpGrowthPerWave * boss.wave) * (this.stage.enemyHpMult ?? 1) : 1;
-    const e = new Enemy(this, key, def, boss.path, boss.wave, hpMult, this.now);
+    const e = new Enemy(this, key, def, boss.path, boss.wave, hpMult * this.diff.enemyHp, this.now);
+    e.diffAtk = this.diff.enemyAtk;
     e.d = boss.d;
     e.pos = boss.path.pointAt(e.d);
     e.sync();
@@ -1521,6 +1524,11 @@ export class GameScene extends Phaser.Scene {
   /** 자동 실측 봇: 저장 진행(병장기·도감)을 건드리지 않음 */
   botMode = false;
 
+  /** 난이도 배율(봇은 항상 보통 = 기존 밸런스) */
+  private get diff() {
+    return diffDef(this.gd, this.botMode ? 'normal' : currentDiff());
+  }
+
   // ───────────────────────── 보조 시스템(MVP 5번) ─────────────────────────
   private setupSupport() {
     this.strat = new StratagemSystem(
@@ -1635,6 +1643,7 @@ export class GameScene extends Phaser.Scene {
     this.tele.killZonePass = this.killZonePass();
     this.tele.extra = {
       ...this.tele.extra,
+      difficulty: this.botMode ? 'normal' : currentDiff(),
       loadout: { heroes: this.loadout.heroes, stratagems: this.strat.slots.map((x) => x.id), armor: this.loadout.armor, gear: this.heroSys.heroes.map((h) => ({ id: h.id, gear: h.gearNames })) },
       stratagems: this.strat.logs.map((l) => ({ ...l, damage: Math.round(l.damage) })),
       boss: this.boss.logs,

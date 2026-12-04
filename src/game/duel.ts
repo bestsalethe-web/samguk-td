@@ -46,7 +46,7 @@ export interface DuelCtx {
   toast(msg: string, secs?: number): void;
   /** 영웅 공격 범위(px): 집결 지점·현재 위치 기준 */
   heroRange(): number;
-  /** 다른 창(적정 보고 등)이 없어 신청 창을 띄울 수 있는지 */
+  /** 다른 창(적 정보 카드 등)이 없어 신청 창을 띄울 수 있는지 */
   canOpen(): boolean;
 }
 

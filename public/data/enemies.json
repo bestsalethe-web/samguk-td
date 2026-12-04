@@ -375,6 +375,6 @@
   "_category": "category=첩보 예고 0단계에 보이는 적 계열(보병·기병·공중·수군). 없으면 cavalry=true는 기병, 나머지는 보병",
   "_morale": "사기 저항(기획안 3-5): 하·중·상 = 처치 시 사기 -1/-2/-4, 혼란·붕괴 시 도주 판정. 면역 = 도주·사기 효과 없음. 지휘관 = 적장(도주 없음, 처치 시 사기 -30, 생존 중 moraleRegen 초당 회복)",
   "_power": "적장 무력(기획안 3-6). 있으면 일기토 신청 가능",
-  "_report": "report=적정 보고 카드(기획안 9장): traits 특성 3줄, weak 약점 타워(archer·barracks·mage·siege), history 정사/연의 한 줄. basic=true면 카드 없이 도감에만 등록(1-1 첫 적)",
+  "_report": "report=적 정보 카드(기획안 9장): traits 특성 3줄, weak 약점 타워(archer·barracks·mage·siege), history 정사/연의 한 줄. basic=true면 카드 없이 도감에만 등록(1-1 첫 적)",
   "_sprite": "동작 스프라이트 메타(걷기·공격 2행 시트). 표시 키(displayHeightPx)·방향은 메타 JSON에서 조정. 빼면 임시 도형"
 }

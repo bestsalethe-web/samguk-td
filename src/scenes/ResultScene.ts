@@ -167,9 +167,9 @@ export class ResultScene extends Phaser.Scene {
       this.scene.stop('game');
       this.scene.start('prep', { stageId: params.stageId, loadout: params.loadout });
     });
-    btn(W / 2 + 240, 170, '스테이지 선택', () => {
+    btn(W / 2 + 240, 170, '천하 지도', () => {
       this.scene.stop('game');
-      this.scene.start('menu');
+      this.scene.start('menu', win ? { from: params.stageId } : {});
     }, win ? 'gold' : 'ink');
   }
 }

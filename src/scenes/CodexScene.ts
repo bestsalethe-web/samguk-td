@@ -7,7 +7,7 @@ import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, frame } from '../
 const W = 1280;
 const H = 720;
 
-/** 도감(기획안 9장): 적정 보고 카드로 등록한 적. MVP는 유닛 탭만. 초상은 전투와 같은 동작 스프라이트 */
+/** 도감(기획안 9장): 적 정보 카드로 등록한 적. MVP는 유닛 탭만. 초상은 전투와 같은 동작 스프라이트 */
 export class CodexScene extends Phaser.Scene {
   private detail: Phaser.GameObjects.Container | null = null;
 
@@ -33,7 +33,7 @@ export class CodexScene extends Phaser.Scene {
     const got = keys.filter((k) => sv.codex[k]).length;
     this.add.text(28, 33, '圖鑑', { fontFamily: FONT_TITLE, fontSize: '30px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.add.text(98, 33, `도감 — 황건군 ${got}/${keys.length}`, { fontFamily: FONT_TITLE, fontSize: '24px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.add.text(W - 28, 33, '전투에서 처음 만난 적이 적정 보고 카드로 등록됩니다', { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(1, 0.5);
+    this.add.text(W - 28, 33, '전투에서 처음 만난 적이 적 정보 카드로 등록됩니다', { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(1, 0.5);
     const order = ['일반', '적장', '보스'];
     keys.sort((a, b) => order.indexOf(gd.enemies[a].kind) - order.indexOf(gd.enemies[b].kind));
     keys.forEach((k, i) => {
@@ -57,7 +57,7 @@ export class CodexScene extends Phaser.Scene {
         bg.on('pointerdown', () => this.show(gd, k));
       }
     });
-    new UiButton(this, 28, H - 40, 220, 42, '← 스테이지 선택 (ESC)', () => this.scene.start('menu'), { origin: 'left', size: 16, depth: 5 });
+    new UiButton(this, 28, H - 40, 220, 42, '← 돌아가기 (ESC)', () => this.scene.start('menu'), { origin: 'left', size: 16, depth: 5 });
     this.input.keyboard?.on('keydown-ESC', () => (this.detail ? this.close() : this.scene.start('menu')));
   }
 

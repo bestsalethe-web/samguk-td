@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { loadGameData } from './data';
-import { MenuScene } from './scenes/MenuScene';
+import { SplashScene } from './scenes/SplashScene';
+import { TitleScene } from './scenes/TitleScene';
+import { WorldMapScene } from './scenes/WorldMapScene';
 import { GameScene } from './scenes/GameScene';
 import { ResultScene } from './scenes/ResultScene';
 import { PrepScene } from './scenes/PrepScene';
@@ -39,7 +41,7 @@ async function boot() {
     height: 720,
     backgroundColor: '#14110d',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [MenuScene, PrepScene, GameScene, ResultScene, CodexScene],
+    scene: [SplashScene, TitleScene, WorldMapScene, PrepScene, GameScene, ResultScene, CodexScene],
     callbacks: {
       preBoot: (g) => g.registry.set('gameData', data),
     },

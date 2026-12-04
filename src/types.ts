@@ -88,7 +88,7 @@ export interface EnemyDef {
   guardAura?: { radius: number; pct: number };
   /** 동작 스프라이트 메타(JSON) 경로(걷기·공격 2행). 없으면 임시 도형 */
   sprite?: string;
-  /** 적정 보고 카드·도감(기획안 9장) */
+  /** 적 정보 카드·도감(기획안 9장) */
   report?: EnemyReport;
   /** 보스 스킬(장각, 기획안 6-1) */
   bossSkills?: BossSkills;
@@ -353,6 +353,16 @@ export interface Rules {
   intel?: { grade1: { family: string; minTier: number }; grade2: { family: string; minTier: number } };
   morale: MoraleRules;
   duel: DuelRules;
+  /** 난이도 배율(입문·보통·어려움). 보통 = 1.0 */
+  difficulty?: Record<string, DifficultyDef>;
+}
+
+export interface DifficultyDef {
+  name: string;
+  /** 적 HP 배율 */
+  enemyHp: number;
+  /** 적 공격(근접·원거리) 배율 */
+  enemyAtk: number;
 }
 
 export interface GameData {

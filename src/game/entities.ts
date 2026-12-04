@@ -184,8 +184,11 @@ export class Enemy {
   fleeMult = 1;
 
   /** 근접·원거리 공격 배율(사기 동요 -10%, 일기토 패배 +30%) */
+  /** 난이도 공격 배율(GameScene 이 생성 직후 지정) */
+  diffAtk = 1;
+
   get atkMult(): number {
-    return this.moraleAtk * (this.atkBuffT > 0 ? 1 + this.atkBuffPct : 1);
+    return this.diffAtk * this.moraleAtk * (this.atkBuffT > 0 ? 1 + this.atkBuffPct : 1);
   }
 
   get flying(): boolean {

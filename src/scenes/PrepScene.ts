@@ -201,7 +201,7 @@ export class PrepScene extends Phaser.Scene {
 
     // ───── 하단 ─────
     if (this.msg) this.txt(c, 28, 562, this.msg, 15, '#ffe066', true);
-    this.btn(c, 28, 640, 200, 52, '← 스테이지 선택', true, () => this.scene.start('menu'), 0x2c3036, 17);
+    this.btn(c, 28, 640, 200, 52, '← 천하 지도', true, () => this.scene.start('menu'), 0x2c3036, 17);
     const spent = Object.values(sv.forge).reduce((a, b) => a + b, 0) > 0;
     this.btn(c, 248, 640, 250, 52, '단련 초기화 (100% 환급)', spent, () => {
       const back = resetForge(this.gd);

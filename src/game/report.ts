@@ -1,4 +1,4 @@
-// 적정 보고 카드(기획안 9장): 신규 적·적장 첫 등장 시 일시정지 카드 → 확인 시 도감 등록
+// 적 정보 카드(기획안 9장): 신규 적·적장 첫 등장 시 일시정지 카드 → 확인 시 도감 등록
 // 일반 신규 적 카드는 스테이지당 2장 상한. 적장 카드는 일기토 신청 화면과 통합(상한 제외).
 // 상한을 넘거나 적장과 같은 웨이브에 처음 나오는 일반 적은 카드 없이 등록(적장 카드에 한 줄 병기)
 import Phaser from 'phaser';
@@ -232,7 +232,7 @@ export class ReportSystem {
     dim.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     ui.add(dim);
     ui.add(themedPanel(sc, px, py, pw, ph, def.kind === '보스' ? C.vermHi : C.gold, def.kind === '보스' ? 0x5a1a14 : C.ink3));
-    ui.add(sc.add.text(px + 20, py + 23, def.kind === '보스' ? '敵情報告 · 적정 보고 — 보스 출현' : '敵情報告 · 적정 보고 — 신규 적', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
+    ui.add(sc.add.text(px + 20, py + 23, def.kind === '보스' ? '敵情 · 적 정보 — 보스 출현' : '敵情 · 적 정보 — 신규 적', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
     ui.add(sc.add.text(px + pw - 20, py + 23, '확인 시 도감 등록', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
     const inner = sc.add.container(px + 10, py + 56, body.objs);
     ui.add(inner);
