@@ -98,7 +98,7 @@ export function reportBody(sc: Phaser.Scene, key: string, def: EnemyDef, x: numb
     yy += 27;
   }
   yy += 4;
-  objs.push(sc.add.text(x + 112, yy + 4, '약점 타워', { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' }));
+  objs.push(sc.add.text(x + 112, yy + 4, '약점 망루', { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' }));
   let bx = x + 196;
   for (const f of rp?.weak ?? []) {
     const st = FAMILY_STYLE[f];

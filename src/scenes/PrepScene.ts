@@ -11,6 +11,7 @@ import { enemyIcon, ensureUnitAnims, preloadUnitSheets } from '../game/report';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures } from '../ui/theme';
 import { currentDiff, diffDef } from '../game/difficulty';
 import { deployPool, leadDeploy, restBrothers } from '../game/deploy';
+import { TXT as TOWER_TXT, drawTowerTab, preloadTowerImages } from '../ui/towerTab';
 import { battleLevel, chapterOf, levelFromXp, stageXpLog, xpOf, xpRoster, xpSpan } from '../game/growth';
 
 const W = 1280;
@@ -28,6 +29,8 @@ export class PrepScene extends Phaser.Scene {
   /** 상세 패널에 보이는 장수 */
   private focus: string | null = null;
   private tab: 'strat' | 'intel' | 'exp' = 'strat';
+  /** 왼쪽 큰 탭: 장수(명부·상세) / 망루(4계열 현황) */
+  private view: 'hero' | 'tower' = 'hero';
   private page = 0;
 
   constructor() {
@@ -41,6 +44,7 @@ export class PrepScene extends Phaser.Scene {
     this.msg = '';
     this.focus = null;
     this.tab = 'strat';
+    this.view = 'hero';
     this.page = 0;
     this.btns = [];
     this.masks = [];
@@ -52,6 +56,7 @@ export class PrepScene extends Phaser.Scene {
       if (meta.url && !this.textures.exists(`hero_${id}`)) this.load.spritesheet(`hero_${id}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
     }
     preloadUnitSheets(this, this.gd);
+    preloadTowerImages(this, this.gd);
   }
 
   create() {
@@ -308,8 +313,62 @@ export class PrepScene extends Phaser.Scene {
     // ───── ② 장수 명부(장수가 늘어도 칸만 늘어나는 격자) ─────
     const by = 234;
     const bh = 388;
-    this.panel(20, by, 430, bh, '名', '장수 명부');
-    this.T(150, by + 17, `${roster.length}명`, 13, CSS.dim);
+    if (this.view === 'tower') {
+      this.panel(20, by, 854, bh);
+      this.viewTabs(36, by + 12);
+      drawTowerTab(this, this.root!, gd, st, 36, by + 54, 822, bh - 54, () => this.render());
+    } else this.heroBoard(by, bh, sv, unlocked, roster);
+
+    // ───── ④ 계책 / 첩보 탭 ─────
+    this.sideTabs(886, by, W - 20 - 886, bh, sv);
+    // ───── 하단 ─────
+    const ok = this.lo.heroes.length === need && this.lo.stratagems.length > 0;
+    this.B(20, 640, 170, 56, '← 천하 지도', () => this.scene.start('menu'), { size: 16 });
+    const spent = Object.values(sv.forge).reduce((a, b) => a + b, 0) > 0;
+    this.B(202, 640, 200, 56, '단련 초기화 (전액 환급)', () => {
+      const back = resetForge(this.gd);
+      this.msg = `단련 초기화: 병장기 ${back} 환급`;
+      this.render();
+    }, { size: 14, on: spent });
+    // 준비 상태 점검
+    const checks: [string, boolean][] = [
+      [`장수 ${this.lo.heroes.length}/${need}`, this.lo.heroes.length === need],
+      [`계책 ${this.lo.stratagems.length}/${gd.stratagemSlots}`, this.lo.stratagems.length > 0],
+    ];
+    let cx = 424;
+    for (const [label, on] of checks) {
+      const t = this.T(cx, 652, `${on ? '✔' : '✕'} ${label}`, 16, on ? CSS.jade : CSS.verm, true);
+      cx += t.width + 22;
+    }
+    this.T(424, 678, this.msg || (ok ? '준비 완료. Enter 로 출진합니다' : this.lo.heroes.length !== need ? `장수 ${need}명을 고르세요` : '계책을 1장 이상 장착하세요'), 13, this.msg ? CSS.gold : CSS.dim);
+    this.B(W - 20 - 300, 634, 300, 66, '出陣  출진!', () => this.go(), { tone: 'verm', size: 22, on: ok });
+  }
+
+  /** 장수/망루 큰 탭 머리 */
+  private viewTabs(x: number, y: number) {
+    const tabs: ['hero' | 'tower', string][] = [
+      ['hero', TOWER_TXT.tabHero],
+      ['tower', TOWER_TXT.tabTower],
+    ];
+    tabs.forEach(([k, label], i) => {
+      const on = this.view === k;
+      const tx = x + i * 108;
+      this.R(tx, y, 104, 32, on ? 0x5a4520 : 0x1b1713, 0.95).setStrokeStyle(1, on ? C.goldHi : 0x4a4032);
+      this.T(tx + 52, y + 16, label, 15, on ? '#fff1c8' : CSS.mute, true).setOrigin(0.5);
+      this.hit(tx, y, 104, 32, () => {
+        this.view = k;
+        this.render();
+      });
+    });
+  }
+
+  /** 장수 탭: ② 장수 명부 + ③ 장수 상세 */
+  private heroBoard(by: number, bh: number, sv: ReturnType<typeof loadSave>, unlocked: boolean, roster: string[]) {
+    const gd = this.gd;
+    const st = this.stage;
+    this.panel(20, by, 430, bh);
+    this.viewTabs(36, by + 12);
+    this.T(256, by + 20, `${roster.length}명`, 13, CSS.dim);
     const COLS = 4;
     const TW = 94;
     const TH = 104;
@@ -370,30 +429,6 @@ export class PrepScene extends Phaser.Scene {
     // ───── ③ 장수 상세(선택한 1명만) ─────
     this.heroDetail(462, by, 412, bh, sv, unlocked);
 
-    // ───── ④ 계책 / 첩보 탭 ─────
-    this.sideTabs(886, by, W - 20 - 886, bh, sv);
-
-    // ───── 하단 ─────
-    const ok = this.lo.heroes.length === need && this.lo.stratagems.length > 0;
-    this.B(20, 640, 170, 56, '← 천하 지도', () => this.scene.start('menu'), { size: 16 });
-    const spent = Object.values(sv.forge).reduce((a, b) => a + b, 0) > 0;
-    this.B(202, 640, 200, 56, '단련 초기화 (전액 환급)', () => {
-      const back = resetForge(this.gd);
-      this.msg = `단련 초기화: 병장기 ${back} 환급`;
-      this.render();
-    }, { size: 14, on: spent });
-    // 준비 상태 점검
-    const checks: [string, boolean][] = [
-      [`장수 ${this.lo.heroes.length}/${need}`, this.lo.heroes.length === need],
-      [`계책 ${this.lo.stratagems.length}/${gd.stratagemSlots}`, this.lo.stratagems.length > 0],
-    ];
-    let cx = 424;
-    for (const [label, on] of checks) {
-      const t = this.T(cx, 652, `${on ? '✔' : '✕'} ${label}`, 16, on ? CSS.jade : CSS.verm, true);
-      cx += t.width + 22;
-    }
-    this.T(424, 678, this.msg || (ok ? '준비 완료. Enter 로 출진합니다' : this.lo.heroes.length !== need ? `장수 ${need}명을 고르세요` : '계책을 1장 이상 장착하세요'), 13, this.msg ? CSS.gold : CSS.dim);
-    this.B(W - 20 - 300, 634, 300, 66, '出陣  출진!', () => this.go(), { tone: 'verm', size: 22, on: ok });
   }
 
   private measure(s: string, size: number) {
@@ -580,7 +615,7 @@ export class PrepScene extends Phaser.Scene {
         ['생명', `${st.lives}`],
         ['부지', `${st.slots.length}`],
         ['일기토', `${st.duels ?? 0}회`],
-        ['타워 단계', `${st.towerTierCap}단계까지`],
+        ['망루 단계', `${st.towerTierCap}단계까지`],
       ];
       rows.forEach(([k, v], i) => {
         const rx = px + 12 + (i % 3) * ((pw - 24) / 3);
@@ -591,7 +626,7 @@ export class PrepScene extends Phaser.Scene {
       const lines = [
         `지형  ${st.terrain ?? '-'}`,
         `적 계열  ${[...cats].map(([k, n]) => `${k} ${n}`).join(' · ')}`,
-        `타워  ${st.families.map((f) => FAMILY_STYLE[f as keyof typeof FAMILY_STYLE]?.name ?? f).join('·')}`,
+        `망루  ${st.families.map((f) => FAMILY_STYLE[f as keyof typeof FAMILY_STYLE]?.name ?? f).join('·')}`,
         `맵 오브젝트  ${(st.objects ?? []).map((o) => o.name).join(', ') || '없음'}`,
       ];
       this.R(px + 12, cy + 96, pw - 24, 1, 0x7a1f1a, 0.4);
