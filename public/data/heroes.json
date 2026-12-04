@@ -8,6 +8,7 @@
     "engageRange": 110,
     "_engageRange": "추정. 영웅이 집결 지점에서 적을 찾는 반경",
     "spriteScale": 0.6,
+    "_idleFrame": "영웅별 idleFrame = 맵 대기 중 정지 자세 프레임(0~3, 시트 1행). 없으면 0",
     "_spriteScale": "동작 스프라이트 표시 배율. 1.0 = 아트 시트 기준 키(112~124px). 회색 박스 맵(길 폭 52px)에 맞춰 0.6(약 70px)으로 축소, 정식 맵 아트 때 재조정",
     "bondRadius": 250,
     "bond2Atk": 0.1,

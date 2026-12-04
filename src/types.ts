@@ -101,6 +101,8 @@ export interface HeroDef {
   skills: HeroSkillDef[];
   /** 동작 스프라이트 메타(JSON) 경로. art_ref/build_sprites.py 출력. 없으면 회색 도형 */
   sprite?: string;
+  /** 대기 정지 자세로 쓸 시트 프레임 번호(0~3 = 대기 행). 기본 0 */
+  idleFrame?: number;
 }
 
 export interface HeroRules {

@@ -204,10 +204,16 @@ export class Hero implements Blocker, DamageSource {
       if (name !== 'idle' && this.body) this.scene.tweens.add({ targets: this.body, scale: { from: name === 'skill' ? 1.5 : 1.2, to: 1 }, duration: 180 });
       return;
     }
+    if (name === 'idle') {
+      // 대기: 반복 애니메이션 대신 정지 자세 1프레임(heroes.json idleFrame, 기본 0)
+      this.sprite.stop();
+      this.sprite.setFrame(this.def.idleFrame ?? 0);
+      return;
+    }
     const key = `hero_${this.id}_${name}`;
     if (!this.scene.anims.exists(key)) return;
     this.sprite.play(key, true);
-    if (name !== 'idle') this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.sprite?.play(`hero_${this.id}_idle`, true));
+    this.sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => this.playAnim('idle'));
   }
 
   face(x: number) {
