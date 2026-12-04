@@ -24,6 +24,10 @@ export interface SaveData {
   settings: { reportCards: boolean; difficulty: DifficultyId; lang: 'ko' | 'en'; /** 음량 단계 0~10 */ bgmVol: number; sfxVol: number; /** 켜기/끄기(끄면 음량 단계는 그대로 보존) */ bgmOn?: boolean; sfxOn?: boolean };
   /** 새로 시작을 한 번이라도 눌렀는지(이어하기 표시) */
   started: boolean;
+  /** 일기토 전리품 보유(loot.json 아이템 id) */
+  loot?: Record<string, true>;
+  /** 전리품 장착: 아이템 id → 장수 id */
+  lootEquip?: Record<string, string>;
   /** 오프닝을 한 번 봤는지(끝까지 보거나 건너뛰면 true → 다음 실행부터 바로 타이틀) */
   introSeen?: boolean;
 }

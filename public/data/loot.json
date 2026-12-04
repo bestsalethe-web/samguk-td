@@ -1,0 +1,9 @@
+{
+  "_설명": "일기토 전리품(사용자 요청 12-04): 적장과의 일기토에서 승리(승리·대승·자동 승리)하면 그 적장의 고유 장비를 1회 획득 → 출진 준비 「전리품」에서 장수 1명에게 장착(장수당 부위별 1개). 효과는 모든 스테이지에 적용. 수치는 추정(밸런스 시트 미반영). atk=공격 +%, hp=최대 HP +%, armor=물리 방어 +%p, cd=스킬 재사용 대기 -%",
+  "slots": { "weapon": "무기", "armor": "방어구", "treasure": "보물" },
+  "items": {
+    "deng_mao_armor": { "leader": "deng_mao", "slot": "armor", "name": "등무의 황건 피갑", "hanja": "甲", "hp": 0.1, "armor": 0.08, "desc": "최대 HP +10%, 물리 방어 +8%p", "lore": "탁현을 친 황건 장수 등무가 입던 가죽 갑옷" },
+    "cheng_yuanzhi_weapon": { "leader": "cheng_yuanzhi", "slot": "weapon", "name": "정원지의 개산부", "hanja": "斧", "atk": 0.08, "desc": "공격 +8%", "lore": "황건 장수 정원지가 휘두르던 큰 도끼" },
+    "zhang_bao_treasure": { "leader": "zhang_bao", "slot": "treasure", "name": "지공장군 부적", "hanja": "符", "cd": 0.15, "desc": "스킬 재사용 대기 -15%", "lore": "지공장군 장보가 몸에 지니던 태평도 부적" }
+  }
+}
