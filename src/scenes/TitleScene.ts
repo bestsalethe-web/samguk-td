@@ -45,6 +45,7 @@ export class TitleScene extends Phaser.Scene {
     this.drawTitle();
     this.buildMenu();
     this.petals();
+    this.replayLink();
     this.input.keyboard?.on('keydown', (ev: KeyboardEvent) => {
       if (isModalOpen(this)) return;
       if (ev.key === 'ArrowUp') this.move(-1);
@@ -219,6 +220,21 @@ export class TitleScene extends Phaser.Scene {
   private go(key: string, data?: object) {
     this.cameras.main.fadeOut(280, 10, 8, 6);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(key, data));
+  }
+
+  /** 오른쪽 아래 「오프닝 다시 보기」 */
+  private replayLink() {
+    const t = this.add
+      .text(W - 34, H - 34, '▶  오프닝 다시 보기', { fontFamily: FONT, fontSize: '13px', color: CSS.dim, backgroundColor: '#1b1713cc', padding: { x: 10, y: 5 } })
+      .setOrigin(1, 1)
+      .setDepth(3)
+      .setInteractive({ useHandCursor: true });
+    t.on('pointerover', () => t.setColor(CSS.gold));
+    t.on('pointerout', () => t.setColor(CSS.dim));
+    t.on('pointerdown', () => {
+      if (isModalOpen(this)) return;
+      this.go('intro');
+    });
   }
 
   /** 복사꽃 잎 흩날림 */

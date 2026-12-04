@@ -27,6 +27,8 @@ export interface SaveData {
   started: boolean;
   /** 주장(主將, 기획안 v1.4 4-4): 3형제 중 1명. 캠페인 중 교체 불가. 옛 저장은 없음 → 이어하기 때 1회 선택 */
   mainHero?: string;
+  /** 오프닝을 한 번 봤는지(끝까지 보거나 건너뛰면 true → 다음 실행부터 바로 타이틀) */
+  introSeen?: boolean;
 }
 
 export type DifficultyId = 'easy' | 'normal' | 'hard';
@@ -76,8 +78,10 @@ export function hasProgress(): boolean {
 /** 새로 시작: 진행 초기화 + 난이도 지정(설정 중 보고 카드·언어는 유지) */
 export function newGame(diff: DifficultyId) {
   const keep = loadSave().settings;
+  const seen = loadSave().introSeen;
   cache = fresh();
   cache.settings = { ...keep, difficulty: diff };
+  cache.introSeen = seen;
   cache.started = true;
   writeSave();
 }
@@ -90,7 +94,9 @@ export function setLead(id: string) {
 }
 
 export function resetSave() {
+  const seen = loadSave().introSeen;
   cache = fresh();
+  cache.introSeen = seen;
   writeSave();
 }
 

@@ -37,6 +37,11 @@ await new Promise((r) => setTimeout(r, 2500));
 const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.error('pageerror', e.message));
+// 봇은 오프닝을 건너뜀(본 것으로 표시)
+await page.addInitScript(() => {
+  const s = JSON.parse(localStorage.getItem('samguk_td_save') || '{}');
+  if (!s.introSeen) localStorage.setItem('samguk_td_save', JSON.stringify({ ...s, introSeen: true }));
+});
 await page.goto(`http://localhost:${PORT}/`);
 await page.waitForFunction(() => window.__game && (window.__game.scene.isActive('title') || window.__game.scene.isActive('menu')));
 
