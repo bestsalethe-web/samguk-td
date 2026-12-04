@@ -178,10 +178,10 @@ function volumeControl(sc: Phaser.Scene, right: number, y: number, kind: 'bgm' |
   paint();
 }
 
-/** 설정: 난이도 · 배경음악 · 효과음 · 적 정보 카드 · 언어 · 진행 초기화 */
+/** 설정: 난이도 · 배경음악 · 효과음 · 적 정보 카드 · 튜토리얼 · 언어 · 진행 초기화 */
 export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () => void; onReset?: () => void } = {}) {
   const PW = 620;
-  const PH = 566;
+  const PH = 634;
   const px = W / 2 - PW / 2;
   const py = H / 2 - PH / 2;
   const sv = loadSave();
@@ -219,9 +219,15 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
       writeSave();
       rebuild();
     }, { origin: 'right', size: 14, depth: 5, tone: sv.settings.reportCards ? 'jade' : 'ink' });
-    const y2 = row(4, '언어 · Language', '영어는 준비 중입니다 (English coming soon)');
+    const yt = row(4, '튜토리얼', '1-1 첫 전투의 조작 안내(처음 한 번만 표시)');
+    new UiButton(sc, px + PW - 40, yt, 120, 36, sv.settings.tutorialDone ? '다시 보기' : '다음 1-1에서', () => {
+      sv.settings.tutorialDone = !sv.settings.tutorialDone;
+      writeSave();
+      rebuild();
+    }, { origin: 'right', size: 14, depth: 5, tone: sv.settings.tutorialDone ? 'ink' : 'jade' });
+    const y2 = row(5, '언어 · Language', '영어는 준비 중입니다 (English coming soon)');
     new UiButton(sc, px + PW - 40, y2, 120, 36, '한국어', () => {}, { origin: 'right', size: 14, depth: 5, tone: 'gold' });
-    const y3 = row(5, '진행 초기화', '별·병장기·도감·장비가 모두 지워집니다');
+    const y3 = row(6, '진행 초기화', '별·병장기·도감·장비가 모두 지워집니다');
     new UiButton(sc, px + PW - 40, y3, 120, 36, '초기화…', () => {
       openConfirm(sc, '진행 초기화', '지금까지의 별·병장기·도감·장비 기록을 모두 지웁니다.\n되돌릴 수 없습니다.', '초기화', () => {
         const keep = { ...loadSave().settings };
