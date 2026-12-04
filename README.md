@@ -76,7 +76,8 @@ npm run build    # dist/ 생성
 npm run sim:duel # 일기토 승률 시뮬레이션(rules.json duel 값 그대로)
 npm run build && npm run sim:play -- 1-1 1-2 1-3 --runs 6   # 자동 플레이 봇 난이도 실측(전역 playwright 필요). 계책·스킬 자동
 npm run sim:play -- 1-3 --runs 4 --gear      # 1-3 장비 적용(관우·장비 단련 1 + 장비 찰갑). --nostrat = 계책 없이
-python3 scripts/build_maps_ai.py   # 맵 배경 재생성(혼합안: 길·부지는 절차 생성, 바닥·나무·건물·천막·바위·밭은 scripts/map_art/ AI 원본). build_maps.py = 전부 절차 생성(이전 방식)
+python3 scripts/build_maps_v2.py   # 맵 배경 재생성(현행 v2: 곡선 길·입체 석축 부지·숲 테두리·깊이 정렬, build_maps_ai.py 위에 덧그림)
+# build_maps_ai.py = 이전 혼합안(scripts/map_art/ AI 원본 사용), build_maps.py = 전부 절차 생성
 ```
 
 구조: `src/scenes/PrepScene.ts`(출진 준비), `src/scenes/CodexScene.ts`(도감), `src/game/stratagems.ts`(계책), `src/game/boss.ts`(장각 스킬), `src/game/report.ts`(적정 보고), `src/game/scout.ts`(척후 깃발), `src/game/save.ts`(저장), `src/scenes/GameScene.ts`(전투 루프·UI·영웅 카드), `src/game/hero.ts`(영웅·스킬·결속·원군·의용병), `src/game/entities.ts`(적·타워·병사·투사체), `src/game/telemetry.ts`(실측 기록), `src/data.ts`(JSON 로드).
