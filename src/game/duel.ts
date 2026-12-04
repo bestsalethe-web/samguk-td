@@ -6,6 +6,7 @@ import { FONT } from './entities';
 import type { Hero } from './hero';
 import { DuelOutcome, DuelParams, duelParams, judgeTap, outcomeOf } from './duelRules';
 import { LeaderIntro, reportBody } from './report';
+import { DuelScreen } from './duelScreen';
 
 /** 목적격 조사(을/를) */
 function objJosa(word: string): string {
@@ -42,12 +43,11 @@ export interface DuelCtx {
 
 const W = 1280;
 const H = 720;
-const CX = 640;
-const CY = 420;
-const TARGET_R = 44;
-const RING_R0 = 230;
-const JUDGE_TXT = ['미스', '굿', '퍼펙트!'];
-const JUDGE_CSS = ['#9a9a9a', '#9fe0ff', '#ffe066'];
+const INTRO_MS = 900; // 등장 연출(장막·인물 입장·VS)
+const READY_MS = 650; // 합 시작 문구 → 링 수축 시작
+const JUDGED_MS = 850;
+const AUTO_CLASH_MS = 650;
+const FINAL_MS = 2600;
 
 type Phase = 'pick' | 'ready' | 'ring' | 'judged' | 'final' | 'auto';
 
@@ -65,10 +65,9 @@ interface Session {
   pickLeft: number; // ms
   outcome: DuelOutcome | null;
   ui: Phaser.GameObjects.Container;
-  dyn: Phaser.GameObjects.Container | null;
-  ring: Phaser.GameObjects.Arc | null;
-  roundText: Phaser.GameObjects.Text | null;
-  scoreText: Phaser.GameObjects.Text | null;
+  screen: DuelScreen | null;
+  autoWin: boolean | null;
+  autoClashes: number;
   timerText: Phaser.GameObjects.Text | null;
 }
 
@@ -229,20 +228,20 @@ export class DuelSystem {
       pickLeft: intro ? Infinity : this.r.pickSecs * 1000,
       outcome: null,
       ui,
-      dyn: null,
-      ring: null,
-      roundText: null,
-      scoreText: null,
+      screen: null,
+      autoWin: null,
+      autoClashes: 0,
       timerText: timer,
     };
   }
 
   private close() {
-    this.s?.ui.destroy();
+    if (this.s?.screen) this.s.screen.destroy();
+    else this.s?.ui.destroy();
     this.s = null;
   }
 
-  // ───────── 결투 화면 ─────────
+  // ───────── 결투 화면(연출은 duelScreen.ts) ─────────
   private begin(h: Hero, auto: boolean) {
     const s = this.s;
     if (!s) return;
@@ -250,67 +249,17 @@ export class DuelSystem {
     this.dropOffer(s.offer);
     this.left--;
     s.ui.destroy();
-    const sc = this.ctx.scene;
     const p = duelParams(h.def.might, e.def.power ?? 0, this.r);
-    const ui = sc.add.container(0, 0).setDepth(200);
-    const dim = sc.add.rectangle(W / 2, H / 2, W, H, 0x050505, 0.82).setInteractive();
-    dim.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      ev.stopPropagation();
-      this.tap();
-    });
-    ui.add(dim);
-    ui.add(sc.add.text(W / 2, 92, '一騎討  일기토', { fontFamily: FONT, fontSize: '46px', color: '#ffe066', fontStyle: 'bold', stroke: '#5a1010', strokeThickness: 8 }).setOrigin(0.5));
-    const heroColor = typeof h.def.color === 'number' ? h.def.color : parseInt(String(h.def.color).replace('#', ''), 16);
-    const side = (x: number, name: string, might: number, color: number, sub: string) => {
-      ui.add(sc.add.rectangle(x, 250, 260, 120, color, 0.9).setStrokeStyle(4, 0xffe066));
-      ui.add(sc.add.text(x, 232, name, { fontFamily: FONT, fontSize: '32px', color: '#ffffff', fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0.5));
-      ui.add(sc.add.text(x, 276, `무력 ${might} · ${sub}`, { fontFamily: FONT, fontSize: '17px', color: '#fff4d0' }).setOrigin(0.5));
-    };
-    side(250, h.name, h.def.might, heroColor, h.def.title);
-    side(W - 250, e.def.name, e.def.power ?? 0, 0x8a1f1a, '적장');
-    ui.add(sc.add.text(W / 2, 250, 'VS', { fontFamily: FONT, fontSize: '40px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5));
-    ui.add(
-      sc.add
-        .text(W / 2, 162, auto ? `자동 결투 · 승률 ${Math.round(p.autoWin * 100)}%` : `링이 금색 원과 겹칠 때 클릭 / 스페이스 · 퍼펙트 2점 · 굿 1점 · ${p.rounds}합 목표 ${p.target}점(만점 대승)`, {
-          fontFamily: FONT,
-          fontSize: '16px',
-          color: '#cfc9b8',
-        })
-        .setOrigin(0.5),
-    );
-    const roundText = sc.add.text(W / 2, H - 80, '', { fontFamily: FONT, fontSize: '22px', color: '#f2efe6', fontStyle: 'bold' }).setOrigin(0.5);
-    const scoreText = sc.add.text(W / 2, H - 46, '', { fontFamily: FONT, fontSize: '18px', color: '#ffe066' }).setOrigin(0.5);
-    ui.add([roundText, scoreText]);
-    let ring: Phaser.GameObjects.Arc | null = null;
-    if (!auto) {
-      ui.add(sc.add.circle(CX, CY, TARGET_R, 0xffe066, 0.18).setStrokeStyle(6, 0xffe066));
-      ui.add(sc.add.circle(CX, CY, 6, 0xffe066));
-      ring = sc.add.circle(CX, CY, RING_R0).setStrokeStyle(7, 0xffffff).setVisible(false);
-      ui.add(ring);
-    }
+    const screen = new DuelScreen(this.ctx.scene, h, e, p, auto, () => this.tap());
+    s.screen = screen;
+    s.ui = screen.ui;
     s.hero = h;
     s.params = p;
     s.auto = auto;
-    s.ui = ui;
-    s.ring = ring;
-    s.roundText = roundText;
-    s.scoreText = scoreText;
     s.phase = auto ? 'auto' : 'ready';
-    s.phaseT = 0;
+    s.phaseT = -INTRO_MS; // 등장 연출 시간만큼 첫 합을 늦춤
     s.round = 0;
-    this.refreshTexts();
-  }
-
-  private refreshTexts() {
-    const s = this.s;
-    if (!s || !s.params) return;
-    if (s.auto) {
-      s.roundText?.setText('');
-      s.scoreText?.setText('');
-      return;
-    }
-    s.roundText?.setText(`${Math.min(s.round + 1, s.params.rounds)}합 / ${s.params.rounds}합`);
-    s.scoreText?.setText(`득점 ${s.score} / 목표 ${s.params.target} (만점 ${s.params.rounds * 2})   ${s.judges.map((j) => ['×', '○', '◎'][j]).join(' ')}`);
+    if (!auto) this.ctx.scene.time.delayedCall(INTRO_MS, () => this.s === s && screen.announceRound(0));
   }
 
   /** 클릭·스페이스 입력 */
@@ -329,32 +278,7 @@ export class DuelSystem {
     s.score += j;
     s.phase = 'judged';
     s.phaseT = 0;
-    this.refreshTexts();
-    const sc = this.ctx.scene;
-    const timing = errMs == null ? '' : errMs < 0 ? ` (빠름 ${Math.round(-errMs)}ms)` : ` (늦음 ${Math.round(errMs)}ms)`;
-    const t = sc.add
-      .text(CX, CY - 4, `${JUDGE_TXT[j]}${j ? ` +${j}` : ''}`, { fontFamily: FONT, fontSize: j === 2 ? '54px' : '42px', color: JUDGE_CSS[j], fontStyle: 'bold', stroke: '#000', strokeThickness: 8 })
-      .setOrigin(0.5)
-      .setScale(1.6);
-    const sub = sc.add.text(CX, CY + 44, timing, { fontFamily: FONT, fontSize: '15px', color: '#cfc9b8' }).setOrigin(0.5);
-    s.ui.add([t, sub]);
-    sc.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.Out' });
-    sc.tweens.add({ targets: [t, sub], alpha: 0, delay: 520, duration: 200, onComplete: () => (t.destroy(), sub.destroy()) });
-    s.ring?.setVisible(false);
-    if (j > 0) this.clash(j === 2);
-  }
-
-  /** 칼 부딪힘 섬광 */
-  private clash(strong: boolean) {
-    const s = this.s!;
-    const sc = this.ctx.scene;
-    for (let k = 0; k < (strong ? 12 : 7); k++) {
-      const a = (Math.PI * 2 * k) / (strong ? 12 : 7);
-      const sp = sc.add.rectangle(CX, CY, strong ? 26 : 18, 4, 0xfff0b0).setRotation(a);
-      s.ui.add(sp);
-      sc.tweens.add({ targets: sp, x: CX + Math.cos(a) * 120, y: CY + Math.sin(a) * 120, alpha: 0, duration: 320, onComplete: () => sp.destroy() });
-    }
-    sc.cameras.main.shake(strong ? 200 : 120, strong ? 0.01 : 0.005);
+    s.screen?.judged(s.round, j, errMs, s.score);
   }
 
   /** 실제 시간 진행(본 전투 일시정지와 무관) */
@@ -375,44 +299,47 @@ export class DuelSystem {
     const p = s.params!;
     switch (s.phase) {
       case 'ready':
-        if (s.phaseT >= 700) {
+        if (s.phaseT >= READY_MS) {
           s.phase = 'ring';
           s.phaseT = 0;
           s.ringStart = performance.now();
-          s.ring?.setVisible(true);
+          s.screen?.setRing(0, false);
         }
         break;
       case 'ring': {
         const T = p.ringSecs[s.round] * 1000;
         const el = performance.now() - s.ringStart;
-        const k = el / T;
-        const rr = Math.max(0, RING_R0 - (RING_R0 - TARGET_R) * k);
-        s.ring?.setRadius(rr);
         const err = el - T;
-        const near = Math.abs(err) <= p.goodMs / 2;
-        s.ring?.setStrokeStyle(7, near ? 0xffe066 : 0xffffff);
+        s.screen?.setRing(el / T, Math.abs(err) <= p.goodMs / 2);
         if (err > p.goodMs / 2) this.judge(null); // 입력 없음 = 미스
         break;
       }
       case 'judged':
-        if (s.phaseT >= 750) {
+        if (s.phaseT >= JUDGED_MS) {
           s.round++;
           if (s.round >= p.rounds) this.finish(outcomeOf(s.score, p));
           else {
             s.phase = 'ready';
             s.phaseT = 0;
-            this.refreshTexts();
+            s.screen?.announceRound(s.round);
           }
         }
         break;
       case 'auto':
-        if (s.phaseT >= 1300 && !s.outcome) {
-          this.clash(true);
-          this.finish(Math.random() < p.autoWin ? 'win' : 'lose');
+        // 3합 빠른 교전 후 판정(결과는 마지막 합 전에 미리 뽑아 연출에 반영)
+        if (s.phaseT >= 0) {
+          if (s.outcome == null && s.autoWin == null) s.autoWin = Math.random() < p.autoWin;
+          const k = Math.floor(s.phaseT / AUTO_CLASH_MS);
+          while (s.autoClashes <= Math.min(k, 2)) {
+            const last = s.autoClashes === 2;
+            s.screen?.autoClash(s.autoClashes, last ? s.autoWin! : s.autoClashes === 0 ? s.autoWin! : !s.autoWin);
+            s.autoClashes++;
+          }
+          if (s.phaseT >= AUTO_CLASH_MS * 3 && !s.outcome) this.finish(s.autoWin ? 'win' : 'lose');
         }
         break;
       case 'final':
-        if (s.phaseT >= 1900) {
+        if (s.phaseT >= FINAL_MS) {
           const res: DuelResult = { enemy: s.offer.enemy, hero: s.hero!, outcome: s.outcome!, auto: s.auto, score: s.auto ? null : s.score, params: p, judges: s.judges };
           this.close();
           this.results.push(res);
@@ -427,18 +354,9 @@ export class DuelSystem {
     s.outcome = o;
     s.phase = 'final';
     s.phaseT = 0;
-    s.ring?.setVisible(false);
-    const sc = this.ctx.scene;
     const e = s.offer.enemy;
-    const msg = o === 'perfect' ? `대승! ${s.hero!.name}, ${e.def.name}${objJosa(e.def.name)} 베다` : o === 'win' ? `승리! ${e.def.name} 격파` : `패배… ${s.hero!.name} 후퇴`;
-    const color = o === 'lose' ? '#ff7a6a' : '#ffe066';
-    const t = sc.add
-      .text(CX, CY, msg, { fontFamily: FONT, fontSize: o === 'perfect' ? '58px' : '50px', color, fontStyle: 'bold', stroke: '#000', strokeThickness: 10 })
-      .setOrigin(0.5)
-      .setScale(2);
-    s.ui.add(t);
-    sc.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Back.Out' });
-    if (o !== 'lose') sc.cameras.main.flash(220, 255, 230, 150);
+    const msg = o === 'perfect' ? `${s.hero!.name}, ${e.def.name}${objJosa(e.def.name)} 단칼에 베다` : o === 'win' ? `${s.hero!.name}, 적장 ${e.def.name} 격파` : `${s.hero!.name} 후퇴… 적장 ${e.def.name}의 기세가 오른다`;
+    s.screen?.finish(o, msg);
   }
 
   /** 자동 실측용: 화면 없이 즉시 판정. mode auto | manual:시그마:편향(ms) */
