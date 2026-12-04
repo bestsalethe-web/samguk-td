@@ -34,6 +34,8 @@ export interface DamageSource {
 
 // ───────────────────────── 적 ─────────────────────────
 export class Enemy {
+  /** 적장·보스 이름표(일기토 배지가 옆에 붙음) */
+  nameTag: Phaser.GameObjects.Text | null = null;
   readonly uid = uidSeq++;
   readonly key: string;
   readonly def: EnemyDef;
@@ -167,6 +169,7 @@ export class Enemy {
         .text(0, top - 14, `${leader ? tl('적장') : tl('대현량사')} ${def.name}`, { fontFamily: FONT, fontSize: '12px', color: boss ? '#fff4d0' : '#e8c872', fontStyle: 'bold', backgroundColor: boss ? '#8a1f1ae8' : '#1b1713e8', padding: { x: 6, y: 2 } })
         .setOrigin(0.5);
       parts.push(tag);
+      this.nameTag = tag;
     }
     // 도주 표시(흰 깃발)
     this.flag = scene.add.container(this.sprite ? 14 : 0, this.sprite ? top + 2 : -r - 16, [

@@ -53,6 +53,12 @@ export interface DuelCtx {
 
 const W = 1280;
 const H = 720;
+/** 일기토 배지 위치: 적장 이름표 왼쪽 끝(이름표가 없으면 머리 위) */
+function badgePos(e: Enemy): { x: number; y: number } {
+  const t = e.nameTag;
+  if (!t) return { x: e.pos.x, y: Math.max(e.pos.y - 52, 16) };
+  return { x: e.pos.x + t.x - t.width / 2 - 12, y: Math.max(e.pos.y + t.y, 16) };
+}
 const INTRO_MS = 900; // 등장 연출(장막·인물 입장·VS)
 const READY_MS = 650; // 합 시작 문구 → 링 수축 시작
 const JUDGED_MS = 850;
@@ -121,11 +127,12 @@ export class DuelSystem {
   offer(e: Enemy) {
     if (!this.canOffer(e)) return;
     const sc = this.ctx.scene;
-    const bg = sc.add.rectangle(0, 0, 112, 34, 0x6a231c).setStrokeStyle(2, C.goldHi);
-    const pole = sc.add.rectangle(-58, 14, 4, 54, C.paper);
-    const t = fitText(sc.add.text(0, -2, tl('⚔ 일기토 대기'), { fontFamily: FONT, fontSize: '15px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5), 106);
-    const flag = sc.add.container(Phaser.Math.Clamp(e.pos.x, 70, W - 260), Math.max(e.pos.y - 62, 70), [pole, bg, t]).setDepth(70).setSize(112, 34);
-    sc.tweens.add({ targets: flag, scale: { from: 1, to: 1.12 }, duration: 380, yoyo: true, repeat: -1 });
+    // 작은 「⚔」 인장 배지(적장 머리 위). 큰 깃발이 주변 적을 가리던 문제 → 18px 마름모를 이름표 옆에 + 반투명, 크기 맥동 대신 밝기 맥동
+    const glow = sc.add.rectangle(0, 0, 26, 26, C.goldHi, 0.35).setAngle(45);
+    const bg = sc.add.rectangle(0, 0, 18, 18, 0x6a231c, 0.92).setStrokeStyle(1.5, C.goldHi).setAngle(45);
+    const t = sc.add.text(0, 0, '⚔', { fontFamily: FONT, fontSize: '11px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5);
+    const flag = sc.add.container(badgePos(e).x, badgePos(e).y, [glow, bg, t]).setDepth(22).setSize(26, 26).setAlpha(0.85);
+    sc.tweens.add({ targets: glow, alpha: { from: 0.12, to: 0.5 }, duration: 520, yoyo: true, repeat: -1 });
     const off: DuelOffer = { enemy: e, armed: false, label: t, flag, near: null };
     this.offers.push(off);
     this.ctx.toast(tl('적장 {0}(무력 {1}) 등장 · 영웅 공격 범위에 들어오면 일기토 신청 창이 뜹니다', [e.def.name, e.def.power]), 4);
@@ -156,7 +163,8 @@ export class DuelSystem {
         if (near) {
           o.armed = true;
           o.near = near;
-          o.label.setText(tl('⚔ 일기토!'));
+          (o.flag.list[1] as Phaser.GameObjects.Rectangle).setFillStyle(C.verm, 1);
+          o.flag.setAlpha(1);
         }
       }
       // 발동했지만 다른 창이 떠 있으면 닫힐 때까지 대기
@@ -164,7 +172,10 @@ export class DuelSystem {
         o.near = this.heroInRange(e) ?? o.near;
         this.open(o);
       }
-      o.flag.setPosition(Phaser.Math.Clamp(e.pos.x, 70, W - 260), Math.max(e.pos.y - 62, 70));
+      {
+        const p = badgePos(e);
+        o.flag.setPosition(p.x, p.y);
+      }
     }
   }
 
