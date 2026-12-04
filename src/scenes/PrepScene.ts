@@ -451,19 +451,21 @@ export class PrepScene extends Phaser.Scene {
     });
     // 스킬
     const sk = hd.skills.filter((k) => k.active);
-    this.T(x + 16, y + 208, '스킬', 12, CSS.gold, true);
-    this.T(x + 56, y + 208, sk.map((k) => k.name).join('  ·  ') || '-', 13, CSS.paper, true, w - 72);
+    this.T(x + 16, y + 204, '스킬', 12, CSS.gold, true);
+    this.T(x + 56, y + 204, sk.map((k) => k.name).join('  ·  ') || '-', 13, CSS.paper, true, w - 72);
     // 장비: 무기 단련 / 갑옷
     const wpn = gd.gear.weapons[id];
     const fl = sv.forge[id] ?? 0;
     const cost = forgeCost(gd, id);
-    const ry = y + 236;
-    this.R(x + 16, ry, w - 32, 46, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
-    const wIc = this.I(x + 40, ry + 23, `weapon_${id}`, 40, { dim: !unlocked, active: fl > 0 }) ? 46 : 0;
-    this.T(x + 26 + wIc, ry + 6, `무기 「${wpn?.name ?? '-'}」  단련 ${fl}/${wpn?.levels.length ?? 0}`, 13, CSS.gold, true);
-    this.T(x + 26 + wIc, ry + 25, !unlocked ? `${gd.gear.unlockAfter} 클리어 시 해금` : fl > 0 ? `✔ ${wpn!.levels[fl - 1].desc}` : wpn ? `다음: ${wpn.levels[0].desc}` : '', 11, fl > 0 ? CSS.jade : CSS.dim, false, 250 - wIc);
+    // 장비 3줄(무기·갑옷·보물), 줄 높이 RH
+    const RH = 36;
+    const ry = y + 224;
+    this.R(x + 16, ry, w - 32, RH, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
+    const wIc = this.I(x + 37, ry + RH / 2, `weapon_${id}`, 32, { dim: !unlocked, active: fl > 0 }) ? 40 : 0;
+    this.T(x + 26 + wIc, ry + 2, `무기 「${wpn?.name ?? '-'}」  단련 ${fl}/${wpn?.levels.length ?? 0}`, 13, CSS.gold, true);
+    this.T(x + 26 + wIc, ry + 19, !unlocked ? `${gd.gear.unlockAfter} 클리어 시 해금` : fl > 0 ? `✔ ${wpn!.levels[fl - 1].desc}` : wpn ? `다음: ${wpn.levels[0].desc}` : '', 11, fl > 0 ? CSS.jade : CSS.dim, false, 250 - wIc);
     const canForge = unlocked && cost != null && sv.armament >= cost;
-    this.B(x + w - 16 - 104, ry + 8, 96, 30, !unlocked ? '잠김' : cost == null ? '최대' : `단련 · ${cost}`, () => this.doForge(id), { tone: 'gold', size: 12, on: canForge });
+    this.B(x + w - 16 - 104, ry + 5, 96, 26, !unlocked ? '잠김' : cost == null ? '최대' : `단련 · ${cost}`, () => this.doForge(id), { tone: 'gold', size: 12, on: canForge });
     const aKeys = Object.keys(gd.gear.armors);
     const a0 = aKeys[0];
     const ad = gd.gear.armors[a0];
@@ -472,13 +474,28 @@ export class PrepScene extends Phaser.Scene {
     const wearing = this.lo.armor[id] === a0;
     const picked = this.lo.heroes.includes(id);
     const canWear = unlocked && !!st.gear && picked && (wearing || usedBy.length < owned);
-    const ay = ry + 52;
-    this.R(x + 16, ay, w - 32, 46, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
-    const aIc = this.I(x + 40, ay + 23, `armor_${a0}`, 40, { dim: !unlocked || owned === 0, active: wearing }) ? 46 : 0;
-    this.T(x + 26 + aIc, ay + 6, `갑옷 「${ad.name}」  보유 ${owned}`, 13, CSS.gold, true);
+    const ay = ry + RH + 3;
+    this.R(x + 16, ay, w - 32, RH, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
+    const aIc = this.I(x + 37, ay + RH / 2, `armor_${a0}`, 32, { dim: !unlocked || owned === 0, active: wearing }) ? 40 : 0;
+    this.T(x + 26 + aIc, ay + 2, `갑옷 「${ad.name}」  보유 ${owned}`, 13, CSS.gold, true);
     const aNote = !unlocked ? `${gd.gear.unlockAfter} 클리어 시 해금` : !st.gear ? '장비 효과는 1-3에서만 적용' : !picked ? '출전 장수만 장착' : owned === 0 ? `보유 없음 · ${ad.desc}` : !wearing && usedBy.length >= owned ? `${gd.heroes[usedBy[0]]?.name ?? ''} 착용 중 · ${ad.desc}` : ad.desc;
-    this.T(x + 26 + aIc, ay + 25, aNote, 11, wearing ? CSS.jade : CSS.dim, false, 250 - aIc);
-    this.B(x + w - 16 - 104, ay + 8, 96, 30, wearing ? '해제' : '장착', () => this.toggleArmor(id, a0), { tone: wearing ? 'jade' : 'ink', size: 12, on: canWear });
+    this.T(x + 26 + aIc, ay + 19, aNote, 11, wearing ? CSS.jade : CSS.dim, false, 250 - aIc);
+    this.B(x + w - 16 - 104, ay + 5, 96, 26, wearing ? '해제' : '장착', () => this.toggleArmor(id, a0), { tone: wearing ? 'jade' : 'ink', size: 12, on: canWear });
+    // 보물: 일기토 전리품 중 보물 부위(전리품 창에서 장착)
+    const ty = ay + RH + 3;
+    const tr = heroLoot(gd, id).treasure;
+    const trDef = Object.entries(gd.loot.items).find(([, it]) => it.slot === 'treasure');
+    const trHave = !!trDef && !!sv.loot?.[trDef[0]];
+    this.R(x + 16, ty, w - 32, RH, 0x14110d, 0.85).setStrokeStyle(1, 0x4a4032);
+    const tIc = this.I(x + 37, ty + RH / 2, tr ? tr.id : trDef?.[0] ?? 'zhang_bao_treasure', 32, { dim: !tr, active: !!tr }) ? 40 : 0;
+    this.T(x + 26 + tIc, ty + 2, tr ? `보물 「${tr.item.name}」` : '보물  비어 있음', 13, CSS.gold, true);
+    const leaderName = trDef ? gd.enemies[trDef[1].leader]?.name ?? '' : '';
+    const tNote = tr ? `✔ ${tr.item.desc}` : trHave ? `「${trDef![1].name}」 보유 · 전리품 창에서 장착` : `적장 ${leaderName} 일기토 승리 시 획득`;
+    this.T(x + 26 + tIc, ty + 19, tNote, 11, tr ? CSS.jade : CSS.dim, false, 250 - tIc);
+    this.B(x + w - 16 - 104, ty + 5, 96, 26, '전리품', () => {
+      const aId = this.lo.armor[id];
+      openLoot(this, gd, id, { armorTaken: aId ? gd.gear.armors[aId]?.name ?? null : null, onChange: () => this.render() });
+    }, { tone: tr ? 'gold' : 'ink', size: 12, on: lootN > 0 });
     // 출전 버튼
     const ld = leadDeploy(gd, st);
     const label: Record<typeof state, string> = {
@@ -491,7 +508,7 @@ export class PrepScene extends Phaser.Scene {
       out: ld && ld.d.count === 1 ? '이 전투는 주전 단독 출전' : '이 스테이지 미출전',
     };
     const on = state === 'picked' || state === 'pickable' || (!!ld && (state === 'reinf' || state === 'late'));
-    this.B(x + 16, y + h - 52, w - 32, 40, label[state], () => this.toggleHero(id), { tone: state === 'picked' ? 'ink' : 'verm', size: 16, on });
+    this.B(x + 16, y + h - 40, w - 32, 32, label[state], () => this.toggleHero(id), { tone: state === 'picked' ? 'ink' : 'verm', size: 16, on });
   }
 
   private sideTabs(x: number, y: number, w: number, h: number, sv: ReturnType<typeof loadSave>) {
