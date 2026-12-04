@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { GameData, Loadout, Pt, StageDef, TowerDef } from '../types';
 import { PathLine, dist, rand } from '../game/path';
-import { Blocker, DamageSource, Enemy, FONT, Projectile, Shell, Soldier, Tower } from '../game/entities';
+import { Blocker, DamageSource, Enemy, FONT, Projectile, Shell, Soldier, Tower, UNIT_META } from '../game/entities';
 import { Telemetry } from '../game/telemetry';
 import { Hero, HeroSystem } from '../game/hero';
 import { MoraleSystem, gradeOf } from '../game/morale';
@@ -142,9 +142,30 @@ export class GameScene extends Phaser.Scene {
     for (const [id, meta] of Object.entries(this.gd.sprites)) {
       if (meta.url && !this.textures.exists(`hero_${id}`)) this.load.spritesheet(`hero_${id}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
     }
+    // 적·적장·보스·병영 병사 동작 시트, 타워 건물 이미지
+    for (const meta of Object.values(this.gd.unitSprites)) {
+      if (meta.url && !this.textures.exists(`unit_${meta.key}`)) this.load.spritesheet(`unit_${meta.key}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
+    }
+    for (const [k, url] of Object.entries(this.gd.towerImages)) {
+      if (!this.textures.exists(`tower_${k}`)) this.load.image(`tower_${k}`, url);
+    }
+  }
+
+  /** 적·병사 애니메이션 등록(시트가 있을 때만) */
+  private setupUnitAnims() {
+    Object.assign(UNIT_META, this.gd.unitSprites);
+    for (const meta of Object.values(this.gd.unitSprites)) {
+      const tex = `unit_${meta.key}`;
+      if (!this.textures.exists(tex)) continue;
+      for (const a of meta.anims) {
+        const key = `${tex}_${a.key.split('_').pop()}`;
+        if (!this.anims.exists(key)) this.anims.create({ key, frames: this.anims.generateFrameNumbers(tex, { frames: a.frames }), frameRate: a.frameRate, repeat: a.repeat });
+      }
+    }
   }
 
   create() {
+    this.setupUnitAnims();
     this.drawMap();
     this.buildHud();
     this.setupHeroes();
@@ -831,7 +852,7 @@ export class GameScene extends Phaser.Scene {
     }
     const path = this.paths[Math.min(pathIdx, this.paths.length - 1)];
     const hpMult = def.kind === '일반' ? (1 + this.gd.rules.hpGrowthPerWave * this.waveIdx) * (this.stage.enemyHpMult ?? 1) : 1;
-    const e = new Enemy(this, key, def, path, this.waveIdx, hpMult, this.now);
+    const e = new Enemy(this, key, def, path, this.waveIdx, hpMult, this.now, def.sprite ? this.gd.unitSprites[def.sprite] : undefined);
     this.enemies.push(e);
     this.tele.type(key, def.name).spawned++;
     this.tele.waves[this.waveIdx].spawned++;
@@ -971,10 +992,12 @@ export class GameScene extends Phaser.Scene {
       if (contact.length > 0) {
         // 저지당함: 정지 후 근접전
         e.blockedTime += dt;
+        e.setMoving(false);
         e.meleeCd -= dt;
         if (e.meleeCd <= 0) {
           e.meleeCd = e.def.meleeInterval;
           const b = contact[0];
+          e.playAttack(b.pos.x);
           b.takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * e.atkMult * (b.isHero ? 1 : e.def.vsSoldierMult ?? 1));
         }
         if (e.def.breakBlockAfter && e.blockedTime >= e.def.breakBlockAfter) {
@@ -983,6 +1006,7 @@ export class GameScene extends Phaser.Scene {
           e.releaseBlockers();
         }
       } else {
+        e.setMoving(true);
         e.d += e.moveSpeed * dt;
         e.pos = e.path.pointAt(e.d);
         // 투석병: 이동하며 사거리 내 병사 공격
@@ -992,6 +1016,7 @@ export class GameScene extends Phaser.Scene {
             const s = this.nearestBlocker(e.pos, e.def.ranged.range);
             if (s) {
               e.rangedCd = e.def.meleeInterval;
+              e.playAttack(s.pos.x);
               s.takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * e.atkMult);
             }
           }
@@ -1172,6 +1197,7 @@ export class GameScene extends Phaser.Scene {
         s.atkCd -= dt;
         if (s.atkCd <= 0 && t.stunT <= 0) {
           s.atkCd = t.interval;
+          s.playAttack(s.target.pos.x);
           let dmg = t.rollDamage() * this.dmgMult * (1 - s.target.def.armor);
           if (s.target.def.cavalry && t.def.cavalryBonus) dmg *= 1 + t.def.cavalryBonus;
           this.dealDamage(t, s.target, dmg);

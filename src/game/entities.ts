@@ -1,5 +1,12 @@
 import Phaser from 'phaser';
-import type { EnemyDef, MasteryLevel, Pt, TowerDef, TowerFamily } from '../types';
+import type { EnemyDef, MasteryLevel, Pt, SpriteMeta, TowerDef, TowerFamily } from '../types';
+
+/** 스프라이트 발 위치: 길 중심선에서 아래로(px). 30° 부감에서 길 폭 안에 발이 오도록 */
+const FOOT = 8;
+/** 병영 병사 스프라이트 메타(경로 → 메타). GameScene이 로드 후 채움 */
+export const UNIT_META: Record<string, SpriteMeta> = {};
+/** 타워 기단 바닥: 부지 중심에서 아래로(px). 부지 사각형(44px) 하단 근처 */
+const TOWER_FOOT = 18;
 import { PathLine, dist, rand } from './path';
 import type { TowerLog, UnitLog } from './telemetry';
 
@@ -69,13 +76,17 @@ export class Enemy {
   duelKilled = false;
   log: UnitLog | null = null;
   gfx: Phaser.GameObjects.Container;
-  private body: Phaser.GameObjects.Shape;
-  private aura: Phaser.GameObjects.Arc | null = null;
+  private body: Phaser.GameObjects.Shape | Phaser.GameObjects.Sprite;
+  /** 동작 스프라이트(없으면 null → 임시 도형) */
+  sprite: Phaser.GameObjects.Sprite | null = null;
+  faceLeft = false;
+  private lastX = 0;
+  private aura: Phaser.GameObjects.Arc | Phaser.GameObjects.Ellipse | null = null;
   private flag: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Rectangle;
   private barW: number;
 
-  constructor(scene: Phaser.Scene, key: string, def: EnemyDef, path: PathLine, wave: number, hpMult: number, now: number) {
+  constructor(scene: Phaser.Scene, key: string, def: EnemyDef, path: PathLine, wave: number, hpMult: number, now: number, meta?: SpriteMeta) {
     this.key = key;
     this.def = def;
     this.path = path;
@@ -87,45 +98,73 @@ export class Enemy {
 
     const boss = def.kind === '보스';
     const leader = def.kind === '적장';
-    const r = boss ? 22 : leader ? 18 : def.hp >= 150 ? 12 : 9;
+    let r = boss ? 22 : leader ? 18 : def.hp >= 150 ? 12 : 9;
     const color = boss ? 0x7a1f1f : leader ? 0xc0392b : ENEMY_COLORS[key] ?? 0xc9b458;
     const parts: Phaser.GameObjects.GameObject[] = [];
-    if (leader) {
-      // 적장: 금색 고리 + 육각 몸체 + 이름 깃발(일반 적과 한눈에 구분)
-      this.aura = scene.add.circle(0, 0, r + 10, 0xf2d27a, 0.18).setStrokeStyle(3, 0xf2d27a, 0.9);
-      parts.push(this.aura);
-      scene.tweens.add({ targets: this.aura, scale: { from: 0.9, to: 1.25 }, alpha: { from: 1, to: 0.35 }, duration: 800, yoyo: true, repeat: -1 });
-    }
-    if (def.flying) {
-      parts.push(scene.add.ellipse(0, r + 10, r * 1.8, r * 0.7, 0x000000, 0.3));
-      this.body = scene.add.polygon(0, 0, [0, -r - 3, r, 0, 0, r + 3, -r, 0], color, 0.85).setStrokeStyle(2, 0xffffff, 0.9);
-      scene.tweens.add({ targets: this.body, y: { from: -3, to: 3 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    } else if (leader) {
-      const pts: number[] = [];
-      for (let k = 0; k < 6; k++) pts.push(Math.cos((Math.PI / 3) * k) * r, Math.sin((Math.PI / 3) * k) * r);
-      this.body = scene.add.polygon(0, 0, pts, color).setStrokeStyle(3, 0xf2d27a);
-    } else if (def.cavalry) {
-      this.body = scene.add.triangle(0, 0, -r, r, r, r, 0, -r, color).setStrokeStyle(2, 0x222222);
-    } else if (def.archerReduction) {
-      this.body = scene.add.rectangle(0, 0, r * 2, r * 2, color).setStrokeStyle(3, 0x4a3a20); // 목패병: 방패(사각)
+    const tex = meta ? `unit_${meta.key}` : '';
+    let top: number; // HP 바 높이
+    if (meta && scene.textures.exists(tex)) {
+      // 동작 스프라이트(걷기·공격): 발 기준점을 길 중심 +FOOT px에 맞춤, 그림자는 엔진 공통 타원
+      const scale = meta.displayScale ?? 0.4;
+      const h = (meta.displayHeightPx ?? 52);
+      const air = def.flying ? 18 : 0;
+      r = Math.max(10, Math.round(h * 0.28));
+      if (leader || boss) {
+        // 적장·보스: 발밑 금색(보스는 붉은) 고리 + 맥동(일반 적과 한눈에 구분)
+        this.aura = scene.add.ellipse(0, FOOT, r * 3.2, r * 1.25, leader ? 0xf2d27a : 0xb23a2e, 0.16).setStrokeStyle(3, leader ? 0xf2d27a : 0xe0b53a, 0.9);
+        parts.push(this.aura);
+        scene.tweens.add({ targets: this.aura, scale: { from: 0.9, to: 1.15 }, alpha: { from: 1, to: 0.45 }, duration: 800, yoyo: true, repeat: -1 });
+      }
+      parts.push(scene.add.ellipse(0, FOOT, r * 2.4, r * 0.85, 0x000000, def.flying ? 0.18 : 0.3));
+      const spr = scene.add.sprite(0, FOOT - air, tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(scale);
+      if (scene.anims.exists(`${tex}_walk`)) spr.play({ key: `${tex}_walk`, startFrame: Math.floor(Math.random() * 4) });
+      if (def.flying) scene.tweens.add({ targets: spr, y: { from: FOOT - air - 3, to: FOOT - air + 3 }, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      this.faceLeft = !!meta.faceLeft;
+      this.sprite = spr;
+      this.body = spr;
+      parts.push(spr);
+      top = FOOT - air - h - 6;
     } else {
-      this.body = scene.add.circle(0, 0, r, color).setStrokeStyle(2, 0x222222);
+      if (leader) {
+        // 적장: 금색 고리 + 육각 몸체 + 이름 깃발(일반 적과 한눈에 구분)
+        this.aura = scene.add.circle(0, 0, r + 10, 0xf2d27a, 0.18).setStrokeStyle(3, 0xf2d27a, 0.9);
+        parts.push(this.aura);
+        scene.tweens.add({ targets: this.aura, scale: { from: 0.9, to: 1.25 }, alpha: { from: 1, to: 0.35 }, duration: 800, yoyo: true, repeat: -1 });
+      }
+      let shape: Phaser.GameObjects.Shape;
+      if (def.flying) {
+        parts.push(scene.add.ellipse(0, r + 10, r * 1.8, r * 0.7, 0x000000, 0.3));
+        shape = scene.add.polygon(0, 0, [0, -r - 3, r, 0, 0, r + 3, -r, 0], color, 0.85).setStrokeStyle(2, 0xffffff, 0.9);
+        scene.tweens.add({ targets: shape, y: { from: -3, to: 3 }, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      } else if (leader) {
+        const pts: number[] = [];
+        for (let k = 0; k < 6; k++) pts.push(Math.cos((Math.PI / 3) * k) * r, Math.sin((Math.PI / 3) * k) * r);
+        shape = scene.add.polygon(0, 0, pts, color).setStrokeStyle(3, 0xf2d27a);
+      } else if (def.cavalry) {
+        shape = scene.add.triangle(0, 0, -r, r, r, r, 0, -r, color).setStrokeStyle(2, 0x222222);
+      } else if (def.archerReduction) {
+        shape = scene.add.rectangle(0, 0, r * 2, r * 2, color).setStrokeStyle(3, 0x4a3a20); // 목패병: 방패(사각)
+      } else {
+        shape = scene.add.circle(0, 0, r, color).setStrokeStyle(2, 0x222222);
+      }
+      this.body = shape;
+      parts.push(shape);
+      if (boss || leader) parts.push(scene.add.text(0, 0, def.name[0], { fontFamily: FONT, fontSize: `${r}px`, color: leader ? '#fff4d0' : '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5));
+      else if (def.speedAura) parts.push(scene.add.text(0, 0, '북', { fontFamily: FONT, fontSize: '13px', color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
+      top = -r - 7;
     }
-    parts.push(this.body);
-    this.barW = r * 2 + 6;
-    const barBg = scene.add.rectangle(0, -r - 7, this.barW, 4, 0x000000, 0.6);
-    this.hpBar = scene.add.rectangle(-this.barW / 2, -r - 7, this.barW, 4, 0x6fdc6f).setOrigin(0, 0.5);
+    this.barW = Math.min(44, r * 2 + 6);
+    const barBg = scene.add.rectangle(0, top, this.barW, 4, 0x000000, 0.6);
+    this.hpBar = scene.add.rectangle(-this.barW / 2, top, this.barW, 4, 0x6fdc6f).setOrigin(0, 0.5);
     parts.push(barBg, this.hpBar);
-    if (boss || leader) parts.push(scene.add.text(0, 0, def.name[0], { fontFamily: FONT, fontSize: `${r}px`, color: leader ? '#fff4d0' : '#1b1b1b', fontStyle: 'bold' }).setOrigin(0.5));
-    else if (def.speedAura) parts.push(scene.add.text(0, 0, '북', { fontFamily: FONT, fontSize: '13px', color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
-    if (leader) {
+    if (leader || (boss && this.sprite)) {
       const tag = scene.add
-        .text(0, -r - 22, `적장 ${def.name}`, { fontFamily: FONT, fontSize: '13px', color: '#fff4d0', fontStyle: 'bold', backgroundColor: '#8a1f1acc', padding: { x: 5, y: 2 } })
+        .text(0, top - 14, `${leader ? '적장' : '대현량사'} ${def.name}`, { fontFamily: FONT, fontSize: '13px', color: '#fff4d0', fontStyle: 'bold', backgroundColor: '#8a1f1acc', padding: { x: 5, y: 2 } })
         .setOrigin(0.5);
       parts.push(tag);
     }
     // 도주 표시(흰 깃발)
-    this.flag = scene.add.container(0, -r - 16, [
+    this.flag = scene.add.container(this.sprite ? 14 : 0, this.sprite ? top + 2 : -r - 16, [
       scene.add.rectangle(0, 4, 2, 16, 0xdddddd),
       scene.add.triangle(8, -1, 0, -5, 0, 5, 12, 0, 0xffffff).setStrokeStyle(1, 0x555555),
     ]);
@@ -196,7 +235,41 @@ export class Enemy {
   }
 
   sync() {
+    if (this.sprite) {
+      const dx = this.pos.x - this.lastX;
+      if (Math.abs(dx) > 0.3) this.sprite.setFlipX((dx < 0) !== this.faceLeft);
+      this.lastX = this.pos.x;
+    }
     this.gfx.setPosition(this.pos.x, this.pos.y);
+  }
+
+  private moving = true;
+
+  /** 공격 동작 1회(근접·투석) 후 이동 중이면 걷기, 저지 중이면 정지 자세 */
+  playAttack(targetX?: number) {
+    const spr = this.sprite;
+    if (!spr) return;
+    const key = `${spr.texture.key}_attack`;
+    if (!spr.scene.anims.exists(key)) return;
+    if (targetX != null && Math.abs(targetX - this.pos.x) > 2) spr.setFlipX((targetX < this.pos.x) !== this.faceLeft);
+    spr.play(key, true);
+    spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      if (!this.alive || !spr.active) return;
+      if (this.moving || this.flying) spr.play(`${spr.texture.key}_walk`, true);
+      else spr.stop().setFrame(0);
+    });
+  }
+
+  /** 이동/정지 전환: 저지당하면 걷기 정지(공격 동작 중엔 유지) */
+  setMoving(on: boolean) {
+    if (on === this.moving) return;
+    this.moving = on;
+    const spr = this.sprite;
+    if (!spr || this.flying) return;
+    const walk = `${spr.texture.key}_walk`;
+    const cur = spr.anims.currentAnim?.key;
+    if (on && !(spr.anims.isPlaying && cur === walk) && !(spr.anims.isPlaying && cur?.endsWith('_attack'))) spr.play(walk, true);
+    if (!on && cur === walk) spr.stop().setFrame(0);
   }
 
   destroy() {
@@ -231,15 +304,32 @@ export class Soldier implements Blocker {
   atkCd = 0;
   gfx: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Rectangle;
+  sprite: Phaser.GameObjects.Sprite | null = null;
+  faceLeft = false;
+  private lastX = 0;
 
   constructor(scene: Phaser.Scene, tower: Tower, post: Pt) {
     this.tower = tower;
     this.post = post;
     this.pos = { ...tower.pos };
-    const body = scene.add.rectangle(0, 0, 12, 12, 0x4a8fd9).setStrokeStyle(2, 0x1b2b44);
-    const barBg = scene.add.rectangle(0, -11, 16, 3, 0x000000, 0.6);
-    this.hpBar = scene.add.rectangle(-8, -11, 16, 3, 0x7fd0ff).setOrigin(0, 0.5);
-    this.gfx = scene.add.container(this.pos.x, this.pos.y, [body, barBg, this.hpBar]).setDepth(19);
+    const meta = tower.def.soldierSprite ? UNIT_META[tower.def.soldierSprite] : undefined;
+    const tex = meta ? `unit_${meta.key}` : '';
+    let top = -11;
+    const parts: Phaser.GameObjects.GameObject[] = [];
+    if (meta && scene.textures.exists(tex)) {
+      const h = meta.displayHeightPx ?? 44;
+      parts.push(scene.add.ellipse(0, FOOT, 20, 7, 0x000000, 0.3));
+      this.faceLeft = !!meta.faceLeft;
+      this.sprite = scene.add.sprite(0, FOOT, tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(meta.displayScale ?? 0.3);
+      parts.push(this.sprite);
+      top = FOOT - h - 4;
+    } else {
+      parts.push(scene.add.rectangle(0, 0, 12, 12, 0x4a8fd9).setStrokeStyle(2, 0x1b2b44));
+    }
+    const barBg = scene.add.rectangle(0, top, 16, 3, 0x000000, 0.6);
+    this.hpBar = scene.add.rectangle(-8, top, 16, 3, 0x7fd0ff).setOrigin(0, 0.5);
+    parts.push(barBg, this.hpBar);
+    this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(19);
     this.applyStats();
     this.hp = this.maxHp;
   }
@@ -275,7 +365,31 @@ export class Soldier implements Blocker {
     this.hpBar.width = 16 * Math.max(0, this.hp / this.maxHp);
   }
 
+  /** 공격 1회 동작 */
+  playAttack(targetX: number) {
+    const spr = this.sprite;
+    if (!spr) return;
+    const key = `${spr.texture.key}_attack`;
+    if (!spr.scene.anims.exists(key)) return;
+    if (Math.abs(targetX - this.pos.x) > 2) spr.setFlipX((targetX < this.pos.x) !== this.faceLeft);
+    spr.play(key, true);
+    spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => spr.active && spr.stop().setFrame(0));
+  }
+
   sync() {
+    const spr = this.sprite;
+    if (spr) {
+      const dx = this.pos.x - this.lastX;
+      const walk = `${spr.texture.key}_walk`;
+      const attacking = spr.anims.isPlaying && spr.anims.currentAnim?.key.endsWith('_attack');
+      if (Math.abs(dx) > 0.2) {
+        spr.setFlipX((dx < 0) !== this.faceLeft);
+        if (!attacking && !(spr.anims.isPlaying && spr.anims.currentAnim?.key === walk) && spr.scene.anims.exists(walk)) spr.play(walk, true);
+      } else if (!attacking && spr.anims.isPlaying) {
+        spr.stop().setFrame(0);
+      }
+      this.lastX = this.pos.x;
+    }
     this.gfx.setPosition(this.pos.x, this.pos.y);
   }
 
@@ -313,6 +427,8 @@ export class Tower implements DamageSource {
   private scene: Phaser.Scene;
   private label: Phaser.GameObjects.Text;
   private baseRect: Phaser.GameObjects.Rectangle;
+  private img: Phaser.GameObjects.Image;
+  private imgShadow: Phaser.GameObjects.Ellipse;
 
   constructor(scene: Phaser.Scene, slot: number, pos: Pt, key: string, def: TowerDef, wavesStarted: number, now: number, paths: PathLine[]) {
     this.scene = scene;
@@ -326,7 +442,11 @@ export class Tower implements DamageSource {
     this.label = scene.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold', align: 'center' })
       .setOrigin(0.5);
-    this.gfx = scene.add.container(pos.x, pos.y, [this.baseRect, this.label]).setDepth(10);
+    // 건물 이미지(있으면): 기단 바닥을 부지 중심 +TOWER_FOOT에 맞춤, 2배 해상도 원본을 0.5배 표시
+    this.img = scene.add.image(0, TOWER_FOOT, '__DEFAULT').setOrigin(0.5, 1).setScale(0.5).setVisible(false);
+    this.imgShadow = scene.add.ellipse(0, TOWER_FOOT - 6, 64, 20, 0x000000, 0.28).setVisible(false);
+    this.gfx = scene.add.container(pos.x, pos.y, [this.imgShadow, this.baseRect, this.img, this.label]).setDepth(10);
+    this.applyLook();
     this.refreshLabel();
     this.log = {
       uid: this.uid,
@@ -401,9 +521,28 @@ export class Tower implements DamageSource {
     return true;
   }
 
+  /** 건물 이미지가 있으면 이미지, 없으면 임시 사각형 + 계열·단계 글자 */
+  private applyLook() {
+    const tex = `tower_${this.key}`;
+    const has = this.scene.textures.exists(tex);
+    this.img.setVisible(has);
+    this.imgShadow.setVisible(has);
+    this.baseRect.setVisible(!has);
+    if (has) {
+      this.img.setTexture(tex);
+      this.imgShadow.setSize(Math.min(80, this.img.displayWidth * 0.8), 20);
+    }
+    this.refreshLabel();
+  }
+
   refreshLabel() {
     const short = FAMILY_STYLE[this.def.family].short;
     const stars = this.masteryLevel > 0 ? ` ${'★'.repeat(this.masteryLevel)}` : '';
+    if (this.img?.visible) {
+      // 이미지 모드: 숙련 별만 기단 아래 작게
+      this.label.setText(stars.trim()).setPosition(0, TOWER_FOOT + 8).setFontSize(13).setColor('#f2d27a').setStroke('#1d1f22', 3);
+      return;
+    }
     this.label.setText(`${short}\n${this.def.tier}단${stars}`);
     this.label.setLineSpacing(2);
   }
@@ -415,7 +554,7 @@ export class Tower implements DamageSource {
     this.log.name = def.name;
     this.log.tier = def.tier;
     this.log.invested = this.invested;
-    this.refreshLabel();
+    this.applyLook();
     for (const s of this.soldiers) s.applyStats();
     this.scene.tweens.add({ targets: this.gfx, scale: { from: 1.25, to: 1 }, duration: 200 });
   }

@@ -12,7 +12,8 @@
     "attackSpeed": 0.8,
     "range": 170,
     "next": "archer_2",
-    "damageType": "physical"
+    "damageType": "physical",
+    "image": "sprites/towers/archer_1.png"
   },
   "archer_2": {
     "family": "archer",
@@ -24,7 +25,8 @@
     "attackSpeed": 0.7,
     "range": 185,
     "next": "archer_3",
-    "damageType": "physical"
+    "damageType": "physical",
+    "image": "sprites/towers/archer_2.png"
   },
   "archer_3": {
     "family": "archer",
@@ -61,7 +63,8 @@
           "attackSpeedPct": 0.25
         }
       ]
-    }
+    },
+    "image": "sprites/towers/archer_3.png"
   },
   "barracks_1": {
     "family": "barracks",
@@ -78,7 +81,9 @@
     "soldierHp": 60,
     "soldierArmor": 0,
     "next": "barracks_2",
-    "damageType": "physical"
+    "damageType": "physical",
+    "image": "sprites/towers/barracks_1.png",
+    "soldierSprite": "sprites/units/militia.json"
   },
   "barracks_2": {
     "family": "barracks",
@@ -95,7 +100,9 @@
     "soldierHp": 110,
     "soldierArmor": 0.15,
     "next": "barracks_3",
-    "damageType": "physical"
+    "damageType": "physical",
+    "image": "sprites/towers/barracks_2.png",
+    "soldierSprite": "sprites/units/militia.json"
   },
   "barracks_3": {
     "family": "barracks",
@@ -137,7 +144,9 @@
           "damagePct": 0.1
         }
       ]
-    }
+    },
+    "image": "sprites/towers/barracks_3.png",
+    "soldierSprite": "sprites/units/militia.json"
   },
   "mage_1": {
     "family": "mage",
@@ -149,7 +158,8 @@
     "attackSpeed": 1.5,
     "range": 150,
     "damageType": "magic",
-    "next": "mage_2"
+    "next": "mage_2",
+    "image": "sprites/towers/mage_1.png"
   },
   "mage_2": {
     "family": "mage",
@@ -161,7 +171,8 @@
     "attackSpeed": 1.5,
     "range": 160,
     "damageType": "magic",
-    "next": "mage_3"
+    "next": "mage_3",
+    "image": "sprites/towers/mage_2.png"
   },
   "mage_3": {
     "family": "mage",
@@ -198,7 +209,8 @@
           "damagePct": 0.3
         }
       ]
-    }
+    },
+    "image": "sprites/towers/mage_3.png"
   },
   "siege_1": {
     "family": "siege",
@@ -212,7 +224,8 @@
     "splashRadius": 60,
     "damageType": "physical",
     "next": "siege_2",
-    "_splash": "착탄 지점 반경 내 모든 적에게 같은 피해(물리방어 적용). 투석 비행 0.9초(추정). 공중 불가(1장 공중 적 없음)"
+    "_splash": "착탄 지점 반경 내 모든 적에게 같은 피해(물리방어 적용). 투석 비행 0.9초(추정). 공중 불가(1장 공중 적 없음)",
+    "image": "sprites/towers/siege_1.png"
   },
   "siege_2": {
     "family": "siege",
@@ -225,7 +238,8 @@
     "range": 170,
     "splashRadius": 70,
     "damageType": "physical",
-    "next": "siege_3"
+    "next": "siege_3",
+    "image": "sprites/towers/siege_2.png"
   },
   "siege_3": {
     "family": "siege",
@@ -264,6 +278,8 @@
           "slowDur": 1.5
         }
       ]
-    }
-  }
+    },
+    "image": "sprites/towers/siege_3.png"
+  },
+  "_image": "건물 이미지(2배 해상도, 0.5배 표시, 하단 중앙=기단 바닥). 빼면 임시 사각형. soldierSprite=병영 병사 동작 시트"
 }

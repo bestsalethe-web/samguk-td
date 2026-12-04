@@ -20,7 +20,7 @@
 | 일기토 | 기획안 3-6. 적장 등장 시 머리 위 깃발(마감 8초는 적장이 영웅 160px 안에 들어온 뒤부터) → 영웅 지목(5초) → 링이 금색 원과 겹칠 때 클릭/스페이스, 4합 목표 5점(퍼펙트 2·굿 1), 만점 대승. 무력차 보정 상한 8. 자동 결투(승률 50%+3%×무력차). 승리 시 적장 즉시 처치, 패배 시 영웅 다음 웨이브까지 이탈·적장 3초 공격 +30%. 1-1·1-2 1회, 1-3 2회 |
 | 경제 | 처치 금, 생명, 웨이브 대기 20초, 조기 호출(남은 초당 +2금, 최대 40), 판매 60%(건설 직후 웨이브 전 100%), 웨이브별 HP 성장 +4%(밸런스 시트 v0.3) |
 | 실측 | 킬존 체류 시간, 타워·영웅 가동률, 영웅 DPS 비중(W3 이후·전체), 영웅별 피해·스킬 피해·사망, 타워별 피해·가동 중 DPS, 적장·보스 처치 소요 시간 → 결과 화면 + JSON 저장 |
-| 미구현 | 도원 게이지·합체기, 계책 매복·수공·공성 지시, 4단계 분기, 영웅 경험치(일기토 경험치 보너스), 적장 등용, 일기토 페인트(무력 90 이상 적장, 2장), 영웅 화면(스킬 포인트), 보물·갑옷 추가 제작(2장), 대형 웨이브 연출(전고·봉화), 적·타워 아트, 1-3 군량고(MVP 제외) |
+| 미구현 | 도원 게이지·합체기, 계책 매복·수공·공성 지시, 4단계 분기, 영웅 경험치(일기토 경험치 보너스), 적장 등용, 일기토 페인트(무력 90 이상 적장, 2장), 영웅 화면(스킬 포인트), 보물·갑옷 추가 제작(2장), 대형 웨이브 연출(전고·봉화), 1-3 군량고(MVP 제외) |
 
 1단계에서 영웅 대신 걸었던 타워 피해 **임시 배율(1-1 ×2.3, 1-2 ×2.8)은 영웅 구현으로 1.0으로 되돌렸습니다.** 비교 실측이 필요하면 스테이지 JSON에 `heroStandInDamageMult`를 다시 넣고 URL에 `?noheroes=1`을 붙이면 영웅 없이 돌아갑니다.
 
@@ -53,7 +53,7 @@
 | `gear.json` | 무기 단련 단계별 비용·효과, 찰갑, 병장기 보상, 별 기준, 해금 스테이지(`unlockAfter`) |
 | `heroes.json` | 영웅 스탯·스킬(레벨별 [Lv1, Lv2, Lv3]), 결속·부활·교전 반경·의용병, 스프라이트 표시 배율 |
 | `stages/*.json` 의 `stratagems`·`gear`·`heroPool` | 쓸 수 있는 계책, 장비 효과 적용 여부(1-3), 출진 준비에서 고를 영웅(1-3) |
-| `stages/*.json` | 시작 금·생명·단계 상한·출전 영웅·영웅 시작 위치·영웅 레벨·원군·경로 좌표·부지 좌표·웨이브·배경(`background`)·맵 오브젝트(`objects`). 경로·부지 좌표를 바꾸면 `scripts/build_maps.py`로 배경을 다시 그려야 길 그림이 맞음 |
+| `stages/*.json` | 시작 금·생명·단계 상한·출전 영웅·영웅 시작 위치·영웅 레벨·원군·경로 좌표·부지 좌표·웨이브·배경(`background`)·맵 오브젝트(`objects`). 경로·부지 좌표를 바꾸면 `scripts/build_maps_ai.py`로 배경을 다시 그려야 길 그림이 맞음 |
 | `stages/index.json` | 메뉴에 표시할 스테이지 목록 |
 
 키가 `_` 로 시작하면 설명용 주석이라 게임이 무시합니다. JSON 문법이 틀리면 화면에 "데이터 로드 실패"가 뜹니다.
@@ -76,7 +76,7 @@ npm run build    # dist/ 생성
 npm run sim:duel # 일기토 승률 시뮬레이션(rules.json duel 값 그대로)
 npm run build && npm run sim:play -- 1-1 1-2 1-3 --runs 6   # 자동 플레이 봇 난이도 실측(전역 playwright 필요). 계책·스킬 자동
 npm run sim:play -- 1-3 --runs 4 --gear      # 1-3 장비 적용(관우·장비 단련 1 + 장비 찰갑). --nostrat = 계책 없이
-python3 scripts/build_maps.py   # 맵 배경 재생성(경로·부지 좌표를 고친 뒤 실행, numpy·Pillow)
+python3 scripts/build_maps_ai.py   # 맵 배경 재생성(혼합안: 길·부지는 절차 생성, 바닥·나무·건물·천막·바위·밭은 scripts/map_art/ AI 원본). build_maps.py = 전부 절차 생성(이전 방식)
 ```
 
 구조: `src/scenes/PrepScene.ts`(출진 준비), `src/scenes/CodexScene.ts`(도감), `src/game/stratagems.ts`(계책), `src/game/boss.ts`(장각 스킬), `src/game/report.ts`(적정 보고), `src/game/scout.ts`(척후 깃발), `src/game/save.ts`(저장), `src/scenes/GameScene.ts`(전투 루프·UI·영웅 카드), `src/game/hero.ts`(영웅·스킬·결속·원군·의용병), `src/game/entities.ts`(적·타워·병사·투사체), `src/game/telemetry.ts`(실측 기록), `src/data.ts`(JSON 로드).
@@ -84,3 +84,7 @@ python3 scripts/build_maps.py   # 맵 배경 재생성(경로·부지 좌표를 
 ## 아트
 
 `public/sprites/heroes/` 는 공유 폴더 `art_ref/sprites/` 의 3형제 동작 시트 v01(4열×3행, 셀 256px)입니다. 교체할 때는 같은 이름으로 덮어쓰면 됩니다. `heroes.json` 의 `sprite` 키를 지우면 회색 도형으로 돌아갑니다. 표시 크기는 `rules.spriteScale`(현재 0.6)로 조정합니다. 대기 중엔 정지 자세(`idleFrame`), 이동 중엔 `run` 애니메이션을 재생합니다. 시트에 run 행이 아직 없어 상하 반동·기울기로 임시 표현하며, 시트 4행(run)과 JSON `anims`에 `<영웅>_run` 이 들어오면 자동으로 그 동작을 씁니다.
+
+`public/sprites/units/` 는 적 8종·적장 3명·보스 장각·병영 병사의 동작 시트(2행×4열, 셀 192px: 1행 걷기 8fps, 2행 공격 10fps)와 메타 JSON입니다. 원본은 공유 폴더 `art_ref/sprites/raw_units/`, 변환은 `art_ref/build_unit_sprites.py`. 메타의 `displayScale`(표시 키 `displayHeightPx` 기준)로 크기를, `faceLeft`로 원본 방향을 맞춥니다. `enemies.json`/`towers.json`(병영 `soldierSprite`) 의 `sprite` 키를 지우면 임시 도형으로 돌아갑니다. 적장은 금색 발밑 고리, 보스는 주홍 고리로 구분합니다.
+
+`public/sprites/towers/` 는 4계열×3단계 건물 PNG(2배 해상도, 0.5배 표시, 하단 중앙 = 기단 바닥)입니다. 변환은 `art_ref/build_tower_sprites.py`, `towers.json` 의 `image` 키를 지우면 임시 사각형으로 돌아갑니다.
