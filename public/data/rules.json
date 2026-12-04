@@ -2,7 +2,7 @@
   "_설명": "전투 공통 규칙. 기획안 v1.0 8장 기준, 프로토타입 전용 값은 표시",
   "waveWait": 20,
   "earlyCallPerSec": 2,
-  "hpGrowthPerWave": 0.08,
+  "hpGrowthPerWave": 0.04,
   "sellRefund": 0.6,
   "sellRefundBeforeWave": 1.0,
   "projectileSpeed": 650,

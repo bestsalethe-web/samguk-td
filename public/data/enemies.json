@@ -1,5 +1,5 @@
 {
-  "_설명": "hp·speed(px/초)·armor(물리방어)·gold·livesCost 출처 ch1_game_data.json. meleeMin/Max/Interval(병사 상대 근접 피해)은 기획안 미정이라 프로토타입 추정값. 일반 유닛은 웨이브 n에서 HP×(1+0.08×(n-1)), 적장·보스 고정",
+  "_설명": "hp·speed(px/초)·armor(물리방어)·gold·livesCost 출처 ch1_game_data.json. meleeMin/Max/Interval(병사 상대 근접 피해)은 기획안 미정이라 프로토타입 추정값. 일반 유닛은 웨이브 n에서 HP×(1+0.04×(n-1)), 적장·보스 고정",
   "yellow_turban": {
     "name": "황건 잡병",
     "kind": "일반",
@@ -144,7 +144,7 @@
   "zhang_jiao": {
     "name": "장각",
     "kind": "보스",
-    "hp": 4000,
+    "hp": 3200,
     "speed": 35,
     "armor": 0.2,
     "magicResist": 0.3,
