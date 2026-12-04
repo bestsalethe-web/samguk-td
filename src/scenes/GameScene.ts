@@ -17,6 +17,7 @@ import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
 import { defaultLoadout, grantFirst, loadSave, settleWin, writeSave } from '../game/save';
 import { grantLoot, lootBonus } from '../game/loot';
+import { itemIcon } from '../ui/itemIcons';
 import { bannerOf, isSolo, leadDeploy, restBrothers } from '../game/deploy';
 import type { LeadBanner } from '../types';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures, frame } from '../ui/theme';
@@ -1528,7 +1529,7 @@ export class GameScene extends Phaser.Scene {
     const loot = this.stage.test || this.botMode ? null : grantLoot(this.gd, e.key);
     if (loot) {
       this.rewardLines.push(`전리품 「${loot.item.name}」(${this.gd.loot.slots[loot.item.slot]} · ${loot.item.desc}) 획득 → 출진 준비에서 장착`);
-      this.lootBanner(loot.item.name, loot.item.hanja, this.gd.loot.slots[loot.item.slot], loot.item.desc);
+      this.lootBanner(loot.id, loot.item.name, loot.item.hanja, this.gd.loot.slots[loot.item.slot], loot.item.desc);
     }
     const loss = r.auto ? mr.duelAutoWin : r.outcome === 'perfect' ? mr.duelPerfect : mr.duelWin;
     this.morale.change(e.wave, -loss, r.outcome === 'perfect' ? '일기토 대승' : '일기토 승리');
@@ -1598,14 +1599,25 @@ export class GameScene extends Phaser.Scene {
     if (!got) return;
     this.rewardLines.push(`${why} 병장기 +${got}`);
     this.floatText({ x: W / 2, y: HUD_H + 60 }, `병장기 +${got} (${why})`, '#ffe066');
+    // 병장기 아이콘이 튀어 올랐다 사라짐
+    const ic = itemIcon(this, W / 2, HUD_H + 34, 'armament', 44, { frame: false, depth: 158 });
+    if (ic) {
+      const im = ic[0] as Phaser.GameObjects.Image;
+      const s0 = im.scale;
+      im.setScale(0);
+      this.tweens.add({ targets: im, scale: s0, duration: 220, ease: 'Back.Out' });
+      this.tweens.add({ targets: im, y: '-=26', alpha: 0, delay: 1100, duration: 600, onComplete: () => im.destroy() });
+    }
   }
 
   /** 전리품 획득 알림: 화면 위쪽 인장 + 이름 */
-  private lootBanner(name: string, hanja: string, slot: string, desc: string) {
+  private lootBanner(id: string, name: string, hanja: string, slot: string, desc: string) {
     const y = H - 130; // 사기 단계 문구(화면 위쪽)와 겹치지 않게 아래쪽
     const band = this.add.rectangle(W / 2 + 60, y, 640, 78, C.ink, 0.88).setStrokeStyle(1.5, C.gold, 0.9).setDepth(159);
-    const seal = this.add.rectangle(W / 2 - 190, y, 54, 54, C.verm).setStrokeStyle(2, C.goldHi).setAngle(-6).setDepth(160);
-    const sh = this.add.text(W / 2 - 190, y, hanja, { fontFamily: FONT_TITLE, fontSize: '34px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(161).setAngle(-6);
+    // 장비 그림(없으면 한자 인장)
+    const pic = itemIcon(this, 0, 0, id, 64, { active: true });
+    const seal = pic ? this.add.container(W / 2 - 190, y, pic).setDepth(160) : this.add.rectangle(W / 2 - 190, y, 54, 54, C.verm).setStrokeStyle(2, C.goldHi).setAngle(-6).setDepth(160);
+    const sh = pic ? this.add.zone(0, 0, 1, 1) : this.add.text(W / 2 - 190, y, hanja, { fontFamily: FONT_TITLE, fontSize: '34px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5).setDepth(161).setAngle(-6);
     const t1 = this.add.text(W / 2 - 150, y - 14, `전리품 획득 · ${slot}`, { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setOrigin(0, 0.5).setDepth(161);
     const t2 = this.add.text(W / 2 - 150, y + 12, `「${name}」  ${desc}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.paper, fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(0, 0.5).setDepth(161);
     const all = [band, seal, sh, t1, t2];
