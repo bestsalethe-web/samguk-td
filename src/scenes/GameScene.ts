@@ -157,6 +157,8 @@ export class GameScene extends Phaser.Scene {
     for (const [k, url] of Object.entries(this.gd.towerImages)) {
       if (!this.textures.exists(`tower_${k}`)) this.load.image(`tower_${k}`, url);
     }
+    // 맵 오브젝트 건물 그림(모병소, Gemini 원본)
+    if (this.stage.objects?.length && !this.textures.exists('obj_recruit_post')) this.load.image('obj_recruit_post', 'sprites/objects/recruit_post.png');
   }
 
   /** 적·병사 애니메이션 등록(시트가 있을 때만) */
@@ -228,8 +230,8 @@ export class GameScene extends Phaser.Scene {
     this.ready = true;
     this.toast(
       this.heroSys.heroes.length
-        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 왼쪽 척후 깃발(두 번 탭)로 출진`
-        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 척후 깃발을 두 번 눌러 출진`,
+        ? `${this.stage.id} ${this.stage.name} · 영웅을 눌러 위치 지정, 부지를 눌러 타워 건설, 왼쪽 척후 패의 「출진」으로 시작`
+        : `${this.stage.id} ${this.stage.name} · 부지를 눌러 타워를 짓고, 왼쪽 척후 패의 「출진」을 눌러 시작`,
     );
   }
 
@@ -1585,6 +1587,7 @@ export class GameScene extends Phaser.Scene {
       icons: (ps) => this.scoutIcons(ps),
       callWave: () => this.callWave(),
       blocked: () => this.duel.busy || this.modal || this.paused,
+      avoid: [...this.stage.slots.map((q) => ({ x: q.x, y: q.y })), ...(this.stage.objects ?? []).map((o) => ({ x: o.x, y: o.y }))],
     });
   }
 
