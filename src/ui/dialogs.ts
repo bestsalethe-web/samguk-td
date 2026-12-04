@@ -185,13 +185,14 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
 /** 크레딧 */
 export function openCredits(sc: Phaser.Scene) {
   const PW = 560;
-  const PH = 400;
+  const PH = 440;
   const px = W / 2 - PW / 2;
   const py = H / 2 - PH / 2;
   const m = new Modal(sc, () => {
     frame(sc, px, py, PW, PH, { depth: 1, alpha: 0.97 });
     head(sc, W / 2, py + 40, '列傳', '크레딧');
     const lines: [string, string][] = [
+      ['제작', 'JERRY GAME STUDIO'],
       ['기획 · 디렉션', '캐로트'],
       ['개발 · 밸런스 · UI', 'Claude (Anthropic)'],
       ['아트', 'Gemini 생성 원화 → 수묵 담채 보정'],
@@ -204,7 +205,7 @@ export function openCredits(sc: Phaser.Scene) {
       sc.add.text(W / 2 - 16, y, a, { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(1, 0.5);
       sc.add.text(W / 2 + 16, y, b, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5);
     });
-    sc.add.rectangle(W / 2, py + 100 + 2.5 * 40, 2, 230, C.verm, 0.6);
+    sc.add.rectangle(W / 2, py + 100 + 3 * 40, 2, 270, C.verm, 0.6);
     new UiButton(sc, W / 2, py + PH - 36, 160, 40, '닫기', () => m.close(), { size: 15, depth: 5 });
   });
   m.onKey((k) => {
