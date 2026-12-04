@@ -1,7 +1,9 @@
+import { reloadSave } from './game/save';
 import Phaser from 'phaser';
 import { loadGameData } from './data';
 import { SplashScene } from './scenes/SplashScene';
 import { TitleScene } from './scenes/TitleScene';
+import { LeadScene } from './scenes/LeadScene';
 import { WorldMapScene } from './scenes/WorldMapScene';
 import { GameScene } from './scenes/GameScene';
 import { ResultScene } from './scenes/ResultScene';
@@ -41,12 +43,13 @@ async function boot() {
     height: 720,
     backgroundColor: '#14110d',
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [SplashScene, TitleScene, WorldMapScene, PrepScene, GameScene, ResultScene, CodexScene],
+    scene: [SplashScene, TitleScene, LeadScene, WorldMapScene, PrepScene, GameScene, ResultScene, CodexScene],
     callbacks: {
       preBoot: (g) => g.registry.set('gameData', data),
     },
   });
   (window as unknown as { __game: Phaser.Game }).__game = game;
+  (window as unknown as { __reloadSave: () => void }).__reloadSave = reloadSave;
 }
 
 boot();

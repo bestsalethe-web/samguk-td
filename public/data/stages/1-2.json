@@ -1,439 +1,445 @@
 {
- "id": "1-2",
- "name": "청주 구원",
- "note": "경로 2개. 원본 웨이브. 유비+관우 Lv2 + 장비 원군(30초). 공성 타워 해금(기획안 5-1), 타워 배율 ×1.0",
- "heroes": [
-  "liu_bei",
-  "guan_yu"
- ],
- "heroSpots": [
-  {
-   "x": 840,
-   "y": 330
-  },
-  {
-   "x": 840,
-   "y": 520
-  }
- ],
- "heroLevel": 2,
- "reinforcements": [
-  {
-   "hero": "zhang_fei",
-   "duration": 30,
-   "cooldown": 90,
-   "fromWave": 2,
-   "level": 2
-  }
- ],
- "_reinforcements": "기획안 3-1: 1-2 장비 원군 30초 소환. cooldown 90초(소환 시점부터)·W2부터 사용은 추정",
- "_heroes": "출전 영웅·시작 위치·레벨. 원군은 카드의 원군 호출 버튼(또는 숫자키 3) → 맵 클릭",
- "startGold": 250,
- "lives": 20,
- "towerTierCap": 3,
- "families": [
-  "archer",
-  "barracks",
-  "siege"
- ],
- "paths": [
-  [
-   {
-    "x": -30,
-    "y": 140
-   },
-   {
-    "x": 330,
-    "y": 140
-   },
-   {
-    "x": 330,
-    "y": 330
-   },
-   {
-    "x": 600,
-    "y": 330
-   },
-   {
-    "x": 600,
-    "y": 140
-   },
-   {
-    "x": 840,
-    "y": 140
-   },
-   {
-    "x": 840,
-    "y": 420
-   },
-   {
-    "x": 1010,
-    "y": 420
-   },
-   {
-    "x": 1010,
-    "y": 590
-   },
-   {
-    "x": 1310,
-    "y": 590
-   }
+  "id": "1-2",
+  "name": "청주 구원",
+  "note": "경로 2개. 원본 웨이브. 주장 + 형제 1명 Lv2 + 남은 형제 원군(30초). 공성 타워 해금(기획안 5-1), 타워 배율 ×1.0",
+  "heroes": [
+    "liu_bei",
+    "guan_yu"
   ],
-  [
-   {
-    "x": -30,
-    "y": 650
-   },
-   {
-    "x": 330,
-    "y": 650
-   },
-   {
-    "x": 330,
-    "y": 470
-   },
-   {
-    "x": 600,
-    "y": 470
-   },
-   {
-    "x": 600,
-    "y": 650
-   },
-   {
-    "x": 840,
-    "y": 650
-   },
-   {
-    "x": 840,
-    "y": 420
-   },
-   {
-    "x": 1010,
-    "y": 420
-   },
-   {
-    "x": 1010,
-    "y": 590
-   },
-   {
-    "x": 1310,
-    "y": 590
-   }
-  ]
- ],
- "slots": [
-  {
-   "x": 180,
-   "y": 250
-  },
-  {
-   "x": 465,
-   "y": 235
-  },
-  {
-   "x": 720,
-   "y": 240
-  },
-  {
-   "x": 465,
-   "y": 565
-  },
-  {
-   "x": 720,
-   "y": 560
-  },
-  {
-   "x": 330,
-   "y": 400
-  },
-  {
-   "x": 940,
-   "y": 330
-  },
-  {
-   "x": 940,
-   "y": 520
-  },
-  {
-   "x": 1140,
-   "y": 500
-  },
-  {
-   "x": 1160,
-   "y": 690
-  }
- ],
- "waves": [
-  {
-   "spawns": [
+  "heroSpots": [
     {
-     "enemy": "yellow_turban",
-     "count": 8,
-     "interval": 1.4,
-     "delay": 0.0,
-     "path": 0
+      "x": 840,
+      "y": 330
     },
     {
-     "enemy": "yellow_turban",
-     "count": 6,
-     "interval": 1.6,
-     "delay": 3.0,
-     "path": 1
+      "x": 840,
+      "y": 520
     }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
+  ],
+  "heroLevel": 2,
+  "_reinforcements": "기획안 3-1: 1-2 장비 원군 30초 소환. cooldown 90초(소환 시점부터)·W2부터 사용은 추정",
+  "_heroes": "출전 영웅·시작 위치·레벨. 원군은 카드의 원군 호출 버튼(또는 숫자키 3) → 맵 클릭",
+  "startGold": 250,
+  "lives": 20,
+  "towerTierCap": 3,
+  "families": [
+    "archer",
+    "barracks",
+    "siege"
+  ],
+  "paths": [
+    [
+      {
+        "x": -30,
+        "y": 140
+      },
+      {
+        "x": 330,
+        "y": 140
+      },
+      {
+        "x": 330,
+        "y": 330
+      },
+      {
+        "x": 600,
+        "y": 330
+      },
+      {
+        "x": 600,
+        "y": 140
+      },
+      {
+        "x": 840,
+        "y": 140
+      },
+      {
+        "x": 840,
+        "y": 420
+      },
+      {
+        "x": 1010,
+        "y": 420
+      },
+      {
+        "x": 1010,
+        "y": 590
+      },
+      {
+        "x": 1310,
+        "y": 590
+      }
+    ],
+    [
+      {
+        "x": -30,
+        "y": 650
+      },
+      {
+        "x": 330,
+        "y": 650
+      },
+      {
+        "x": 330,
+        "y": 470
+      },
+      {
+        "x": 600,
+        "y": 470
+      },
+      {
+        "x": 600,
+        "y": 650
+      },
+      {
+        "x": 840,
+        "y": 650
+      },
+      {
+        "x": 840,
+        "y": 420
+      },
+      {
+        "x": 1010,
+        "y": 420
+      },
+      {
+        "x": 1010,
+        "y": 590
+      },
+      {
+        "x": 1310,
+        "y": 590
+      }
+    ]
+  ],
+  "slots": [
     {
-     "enemy": "yellow_turban",
-     "count": 10,
-     "interval": 1.3,
-     "delay": 0.0,
-     "path": 0
+      "x": 180,
+      "y": 250
     },
     {
-     "enemy": "yt_slinger",
-     "count": 5,
-     "interval": 2.0,
-     "delay": 2.0,
-     "path": 1
+      "x": 465,
+      "y": 235
+    },
+    {
+      "x": 720,
+      "y": 240
+    },
+    {
+      "x": 465,
+      "y": 565
+    },
+    {
+      "x": 720,
+      "y": 560
+    },
+    {
+      "x": 330,
+      "y": 400
+    },
+    {
+      "x": 940,
+      "y": 330
+    },
+    {
+      "x": 940,
+      "y": 520
+    },
+    {
+      "x": 1140,
+      "y": 500
+    },
+    {
+      "x": 1160,
+      "y": 690
     }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
+  ],
+  "waves": [
     {
-     "enemy": "yellow_turban",
-     "count": 12,
-     "interval": 1.2,
-     "delay": 0.0,
-     "path": 0
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 8,
+          "interval": 1.4,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 6,
+          "interval": 1.6,
+          "delay": 3.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
     },
     {
-     "enemy": "yt_brute",
-     "count": 3,
-     "interval": 3.0,
-     "delay": 0.0,
-     "path": 1
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 10,
+          "interval": 1.3,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_slinger",
+          "count": 5,
+          "interval": 2.0,
+          "delay": 2.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
     },
     {
-     "enemy": "yellow_turban",
-     "count": 6,
-     "interval": 1.5,
-     "delay": 4.0,
-     "path": 1
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 12,
+          "interval": 1.2,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 3,
+          "interval": 3.0,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 6,
+          "interval": 1.5,
+          "delay": 4.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 12,
+          "interval": 1.2,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_raider",
+          "count": 6,
+          "interval": 2.0,
+          "delay": 2.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 14,
+          "interval": 1.1,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "taoist",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 5.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 3,
+          "interval": 3.0,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_slinger",
+          "count": 4,
+          "interval": 2.0,
+          "delay": 6.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 14,
+          "interval": 1.5,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_drummer",
+          "count": 2,
+          "interval": 5.0,
+          "delay": 4.0,
+          "path": 0
+        },
+        {
+          "enemy": "cheng_yuanzhi",
+          "count": 1,
+          "interval": 0.0,
+          "delay": 8.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 6,
+          "interval": 1.8,
+          "delay": 3.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 16,
+          "interval": 1.5,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "taoist",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 4.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_raider",
+          "count": 7,
+          "interval": 1.6,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_slinger",
+          "count": 5,
+          "interval": 2.0,
+          "delay": 6.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
+    },
+    {
+      "spawns": [
+        {
+          "enemy": "yellow_turban",
+          "count": 14,
+          "interval": 1.6,
+          "delay": 0.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 2,
+          "interval": 4.0,
+          "delay": 4.0,
+          "path": 0
+        },
+        {
+          "enemy": "taoist",
+          "count": 2,
+          "interval": 5.0,
+          "delay": 8.0,
+          "path": 0
+        },
+        {
+          "enemy": "yt_raider",
+          "count": 3,
+          "interval": 2.0,
+          "delay": 14.0,
+          "path": 0
+        },
+        {
+          "enemy": "yellow_turban",
+          "count": 10,
+          "interval": 1.6,
+          "delay": 0.0,
+          "path": 1
+        },
+        {
+          "enemy": "yt_brute",
+          "count": 1,
+          "interval": 0.0,
+          "delay": 6.0,
+          "path": 1
+        }
+      ],
+      "earlyCallMax": 40
     }
-   ],
-   "earlyCallMax": 40
+  ],
+  "duels": 1,
+  "background": "maps/1-2.png",
+  "baseLabel": {
+    "x": 1225,
+    "y": 520
   },
-  {
-   "spawns": [
+  "objects": [
     {
-     "enemy": "yellow_turban",
-     "count": 12,
-     "interval": 1.2,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_raider",
-     "count": 6,
-     "interval": 2.0,
-     "delay": 2.0,
-     "path": 1
+      "type": "recruit",
+      "name": "모병소",
+      "x": 190,
+      "y": 515,
+      "rally": {
+        "x": 330,
+        "y": 575
+      },
+      "cost": 80,
+      "cooldown": 60,
+      "duration": 30,
+      "militia": 4,
+      "militiaBonus": 6,
+      "bonusHero": "liu_bei"
     }
-   ],
-   "earlyCallMax": 40
+  ],
+  "_objects": "기획안 3-10 의용군 모병소(MVP 시범): 금 80, 재사용 60초, 의용병 4명(유비 출전 시 6명) 30초 합류, HP 120. 집결지(rally)는 2번 경로 갈래 길목(합류 지점과 떨어진 곳, 설계 규칙)",
+  "_slots": "부지 10. 갈래별 굽이 부지 2곳씩 + 갈래 사이 1곳, 합류점(840,420) 185px 안 부지 3곳(7·8·5번)=규칙 상한. 모병소는 2번 갈래 길목",
+  "stratagems": [
+    "reinforce",
+    "fire"
+  ],
+  "enemyHpMult": 2.0,
+  "_enemyHpMult": "일반 적·적장 체력 배율(보스 소환 포함). 계책 추가로 쉬워진 1-2 보정: 1.0→1.6(사용자 \"아직 쉬움\")→2.0(봇 생명 평균 17.5→8.5, 8전 전승·최저 4)",
+  "_stratagems": "쓸 수 있는 계책(stratagems.json 키, 기획안 7-1: 1-1 원군, 1-2부터 원군·화공). 출진 준비에서 최대 3장 장착",
+  "terrain": "2갈래 경로 · 불탄 마을 · 의용군 모병소",
+  "deploy": {
+    "count": 2,
+    "recommend": [
+      "guan_yu",
+      "liu_bei",
+      "zhang_fei"
+    ],
+    "reinforce": {
+      "duration": 30,
+      "cooldown": 90,
+      "fromWave": 2,
+      "level": 2
+    }
   },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 14,
-     "interval": 1.1,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "taoist",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 5.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 3,
-     "interval": 3.0,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_slinger",
-     "count": 4,
-     "interval": 2.0,
-     "delay": 6.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 14,
-     "interval": 1.5,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_drummer",
-     "count": 2,
-     "interval": 5.0,
-     "delay": 4.0,
-     "path": 0
-    },
-    {
-     "enemy": "cheng_yuanzhi",
-     "count": 1,
-     "interval": 0.0,
-     "delay": 8.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yellow_turban",
-     "count": 6,
-     "interval": 1.8,
-     "delay": 3.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 16,
-     "interval": 1.5,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "taoist",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 4.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_raider",
-     "count": 7,
-     "interval": 1.6,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_slinger",
-     "count": 5,
-     "interval": 2.0,
-     "delay": 6.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  },
-  {
-   "spawns": [
-    {
-     "enemy": "yellow_turban",
-     "count": 14,
-     "interval": 1.6,
-     "delay": 0.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 2,
-     "interval": 4.0,
-     "delay": 4.0,
-     "path": 0
-    },
-    {
-     "enemy": "taoist",
-     "count": 2,
-     "interval": 5.0,
-     "delay": 8.0,
-     "path": 0
-    },
-    {
-     "enemy": "yt_raider",
-     "count": 3,
-     "interval": 2.0,
-     "delay": 14.0,
-     "path": 0
-    },
-    {
-     "enemy": "yellow_turban",
-     "count": 10,
-     "interval": 1.6,
-     "delay": 0.0,
-     "path": 1
-    },
-    {
-     "enemy": "yt_brute",
-     "count": 1,
-     "interval": 0.0,
-     "delay": 6.0,
-     "path": 1
-    }
-   ],
-   "earlyCallMax": 40
-  }
- ],
- "duels": 1,
- "background": "maps/1-2.png",
- "baseLabel": {
-  "x": 1225,
-  "y": 520
- },
- "objects": [
-  {
-   "type": "recruit",
-   "name": "모병소",
-   "x": 190,
-   "y": 515,
-   "rally": {
-    "x": 330,
-    "y": 575
-   },
-   "cost": 80,
-   "cooldown": 60,
-   "duration": 30,
-   "militia": 4,
-   "militiaBonus": 6,
-   "bonusHero": "liu_bei"
-  }
- ],
- "_objects": "기획안 3-10 의용군 모병소(MVP 시범): 금 80, 재사용 60초, 의용병 4명(유비 출전 시 6명) 30초 합류, HP 120. 집결지(rally)는 2번 경로 갈래 길목(합류 지점과 떨어진 곳, 설계 규칙)",
- "_slots": "부지 10. 갈래별 굽이 부지 2곳씩 + 갈래 사이 1곳, 합류점(840,420) 185px 안 부지 3곳(7·8·5번)=규칙 상한. 모병소는 2번 갈래 길목",
- "stratagems": [
-  "reinforce",
-  "fire"
- ],
- "enemyHpMult": 2.0,
- "_enemyHpMult": "일반 적·적장 체력 배율(보스 소환 포함). 계책 추가로 쉬워진 1-2 보정: 1.0→1.6(사용자 \"아직 쉬움\")→2.0(봇 생명 평균 17.5→8.5, 8전 전승·최저 4)",
- "_stratagems": "쓸 수 있는 계책(stratagems.json 키, 기획안 7-1: 1-1 원군, 1-2부터 원군·화공). 출진 준비에서 최대 3장 장착",
- "terrain": "2갈래 경로 · 불탄 마을 · 의용군 모병소"
+  "_deploy": "주장 + 자유 1, 남은 형제는 원군(기존 장비 원군 일반화). 추천 파트너 순서 관우 → 유비 → 장비"
 }

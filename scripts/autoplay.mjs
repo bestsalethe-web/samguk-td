@@ -21,12 +21,16 @@ import { spawn } from 'node:child_process';
 const args = process.argv.slice(2);
 const runsIdx = args.indexOf('--runs');
 const RUNS = runsIdx >= 0 ? Number(args[runsIdx + 1]) : 4;
-const stages = args.filter((a, i) => !a.startsWith('--') && (runsIdx < 0 || i !== runsIdx + 1));
+const stages = args.filter((a, i) => !a.startsWith('--') && (runsIdx < 0 || i !== runsIdx + 1) && !['--lead', '--partner'].includes(args[i - 1]));
 const PORT = 4179;
 const VERBOSE = args.includes('--verbose');
 // --gear: 1-3에 장비 적용(관우·장비 단련 1 + 장비에게 찰갑, 기획안 v1.1 4-3 모델). --nostrat: 계책 없이
 const GEAR = args.includes('--gear');
 const NOSTRAT = args.includes('--nostrat');
+// --lead guan_yu [--partner zhang_fei]: 주장 제도(기획안 v1.4) 편성. 없으면 스테이지 heroes(옛 고정 편성)
+const opt = (k) => (args.indexOf(k) >= 0 ? args[args.indexOf(k) + 1] : null);
+const LEAD = opt('--lead');
+const PARTNER = opt('--partner');
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 2500));
@@ -40,7 +44,7 @@ const results = {};
 for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {
   results[id] = [];
   for (let run = 0; run < RUNS; run++) {
-    const r = await page.evaluate(async ([stageId, VERBOSE, GEAR, NOSTRAT]) => {
+    const r = await page.evaluate(async ([stageId, VERBOSE, GEAR, NOSTRAT, LEAD, PARTNER]) => {
       const game = window.__game;
       for (const k of ['game', 'result']) if (game.scene.isActive(k)) game.scene.stop(k);
       window.__td = null;
@@ -51,8 +55,19 @@ for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {
       save.forge = GEAR ? { guan_yu: 1, zhang_fei: 1 } : {};
       save.stars = { ...(save.stars || {}), '1-2': 1 };
       save.settings = { reportCards: false };
+      save.mainHero = LEAD || undefined;
+      save.loadouts = {};
       localStorage.setItem('samguk_td_save', JSON.stringify(save));
-      const loadout = { heroes: [...(st.heroes || [])], stratagems: NOSTRAT ? [] : [...(st.stratagems || [])], armor: GEAR && st.gear ? { zhang_fei: 'chalgap' } : {} };
+      window.__reloadSave?.(); // 저장 캐시를 버리고 위 값으로 다시 읽음
+      const strats = NOSTRAT ? [] : [...(st.stratagems || [])];
+      let heroes = [...(st.heroes || [])];
+      if (LEAD && st.deploy) {
+        const rec = [...(st.deploy.recommend || []), 'guan_yu', 'zhang_fei', 'liu_bei'];
+        heroes = [LEAD];
+        for (const h of [PARTNER, ...rec]) if (h && heroes.length < st.deploy.count && !heroes.includes(h)) heroes.push(h);
+      }
+      const armorHero = heroes.includes('zhang_fei') ? 'zhang_fei' : heroes[heroes.length - 1];
+      const loadout = { heroes, stratagems: strats, armor: GEAR && st.gear ? { [armorHero]: 'chalgap' } : {} };
       game.scene.start('game', { stageId, loadout });
       while (!window.__td || window.__td.stage?.id !== stageId || !window.__td.ready) await new Promise((res) => setTimeout(res, 50));
       await new Promise((res) => setTimeout(res, 100));
@@ -152,10 +167,12 @@ for (const id of stages.length ? stages : ['1-1', '1-2', '1-3']) {
         collapsed: s.morale.collapsedWaves.join('·'),
         strat: (s.stratagems || []).map((x) => `${x.name}${x.uses}회/${x.damage}/사기${x.moraleHits}`).join(' '),
         boss: (s.boss || []).map((b) => `소환${b.summons}·낙뢰${b.lightnings}·회복${b.rallyHealed}`).join(' '),
+        lead: s.lead ? `${s.lead.heroes.join('+')}${s.lead.rest.length ? '/' + s.lead.rest.join('+') : ''}${s.lead.solo ? '(단독)' : ''}` : undefined,
+        joins: td.heroSys.heroes.filter((h) => h.log.summons && !h.reinforcement).map((h) => h.id).join(','),
         bossKill: (s.leadersAndBoss || []).filter((u) => u.kind === '보스').map((u) => u.timeToKill ?? u.result).join(','),
         types: VERBOSE ? s.enemyTypes.map((x) => `${x.name} ${x.spawned}기 체류${x.avgDwell}s 생존${x.avgLife}s 누수${x.leaked}`).join(' / ') : undefined,
       };
-    }, [id, VERBOSE, GEAR, NOSTRAT]);
+    }, [id, VERBOSE, GEAR, NOSTRAT, LEAD, PARTNER]);
     results[id].push(r);
     console.log(id, `#${run + 1}`, JSON.stringify(r));
   }
