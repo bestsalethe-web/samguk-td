@@ -11,6 +11,7 @@ import { MoraleSystem, gradeOf } from '../game/morale';
 import { DuelOffer, DuelResult, DuelSystem } from '../game/duel';
 import { simulateManual } from '../game/duelRules';
 import { RecruitPost } from '../game/mapObjects';
+import { Villagers, preloadVillagers } from '../game/villagers';
 import { StratagemSystem } from '../game/stratagems';
 import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
@@ -170,6 +171,7 @@ export class GameScene extends Phaser.Scene {
     }
     // 맵 오브젝트 건물 그림(모병소, Gemini 원본)
     if (this.stage.objects?.length && !this.textures.exists('obj_recruit_post')) this.load.image('obj_recruit_post', 'sprites/objects/recruit_post.png');
+    preloadVillagers(this, this.stage.villagers, this.stage.walkers);
   }
 
   /** 적·병사 애니메이션 등록(시트가 있을 때만) */
@@ -191,6 +193,7 @@ export class GameScene extends Phaser.Scene {
     ensureUiTextures(this);
     this.setupUnitAnims();
     this.drawMap();
+    new Villagers(this, this.stage.villagers, this.stage.walkers);
     this.buildHud();
     this.setupHeroes();
     this.rangeCircle = this.add.circle(0, 0, 10, 0xf3e9d2, 0.1).setStrokeStyle(2, C.goldHi, 0.85).setDepth(5).setVisible(false);
@@ -1669,7 +1672,7 @@ export class GameScene extends Phaser.Scene {
       icons: (ps) => this.scoutIcons(ps),
       callWave: () => this.callWave(),
       blocked: () => this.duel.busy || this.modal || this.paused,
-      avoid: [...this.stage.slots.map((q) => ({ x: q.x, y: q.y })), ...(this.stage.objects ?? []).map((o) => ({ x: o.x, y: o.y }))],
+      avoid: [...this.stage.slots.map((q) => ({ x: q.x, y: q.y })), ...(this.stage.objects ?? []).map((o) => ({ x: o.x, y: o.y })), ...(this.stage.villagers ?? []).map((v) => ({ x: v.x, y: v.y - 20 }))],
     });
   }
 
