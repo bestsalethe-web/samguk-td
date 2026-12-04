@@ -73,7 +73,7 @@ export function josa(word: string, withB: string, withoutB: string): string {
 export const SPACED = LANG === 'en' || LANG === 'ko';
 
 /** JSON 데이터의 표시용 문자열을 현재 언어로 바꾼다. 로직 값(kind·morale 등)과 _주석은 건드리지 않음 */
-const KEEP = new Set(['kind', 'morale', 'sprite', 'id', 'family', 'unlock', 'unlockAfter', 'leader', 'slot', 'hanja', 'icon', 'texture', 'bg', 'music']);
+const KEEP = new Set(['kind', 'morale', 'sprite', 'id', 'family', 'unlock', 'unlockAfter', 'leader', 'slot', 'hanja', 'icon', 'texture', 'bg', 'music', 'faction', 'troop']);
 export function localizeData<T>(o: T, key = ''): T {
   if (LANG === 'ko') return o;
   if (Array.isArray(o)) return o.map((v) => localizeData(v, key)) as unknown as T;

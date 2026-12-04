@@ -88,6 +88,10 @@ export interface EnemyDef {
   guardAura?: { radius: number; pct: number };
   /** 동작 스프라이트 메타(JSON) 경로(걷기·공격 2행). 없으면 임시 도형 */
   sprite?: string;
+  /** 도감 세력 id(yt 황건군·dong 동탁군·lu 여포군·cao 조조군·wu 오군). 없으면 yt */
+  faction?: string;
+  /** 도감 병종(inf 보병·arc 궁병·cav 기병·mys 술사·leader 적장·boss 보스). 없으면 kind·능력으로 판정 */
+  troop?: string;
   /** 적 정보 카드·도감(기획안 9장) */
   report?: EnemyReport;
   /** 보스 스킬(장각, 기획안 6-1) */
