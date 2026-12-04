@@ -39,7 +39,7 @@ export function duelParams(heroMight: number, leaderMight: number, r: DuelRules,
   const short = diff >= r.shortRoundsDiff;
   const rounds = short ? r.shortRounds : r.rounds;
   const target = short ? r.shortTarget : r.target;
-  // perfectAdd: 관우 주장기 등 보정(상한 적용 후 가산)
+  // perfectAdd: 관우 주전기 등 보정(상한 적용 후 가산)
   const perfectMs = clamp(r.perfectBase + r.perfectPerMight * diff, r.perfectMin, r.perfectMax) + perfectAdd;
   const goodMs = perfectMs * r.goodMult;
   const autoWin = clamp(r.autoBase + r.autoPerMight * diff, r.autoMin, r.autoMax);

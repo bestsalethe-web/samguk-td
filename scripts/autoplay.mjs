@@ -27,7 +27,7 @@ const VERBOSE = args.includes('--verbose');
 // --gear: 1-3에 장비 적용(관우·장비 단련 1 + 장비에게 찰갑, 기획안 v1.1 4-3 모델). --nostrat: 계책 없이
 const GEAR = args.includes('--gear');
 const NOSTRAT = args.includes('--nostrat');
-// --lead guan_yu [--partner zhang_fei]: 주장 제도(기획안 v1.4) 편성. 없으면 스테이지 heroes(옛 고정 편성)
+// --lead guan_yu [--partner zhang_fei]: 주전 제도(기획안 v1.4) 편성. 없으면 스테이지 heroes(옛 고정 편성)
 const opt = (k) => (args.indexOf(k) >= 0 ? args[args.indexOf(k) + 1] : null);
 const LEAD = opt('--lead');
 const PARTNER = opt('--partner');

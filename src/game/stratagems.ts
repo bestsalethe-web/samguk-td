@@ -26,7 +26,7 @@ export interface StratagemLog {
 }
 
 export interface StratCtx {
-  /** 원군 의용병 추가(유비 주장기) */
+  /** 원군 의용병 추가(유비 주전기) */
   militiaAdd?: number;
   scene: Phaser.Scene;
   gd: GameData;
