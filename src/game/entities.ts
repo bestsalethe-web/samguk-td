@@ -327,6 +327,8 @@ export class Soldier implements Blocker {
   sprite: Phaser.GameObjects.Sprite | null = null;
   faceLeft = false;
   private lastX = 0;
+  private shadow: Phaser.GameObjects.Ellipse | null = null;
+  private barBg: Phaser.GameObjects.Rectangle;
 
   constructor(scene: Phaser.Scene, tower: Tower, post: Pt) {
     this.tower = tower;
@@ -338,7 +340,8 @@ export class Soldier implements Blocker {
     const parts: Phaser.GameObjects.GameObject[] = [];
     if (meta && scene.textures.exists(tex)) {
       const h = meta.displayHeightPx ?? 44;
-      parts.push(scene.add.ellipse(0, FOOT, 20, 7, 0x000000, 0.3));
+      this.shadow = scene.add.ellipse(0, FOOT, 20, 7, 0x000000, 0.3);
+      parts.push(this.shadow);
       this.faceLeft = !!meta.faceLeft;
       this.sprite = scene.add.sprite(0, FOOT, tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(meta.displayScale ?? 0.3);
       parts.push(this.sprite);
@@ -346,9 +349,9 @@ export class Soldier implements Blocker {
     } else {
       parts.push(scene.add.rectangle(0, 0, 12, 12, 0x4a8fd9).setStrokeStyle(2, 0x1b2b44));
     }
-    const barBg = scene.add.rectangle(0, top, 18, 5, 0x14110d, 0.85).setStrokeStyle(1, 0x14110d, 0.6);
+    this.barBg = scene.add.rectangle(0, top, 18, 5, 0x14110d, 0.85).setStrokeStyle(1, 0x14110d, 0.6);
     this.hpBar = scene.add.rectangle(-8, top, 16, 3, 0x7fc8e8).setOrigin(0, 0.5);
-    parts.push(barBg, this.hpBar);
+    parts.push(this.barBg, this.hpBar);
     this.gfx = scene.add.container(this.pos.x, this.pos.y, parts).setDepth(19);
     this.applyStats();
     this.hp = this.maxHp;
@@ -361,6 +364,29 @@ export class Soldier implements Blocker {
     this.armor = def.soldierArmor ?? 0;
     this.hp = this.maxHp * ratio;
     this.updateBar();
+    this.refreshLook();
+  }
+
+  /** 단계별 병사 그림(towers.json soldierSprite) 교체 + 숙련 시 발밑 금테 */
+  private refreshLook() {
+    const spr = this.sprite;
+    const def = this.tower.def;
+    if (!spr) return;
+    const meta = def.soldierSprite ? UNIT_META[def.soldierSprite] : undefined;
+    const tex = meta ? `unit_${meta.key}` : '';
+    if (meta && spr.texture.key !== tex && spr.scene.textures.exists(tex)) {
+      spr.stop();
+      spr.setTexture(tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(meta.displayScale ?? 0.3);
+      this.faceLeft = !!meta.faceLeft;
+      const top = FOOT - (meta.displayHeightPx ?? 44) - 4;
+      this.barBg.y = top;
+      this.hpBar.y = top;
+    }
+    const m = this.tower.masteryLevel;
+    if (this.shadow) {
+      if (m > 0) this.shadow.setFillStyle(0xe8c872, 0.18 + m * 0.08).setStrokeStyle(1.5, 0xe8c872, 0.6 + m * 0.1).setSize(22 + m * 2, 8);
+      else this.shadow.setFillStyle(0x000000, 0.3).setStrokeStyle();
+    }
   }
 
   takeDamage(amount: number) {

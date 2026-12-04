@@ -340,32 +340,65 @@ export class TowerFx {
     sfx(this.scene, 'melee_hit');
     const tier = Math.floor(power);
     const extra = power - tier;
-    const mid = { x: (from.x * 0.3 + to.x * 0.7), y: (from.y * 0.3 + to.y * 0.7) - 6 };
+    const mid = { x: from.x * 0.3 + to.x * 0.7, y: from.y * 0.3 + to.y * 0.7 - 6 };
     const a = Math.atan2(to.y - from.y, to.x - from.x);
     const g = this.scene.add.graphics({ x: mid.x, y: mid.y }).setDepth(DEPTH_FX).setRotation(a);
     if (tier >= 3) {
+      // 창병: 금빛 창 찌르기 + 인주 술 잔선 + 끝 섬광
+      g.lineStyle(7, 0x1b1713, 0.35).lineBetween(-22, 0, 20, 0);
       g.setBlendMode(ADD);
-      g.lineStyle(4, 0xe8c872, 1).lineBetween(-16, 0, 14, 0);
-      g.fillStyle(0xffffff, 1).fillTriangle(20, 0, 12, -4, 12, 4);
-      if (extra > 0) g.lineStyle(2, 0xd4503f, 0.9).lineBetween(-12, -4, 10, -4).lineBetween(-12, 4, 10, 4);
-    } else {
-      const r = tier >= 2 ? 13 : 9;
-      g.lineStyle(tier >= 2 ? 3 : 2, 0xffffff, 0.95).beginPath();
-      g.arc(0, 0, r, -1.1, 1.1);
-      g.strokePath();
-    }
-    g.setScale(0.6);
-    this.fade(g, 160 + tier * 50, { scale: 1.15 });
-    if (tier >= 2) {
-      this.emit('melee_spark', 'tfx_spark', mid, tier + Math.round(extra * 3), {
-        lifespan: 220,
-        speed: { min: 50, max: 110 },
-        scale: { start: 0.45, end: 0 },
-        tint: tier >= 3 ? [0xe8c872, 0xffffff] : [0xffffff, 0x9fc8ff],
+      g.lineStyle(5, 0xe8c872, 1).lineBetween(-22, 0, 18, 0);
+      g.lineStyle(2, 0xffffff, 1).lineBetween(-14, 0, 18, 0);
+      g.fillStyle(0xffffff, 1).fillTriangle(28, 0, 16, -6, 16, 6);
+      g.lineStyle(2.5, 0xd4503f, 0.95).lineBetween(-18, -5, 8, -5).lineBetween(-18, 5, 8, 5);
+      if (extra > 0) g.lineStyle(1.5, 0xffe08a, 0.9).lineBetween(-24, -9, 4, -9).lineBetween(-24, 9, 4, 9);
+      g.setScale(0.5, 0.8);
+      this.fade(g, 260, { scaleX: 1.25, scaleY: 1 });
+      this.glow(to, 0xe8c872, 46 + extra * 24, 240, DEPTH_FX, 0.85);
+      this.ring({ x: to.x, y: to.y - 6 }, extra >= 1 ? 0xd4503f : 0xe8c872, 16 + extra * 6, 2.5, 260);
+      this.emit('melee_spark3', 'tfx_spark', { x: to.x, y: to.y - 6 }, 6 + Math.round(extra * 6), {
+        lifespan: 300,
+        speed: { min: 70, max: 160 },
+        scale: { start: 0.65, end: 0 },
+        tint: [0xe8c872, 0xffffff, 0xd4503f],
         blendMode: ADD,
       });
+      return;
     }
-    if (tier >= 3) this.glow(mid, 0xe8c872, 34 + extra * 16, 200, DEPTH_FX, 0.7);
+    if (tier >= 2) {
+      // 정규병: 강철빛 이중 베기 + 불꽃
+      g.lineStyle(5, 0x1b1713, 0.3).beginPath();
+      g.arc(0, 0, 15, -1.2, 1.2);
+      g.strokePath();
+      g.setBlendMode(ADD);
+      g.lineStyle(3.5, 0x9fc8ff, 1).beginPath();
+      g.arc(0, 0, 15, -1.2, 1.2);
+      g.strokePath();
+      g.lineStyle(2, 0xffffff, 1).beginPath();
+      g.arc(0, 0, 10, -1.0, 1.0);
+      g.strokePath();
+      g.setScale(0.6);
+      this.fade(g, 230, { scale: 1.2 });
+      this.glow(to, 0x9fc8ff, 30 + extra * 16, 200, DEPTH_FX, 0.7);
+      this.emit('melee_spark', 'tfx_spark', { x: to.x, y: to.y - 6 }, 3 + Math.round(extra * 3), {
+        lifespan: 240,
+        speed: { min: 50, max: 120 },
+        scale: { start: 0.5, end: 0 },
+        tint: [0xffffff, 0x9fc8ff],
+        blendMode: ADD,
+      });
+      return;
+    }
+    // 의용병: 짧은 흰 베기 + 흙먼지
+    g.lineStyle(4, 0x1b1713, 0.25).beginPath();
+    g.arc(0, 0, 10, -1.0, 1.0);
+    g.strokePath();
+    g.lineStyle(2.5, 0xffffff, 0.95).beginPath();
+    g.arc(0, 0, 10, -1.0, 1.0);
+    g.strokePath();
+    g.setScale(0.6);
+    this.fade(g, 180, { scale: 1.1 });
+    this.emit('melee_dust', 'tfx_dot', { x: to.x, y: to.y + 4 }, 2, { lifespan: 300, speed: { min: 15, max: 40 }, angle: { min: 200, max: 340 }, scale: { start: 0.7, end: 0.2 }, alpha: { start: 0.45, end: 0 }, tint: 0x8a7a64 });
   }
 
   // ───────── 강화 ─────────
