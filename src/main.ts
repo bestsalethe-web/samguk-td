@@ -14,6 +14,9 @@ import { EndingScene } from './scenes/EndingScene';
 import { LANG, langSample, tl } from './i18n';
 import { WEB_FONTS } from './ui/theme';
 
+/** PC판 빌드(vite --mode desktop): 글꼴을 함께 넣었으므로 Google Fonts를 받지 않는다 */
+const BUNDLED_FONTS = import.meta.env.MODE === 'desktop';
+
 // 글자 선명도: 고해상도 화면에서 Phaser 텍스트를 2배 해상도로 렌더링
 const origText = Phaser.GameObjects.GameObjectFactory.prototype.text;
 Phaser.GameObjects.GameObjectFactory.prototype.text = function (x: number, y: number, t: string | string[], style?: Phaser.Types.GameObjects.Text.TextStyle) {
@@ -28,7 +31,7 @@ Phaser.GameObjects.GameObjectFactory.prototype.text = function (x: number, y: nu
 async function loadFonts() {
   document.documentElement.lang = LANG === 'zh' ? 'zh-Hans' : LANG;
   document.title = tl('삼국 수성전 : 도원의 맹세');
-  if (LANG === 'zh' || LANG === 'ja') {
+  if (!BUNDLED_FONTS && (LANG === 'zh' || LANG === 'ja')) {
     const fam = LANG === 'zh' ? 'Noto+Sans+SC:wght@400;500;700&family=Noto+Serif+SC:wght@400;700' : 'Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;700';
     const link = document.createElement('link');
     link.rel = 'stylesheet';

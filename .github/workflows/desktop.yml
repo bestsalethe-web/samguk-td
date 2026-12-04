@@ -1,0 +1,30 @@
+name: Build Windows desktop
+
+# PC판(Windows x64) 실행 파일 빌드. 결과 zip은 실행(Actions) 화면의 Artifacts에서 내려받는다.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['art_ref/**', '**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SamgukDefense-win-x64
+          path: release/*.zip
+          retention-days: 30

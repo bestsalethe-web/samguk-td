@@ -89,3 +89,14 @@ python3 scripts/build_maps_v2.py   # 맵 배경 재생성(현행 v2: 곡선 길�
 `public/sprites/units/` 는 적 8종·적장 3명·보스 장각·병영 병사의 동작 시트(2행×4열, 셀 192px: 1행 걷기 8fps, 2행 공격 10fps)와 메타 JSON입니다. 원본은 공유 폴더 `art_ref/sprites/raw_units/`, 변환은 `art_ref/build_unit_sprites.py`. 메타의 `displayScale`(표시 키 `displayHeightPx` 기준)로 크기를, `faceLeft`로 원본 방향을 맞춥니다. `enemies.json`/`towers.json`(병영 `soldierSprite`) 의 `sprite` 키를 지우면 임시 도형으로 돌아갑니다. 적장은 금색 발밑 고리, 보스는 주홍 고리로 구분합니다.
 
 `public/sprites/towers/` 는 4계열×3단계 건물 PNG(2배 해상도, 0.5배 표시, 하단 중앙 = 기단 바닥)입니다. 변환은 `art_ref/build_tower_sprites.py`, `towers.json` 의 `image` 키를 지우면 임시 사각형으로 돌아갑니다.
+
+## PC판(Windows) 실행 파일
+
+Electron으로 웹 게임을 Windows 실행 파일로 묶는다(STOVE·Steam 배포용).
+
+- 실행해 보기: `npm run desktop` (빌드 후 Electron 창으로 실행, 개발용 F12 개발자 도구)
+- Windows 빌드: `npm run dist:win` → `release/SamgukDefense-<버전>-win-x64.zip` (Windows에서 실행 권장). GitHub Actions `Build Windows desktop`이 `main`·`claude/**` 푸시마다 같은 zip을 만들어 Artifacts에 올린다.
+- 구조: `desktop/main.cjs`(창·전체화면·단축키 차단·`app://game/` 주소로 dist 제공), `desktop/preload.cjs`(게임에 `window.samgukDesktop` 노출), `src/desktop.ts`(게임 쪽 사용부)
+- 저장: localStorage가 `%APPDATA%\SamgukDefense\`에 남는다. **`productName`·`app.setName('SamgukDefense')`를 바꾸면 저장이 끊기므로 고정.** 웹판 저장과는 별개(슬롯 내보내기·가져오기로 옮길 수 있음)
+- 글꼴: PC판은 인터넷 없이도 같은 글꼴이 나오도록 `desktop/fonts/`의 글꼴을 넣는다(`vite --mode desktop`). **번역 문구에 새 한자·가나를 넣었으면 `python3 scripts/desktop_fonts.py`(pip install fonttools brotli)로 다시 만들 것.** 한글은 음절 전체가 들어 있다.
+- 조작: F11 또는 Alt+Enter 전체화면, 설정 > 화면, 타이틀 > 종료 = 게임 종료. 출시 빌드에서는 새로고침·개발자 도구·확대 단축키를 막는다(`SAMGUK_DEBUG=1`이면 허용)

@@ -6,6 +6,7 @@ import { DIFF_IDS, DIFF_SEAL, DIFF_TAG, currentDiff, diffLines } from '../game/d
 import { loadSave, resetSave, writeSave, type DifficultyId } from '../game/save';
 import { setSoundOn, setVolumeStep, sfx, soundOn, volumeStep } from '../game/audio';
 import { LANG, LANGS, setLang, tl, type Lang } from '../i18n';
+import { isFullscreen, setFullscreen } from '../desktop';
 
 const W = 1280;
 const H = 720;
@@ -219,7 +220,7 @@ function volumeControl(sc: Phaser.Scene, right: number, y: number, kind: 'bgm' |
 /** 설정: 난이도 · 배경음악 · 효과음 · 적 정보 카드 · 튜토리얼 · 언어 · 진행 초기화 */
 export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () => void; onReset?: () => void } = {}) {
   const PW = 620;
-  const PH = 634;
+  const PH = 700;
   const px = W / 2 - PW / 2;
   const py = H / 2 - PH / 2;
   const sv = loadSave();
@@ -265,7 +266,19 @@ export function openSettings(sc: Phaser.Scene, gd: GameData, o: { onChange?: () 
     }, { origin: 'right', size: 14, depth: 5, tone: sv.settings.tutorialDone ? 'ink' : 'jade' });
     const y2 = row(5, tl('언어 · Language'), tl('바꾸면 게임을 다시 불러옵니다(진행은 유지)'));
     new UiButton(sc, px + PW - 40, y2, 120, 36, langLabel(LANG), () => openLanguage(sc), { origin: 'right', size: 14, depth: 5, tone: 'gold' });
-    const y3 = row(6, tl('진행 초기화'), tl('별·병장기·도감·장비가 모두 지워집니다'));
+    // 화면: 창 / 전체화면 (F11로도 전환). 현재 상태는 비동기로 받아 버튼 글자만 바꾼다
+    const yf = row(6, tl('화면'), tl('창 모드 / 전체화면 (F11로도 전환)'));
+    const fsLabel = (on: boolean) => {
+      if (fsBtn.text.active) fsBtn.setText(on ? tl('전체화면') : tl('창 모드'));
+    };
+    const fsBtn = new UiButton(sc, px + PW - 40, yf, 120, 36, tl('창 모드'), () => {
+      void isFullscreen().then((on) => {
+        fsLabel(!on);
+        return setFullscreen(!on);
+      });
+    }, { origin: 'right', size: 14, depth: 5, tone: 'ink' });
+    void isFullscreen().then(fsLabel);
+    const y3 = row(7, tl('진행 초기화'), tl('별·병장기·도감·장비가 모두 지워집니다'));
     new UiButton(sc, px + PW - 40, y3, 120, 36, tl('초기화…'), () => {
       openConfirm(sc, tl('진행 초기화'), tl('지금까지의 별·병장기·도감·장비 기록을 모두 지웁니다.\n되돌릴 수 없습니다.'), tl('초기화'), () => {
         const keep = { ...loadSave().settings };

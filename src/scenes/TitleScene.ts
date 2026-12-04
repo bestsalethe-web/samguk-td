@@ -9,6 +9,7 @@ import { openSlots } from '../ui/slots';
 import { currentLead } from '../game/deploy';
 import { diffDef } from '../game/difficulty';
 import { LANG, tl } from '../i18n';
+import { DESKTOP } from '../desktop';
 
 const W = 1280;
 const H = 720;
@@ -202,6 +203,10 @@ export class TitleScene extends Phaser.Scene {
         openCredits(this);
         return;
       case 'quit':
+        if (DESKTOP) {
+          openConfirm(this, tl('종료'), tl('진행은 자동으로 저장되어 있습니다.\n게임을 종료할까요?'), tl('게임 종료'), () => void DESKTOP!.quit());
+          return;
+        }
         openConfirm(this, tl('종료'), tl('진행은 자동으로 저장되어 있습니다.\n브라우저 탭을 닫으면 종료됩니다.'), tl('창 닫기'), () => {
           window.close();
           // 스크립트로 연 창이 아니면 닫히지 않음 → 안내만
