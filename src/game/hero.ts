@@ -52,6 +52,8 @@ export class Hero implements Blocker, DamageSource {
   post: Pt;
   alive = true;
   present: boolean; // 원군은 소환 중에만 true
+  /** 일기토 패배로 이탈(웨이브 종료 후 복귀) */
+  benched = false;
   presentT = 0; // 원군 남은 시간
   callCd = 0; // 원군 재호출 대기
   respawnT = 0;
@@ -321,6 +323,8 @@ export interface HeroCtx {
   deal(src: DamageSource, e: Enemy, raw: number, opts?: { skill?: boolean; ignoreArmor?: boolean }): number;
   float(p: Pt, s: string, color: string): void;
   toast(msg: string, secs?: number): void;
+  /** 장비 일갈: 공포에 걸린 적(사기 -10 처리) */
+  onRoar?(feared: Enemy[]): void;
 }
 
 export class HeroSystem {
@@ -405,6 +409,30 @@ export class HeroSystem {
     return true;
   }
 
+  /** 일기토 패배: 다음 웨이브 시작까지 이탈. 원군은 즉시 귀환 */
+  bench(h: Hero) {
+    if (h.reinforcement) {
+      this.dismiss(h);
+      return;
+    }
+    h.releaseTarget();
+    h.present = false;
+    h.benched = true;
+    h.gfx.setVisible(false);
+  }
+
+  /** 웨이브 시작 시 이탈 영웅 복귀(집결 위치, HP 가득) */
+  returnBenched() {
+    for (const h of this.heroes) {
+      if (!h.benched) continue;
+      h.benched = false;
+      h.present = true;
+      this.revive(h);
+      h.gfx.setVisible(true);
+      this.ctx.toast(`${h.name} 복귀`, 2);
+    }
+  }
+
   private dismiss(h: Hero) {
     h.releaseTarget();
     h.present = false;
@@ -467,7 +495,7 @@ export class HeroSystem {
   private findTarget(center: Pt, range: number, self: Blocker): Enemy | null {
     let best: Enemy | null = null;
     for (const e of this.ctx.enemies()) {
-      if (!e.alive || e.done || e.unblockableFor > 0 || e.fearT > 0) continue;
+      if (!e.alive || e.done || !e.blockable) continue;
       if (dist(e.pos, center) > range) continue;
       if (e.blockers.includes(self)) return e;
       if (!best) best = e;
@@ -497,7 +525,7 @@ export class HeroSystem {
       return;
     }
     const t = h.target;
-    if (t && (!t.alive || t.done || t.unblockableFor > 0 || t.fearT > 0 || dist(t.pos, h.post) > rules.engageRange * 1.6)) h.releaseTarget();
+    if (t && (!t.alive || t.done || !t.blockable || dist(t.pos, h.post) > rules.engageRange * 1.6)) h.releaseTarget();
     if (!h.target) {
       // 사거리 안 적이 없으면 근처 형제가 붙잡은 적을 지원(협공)
       const e = this.findTarget(h.post, rules.engageRange, h) ?? this.assistTarget(h);
@@ -583,7 +611,7 @@ export class HeroSystem {
         m.alive = false;
         continue;
       }
-      if (m.target && (!m.target.alive || m.target.done || m.target.unblockableFor > 0 || m.target.fearT > 0 || dist(m.target.pos, m.post) > 140)) m.release();
+      if (m.target && (!m.target.alive || m.target.done || !m.target.blockable || dist(m.target.pos, m.post) > 140)) m.release();
       if (!m.target) {
         const e = this.findTarget(m.post, 90, m);
         if (e && e.blockers.length < 4) {
@@ -637,6 +665,7 @@ export class HeroSystem {
 
   /** 사용 가능 여부: null 이면 가능, 문자열이면 불가 사유 */
   canCast(h: Hero, s: SkillState): string | null {
+    if (h.benched) return '이탈';
     if (!h.present) return '출전 전';
     if (!h.alive) return '부활 대기';
     if (s.cd > 0) return `대기 ${Math.ceil(s.cd)}초`;
@@ -717,6 +746,7 @@ export class HeroSystem {
           e.releaseBlockers();
         }
         this.fx.roar(h.pos, r, feared.map((e) => ({ ...e.pos })));
+        this.ctx.onRoar?.(feared);
         break;
       }
       case 'sweep': {

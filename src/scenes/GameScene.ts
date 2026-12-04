@@ -4,6 +4,9 @@ import { PathLine, dist, rand } from '../game/path';
 import { Blocker, DamageSource, Enemy, FONT, Projectile, Shell, Soldier, Tower } from '../game/entities';
 import { Telemetry } from '../game/telemetry';
 import { Hero, HeroSystem } from '../game/hero';
+import { MoraleSystem, gradeOf } from '../game/morale';
+import { DuelOffer, DuelResult, DuelSystem } from '../game/duel';
+import { simulateManual } from '../game/duelRules';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
 
@@ -60,6 +63,9 @@ export class GameScene extends Phaser.Scene {
   private noHeroes = false;
   private cards: HeroCard[] = [];
   private autoBtn!: Phaser.GameObjects.Text;
+  private morale!: MoraleSystem;
+  duel!: DuelSystem;
+  private airPaths = new Set<number>();
 
   // UI
   private hudText!: Phaser.GameObjects.Text;
@@ -106,6 +112,7 @@ export class GameScene extends Phaser.Scene {
     this.selHero = null;
     this.placing = null;
     this.cards = [];
+    this.airPaths = new Set(this.stage.airPaths ?? []);
     (window as unknown as { __td: unknown }).__td = this; // 자동 테스트·콘솔 디버그용
   }
 
@@ -130,7 +137,11 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5, 1)
       .setDepth(85)
       .setVisible(false);
-    this.input.keyboard?.on('keydown-SPACE', () => this.togglePause());
+    this.setupMoraleDuel();
+    this.input.keyboard?.on('keydown-SPACE', () => (this.duel.busy ? this.duel.tap() : this.togglePause()));
+    this.input.keyboard?.on('keydown-D', () => {
+      if (!this.paused && this.phase !== 'over') this.duel.openFirst();
+    });
     this.input.keyboard?.on('keydown-ESC', () => {
       this.closePanel();
       this.selectHero(null);
@@ -160,7 +171,23 @@ export class GameScene extends Phaser.Scene {
   private drawMap() {
     this.add.rectangle(W / 2, H / 2, W, H, 0x3b4a3a);
     const g = this.add.graphics().setDepth(1);
-    for (const p of this.stage.paths) {
+    this.stage.paths.forEach((p, idx) => {
+      if (!this.airPaths.has(idx)) return;
+      // 공중 경로: 길 없이 하늘색 점선
+      for (let k = 0; k < p.length - 1; k++) {
+        const a = p[k];
+        const b = p[k + 1];
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        for (let d = 0; d < len; d += 26) {
+          const t0 = d / len;
+          const t1 = Math.min(1, (d + 14) / len);
+          g.lineStyle(4, 0x9fd8f0, 0.55);
+          g.lineBetween(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0, a.x + (b.x - a.x) * t1, a.y + (b.y - a.y) * t1);
+        }
+      }
+      this.add.text(Math.max(p[0].x, 0) + 20, p[0].y - 24, '공중 경로', { fontFamily: FONT, fontSize: '13px', color: '#9fd8f0' }).setDepth(3);
+    });
+    for (const p of this.stage.paths.filter((_, idx) => !this.airPaths.has(idx))) {
       g.lineStyle(52, 0x8c7a5b, 1);
       g.beginPath();
       g.moveTo(p[0].x, p[0].y);
@@ -170,7 +197,7 @@ export class GameScene extends Phaser.Scene {
     }
     // 본진(출구)
     const ends = new Map<string, Pt>();
-    for (const p of this.stage.paths) {
+    for (const p of this.stage.paths.filter((_, idx) => !this.airPaths.has(idx))) {
       const e = p[p.length - 1];
       ends.set(`${e.x},${e.y}`, e);
     }
@@ -195,7 +222,7 @@ export class GameScene extends Phaser.Scene {
     });
     // 진입로 깃발(웨이브 예고·조기 호출)
     const starts = new Map<string, Pt>();
-    for (const p of this.stage.paths) starts.set(`${p[0].y}`, p[1]);
+    for (const p of this.stage.paths.filter((_, idx) => !this.airPaths.has(idx))) starts.set(`${p[0].y}`, p[1]);
     for (const p of starts.values()) {
       const fx = 46;
       const bg = this.add.rectangle(0, 0, 84, 50, 0x7a1f1f).setStrokeStyle(2, 0xf2d27a);
@@ -299,6 +326,15 @@ export class GameScene extends Phaser.Scene {
       }
     }
     if (grade >= 2) {
+      const dist = new Map<string, number>();
+      for (const o of order) {
+        const d = this.gd.enemies[o.enemy];
+        if (!d || d.kind !== '일반') continue;
+        const g = d.morale ?? '하';
+        dist.set(g, (dist.get(g) ?? 0) + 1);
+      }
+      const ordered = ['하', '중', '상', '면역'].filter((g) => dist.has(g)).map((g) => `${g} ${dist.get(g)}`);
+      if (ordered.length) lines.push(`사기 저항: ${ordered.join(' · ')}`);
       const leaders = order.map((o, i) => ({ ...o, i })).filter((o) => this.gd.enemies[o.enemy]?.kind !== '일반');
       lines.push(
         leaders.length
@@ -356,6 +392,9 @@ export class GameScene extends Phaser.Scene {
       deal: (src, e, raw, opts) => this.dealDamage(src, e, opts?.ignoreArmor ? raw : raw * (1 - e.def.armor), !!opts?.skill),
       float: (p, t, c) => this.floatText(p, t, c),
       toast: (m, secs) => this.toast(m, secs),
+      onRoar: (feared) => {
+        for (const w of new Set(feared.filter((e) => gradeOf(e) !== '면역').map((e) => e.wave))) this.morale.roar(w);
+      },
     });
     const q = new URLSearchParams(location.search);
     if (q.get('autoskill') === '1') this.heroSys.autoSkill = true;
@@ -471,7 +510,8 @@ export class GameScene extends Phaser.Scene {
       const bondTxt = h.present && h.alive && h.bond >= 2 ? ` · 결속 ${h.bond}인` : '';
       c.title.setText(`${h.name} Lv${h.level}${h.reinforcement ? ' (원군)' : ''}${bondTxt}`);
       let st: string;
-      if (!h.present) st = '대기 중';
+      if (h.benched) st = '일기토 패배 · 다음 웨이브 복귀';
+      else if (!h.present) st = '대기 중';
       else if (!h.alive) st = h.reinforcement ? '전사(귀환)' : `부활 ${Math.ceil(h.respawnT)}초`;
       else st = `HP ${Math.ceil(h.hp)}/${h.maxHp} · ${h.ordered ? '이동' : h.inContact ? '교전' : '대기'}`;
       if (h.warGod > 0) st += ` · 무신 +${Math.round(h.warGod * 100)}%`;
@@ -673,6 +713,8 @@ export class GameScene extends Phaser.Scene {
 
   private startWave(idx: number, bonus: number) {
     this.waveIdx = idx;
+    this.morale.ensure(idx);
+    this.heroSys.returnBenched();
     this.phase = 'spawning';
     this.waveClock = 0;
     this.queue = [];
@@ -711,19 +753,21 @@ export class GameScene extends Phaser.Scene {
     if (def.kind !== '일반') {
       e.log = { key, name: def.name, kind: def.kind, hp: e.maxHp, wave: this.waveIdx + 1, spawnT: this.now, firstHitT: null, endT: null, result: 'alive', dwell: 0 };
       this.tele.units.push(e.log);
-      this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
+      if (this.duel.canOffer(e)) this.duel.offer(e);
+      else this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
     }
   }
 
   // ───────────────────────── 루프 ─────────────────────────
   update(_time: number, deltaMs: number) {
-    if (this.phase !== 'over' && !this.paused) {
+    if (this.duel.busy) this.duel.update(deltaMs); // 일기토 중: 본 전투 정지
+    else if (this.phase !== 'over' && !this.paused) {
       let simDt = Math.min(deltaMs / 1000, 0.1) * this.speed;
       while (simDt > 1e-6) {
         const dt = Math.min(STEP, simDt);
         this.tick(dt);
         simDt -= dt;
-        if ((this.phase as Phase) === 'over') break;
+        if ((this.phase as Phase) === 'over' || this.duel.busy) break;
       }
     }
     this.updateHud();
@@ -756,12 +800,15 @@ export class GameScene extends Phaser.Scene {
     const combat = this.enemies.length > 0;
     if (combat) this.tele.combatTime += dt;
 
+    this.tickAuras();
     this.tickEnemies(dt);
     this.tickTowers(dt, combat);
     this.heroSys.tick(dt, combat);
     if (this.heroSys.autoSkill) this.heroSys.autoReinforce();
     this.tickProjectiles(dt);
     this.tickShells(dt);
+    this.morale.tick(dt);
+    this.duel.tick(dt);
     this.cleanup();
 
     if (this.lives <= 0) this.endGame('lose');
@@ -773,10 +820,19 @@ export class GameScene extends Phaser.Scene {
       if (!e.alive || e.done) continue;
       if (e.unblockableFor > 0) e.unblockableFor -= dt;
       if (e.slowT > 0) e.slowT -= dt;
+      if (e.atkBuffT > 0) e.atkBuffT -= dt;
       if (e.bleedT > 0) {
         e.bleedT -= dt;
         if (e.bleedSrc) this.dealDamage(e.bleedSrc, e, e.bleedDps * dt, true);
         if (!e.alive) continue;
+      }
+      // 사기 도주: 경로 역주행, 입구 밖으로 나가면 처치 판정(금 30%)
+      if (e.fleeing) {
+        e.d -= e.moveSpeed * dt;
+        e.pos = e.path.pointAt(Math.max(0, e.d));
+        e.sync();
+        if (e.d <= 0) this.escape(e);
+        continue;
       }
       // 장비 일갈: 공포 → 경로 역주행, 저지·공격 불가
       if (e.fearT > 0) {
@@ -803,7 +859,7 @@ export class GameScene extends Phaser.Scene {
         if (e.meleeCd <= 0) {
           e.meleeCd = e.def.meleeInterval;
           const b = contact[0];
-          b.takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * (b.isHero ? 1 : e.def.vsSoldierMult ?? 1));
+          b.takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * e.atkMult * (b.isHero ? 1 : e.def.vsSoldierMult ?? 1));
         }
         if (e.def.breakBlockAfter && e.blockedTime >= e.def.breakBlockAfter) {
           e.unblockableFor = 4;
@@ -820,7 +876,7 @@ export class GameScene extends Phaser.Scene {
             const s = this.nearestBlocker(e.pos, e.def.ranged.range);
             if (s) {
               e.rangedCd = e.def.meleeInterval;
-              s.takeDamage(rand(e.def.meleeMin, e.def.meleeMax));
+              s.takeDamage(rand(e.def.meleeMin, e.def.meleeMax) * e.atkMult);
             }
           }
         }
@@ -902,7 +958,7 @@ export class GameScene extends Phaser.Scene {
   private tickSiege(t: Tower, dt: number, combat: boolean, covered: Set<Enemy>) {
     const range = t.def.range ?? 0;
     const rad = t.splashRadius;
-    const inRange = this.enemies.filter((e) => e.alive && !e.done && dist(e.pos, t.pos) <= range);
+    const inRange = this.enemies.filter((e) => e.alive && !e.done && !e.flying && dist(e.pos, t.pos) <= range);
     for (const e of inRange) covered.add(e);
     t.cd -= dt;
     if (!inRange.length) {
@@ -937,7 +993,7 @@ export class GameScene extends Phaser.Scene {
       const t = sh.tower;
       const rad = t.splashRadius;
       for (const e of this.enemies) {
-        if (!e.alive || e.done || dist(e.pos, sh.to) > rad) continue;
+        if (!e.alive || e.done || e.flying || dist(e.pos, sh.to) > rad) continue;
         if (t.def.slowPct && t.slowDur > 0) {
           e.slowPct = Math.max(e.slowT > 0 ? e.slowPct : 0, t.def.slowPct);
           e.slowT = Math.max(e.slowT, t.slowDur);
@@ -967,7 +1023,7 @@ export class GameScene extends Phaser.Scene {
     const rally = t.rally!;
     const block = t.def.blockRange ?? 70;
     // 대상 유효성
-    if (s.target && (!s.target.alive || s.target.done || s.target.unblockableFor > 0 || dist(s.target.pos, rally) > block * 1.6)) {
+    if (s.target && (!s.target.alive || s.target.done || !s.target.blockable || dist(s.target.pos, rally) > block * 1.6)) {
       s.target.blockers = s.target.blockers.filter((x) => x !== s);
       s.target = null;
     }
@@ -975,7 +1031,7 @@ export class GameScene extends Phaser.Scene {
     if (!s.target) {
       let best: Enemy | null = null;
       for (const e of this.enemies) {
-        if (!e.alive || e.done || e.unblockableFor > 0 || e.fearT > 0) continue;
+        if (!e.alive || e.done || !e.blockable) continue;
         if (dist(e.pos, rally) > block) continue;
         if (!best) best = e;
         else if (e.blockers.length < best.blockers.length) best = e;
@@ -1078,12 +1134,17 @@ export class GameScene extends Phaser.Scene {
     return dealt;
   }
 
-  private kill(e: Enemy) {
+  private kill(e: Enemy, escaped = false) {
     e.done = true;
-    this.gold += e.def.gold;
+    const wasFleeing = e.fleeing;
+    const gold = this.morale.goldFor(e, escaped);
+    this.gold += gold;
+    if (!escaped) this.morale.onKill(e);
+    const wl = this.tele.waves[e.wave];
+    if (wasFleeing) wl.routKilled = (wl.routKilled ?? 0) + (escaped ? 0 : 1);
     const w = this.tele.waves[e.wave];
     w.killed++;
-    w.killGold += e.def.gold;
+    w.killGold += gold;
     const ta = this.tele.type(e.key, e.def.name);
     ta.killed++;
     ta.dwellSum += e.dwell;
@@ -1093,13 +1154,98 @@ export class GameScene extends Phaser.Scene {
       e.log.endT = this.now;
       e.log.firstHitT = e.firstHitT;
       e.log.dwell = e.dwell;
-      this.toast(`${e.def.name} 처치 (+${e.def.gold}금, 첫 피격부터 ${(this.now - (e.firstHitT ?? this.now)).toFixed(1)}초)`, 3);
+      if (!e.duelKilled) this.toast(`${e.def.name} 처치 (+${e.def.gold}금, 첫 피격부터 ${(this.now - (e.firstHitT ?? this.now)).toFixed(1)}초)`, 3);
     }
-    this.floatText(e.pos, `+${e.def.gold}`, '#f2d27a');
+    this.floatText(e.pos, `+${gold}`, wasFleeing ? '#cfc9b8' : '#f2d27a');
+  }
+
+  /** 도주 적이 입구 밖으로 이탈: 처치 판정 + 금 30% */
+  private escape(e: Enemy) {
+    this.kill(e, true);
+  }
+
+  // ───────────────────────── 사기·일기토 ─────────────────────────
+  private setupMoraleDuel() {
+    this.morale = new MoraleSystem({
+      scene: this,
+      rules: this.gd.rules.morale,
+      enemies: () => this.enemies,
+      now: () => this.now,
+      gold: (n) => (this.gold += n),
+      float: (x, y, t, c) => this.floatText({ x, y }, t, c),
+    });
+    this.duel = new DuelSystem(
+      {
+        scene: this,
+        rules: this.gd.rules.duel,
+        heroes: () => this.heroSys.heroes,
+        onResult: (r) => this.onDuelResult(r),
+        toast: (m, secs) => this.toast(m, secs),
+      },
+      this.stage.duels ?? 0,
+    );
+  }
+
+  /** 북잡이 이속 오라·장보 피해 감소 오라(중첩 없음, 가장 큰 값) */
+  private tickAuras() {
+    const sources = this.enemies.filter((e) => e.alive && !e.done && !e.fleeing && (e.def.speedAura || e.def.guardAura));
+    for (const e of this.enemies) {
+      e.auraSpeed = 1;
+      e.dmgReduce = 0;
+      for (const src of sources) {
+        if (src === e) continue;
+        const d = dist(src.pos, e.pos);
+        if (src.def.speedAura && d <= src.def.speedAura.radius) e.auraSpeed = Math.max(e.auraSpeed, 1 + src.def.speedAura.pct);
+        if (src.def.guardAura && d <= src.def.guardAura.radius) e.dmgReduce = Math.max(e.dmgReduce, src.def.guardAura.pct);
+      }
+    }
+  }
+
+  private onDuelResult(r: DuelResult) {
+    const mr = this.gd.rules.morale;
+    const e = r.enemy;
+    this.tele.duels.push({
+      wave: e.wave + 1,
+      leader: e.def.name,
+      hero: r.hero.name,
+      auto: r.auto,
+      outcome: r.outcome,
+      score: r.score,
+      diff: r.params.diff,
+      perfectMs: Math.round(r.params.perfectMs),
+    });
+    if (!e.alive || e.done) return; // 결투 중 사망(일시정지라 정상적으로는 없음)
+    if (r.outcome === 'lose') {
+      e.atkBuffT = this.gd.rules.duel.loseAtkSecs;
+      e.atkBuffPct = this.gd.rules.duel.loseAtkBuff;
+      this.morale.change(e.wave, mr.duelLose, '일기토 패배');
+      this.heroSys.bench(r.hero);
+      if (this.selHero === r.hero) this.selectHero(null);
+      this.toast(`일기토 패배: ${r.hero.name} 이탈(다음 웨이브 복귀), ${e.def.name} 공격 +${Math.round(this.gd.rules.duel.loseAtkBuff * 100)}% · 적 사기 +${mr.duelLose}`, 4);
+      return;
+    }
+    e.duelKilled = true;
+    e.alive = false;
+    if (e.log) e.log.result = 'killed';
+    r.hero.log.kills++;
+    this.kill(e);
+    const loss = r.auto ? mr.duelAutoWin : r.outcome === 'perfect' ? mr.duelPerfect : mr.duelWin;
+    this.morale.change(e.wave, -loss, r.outcome === 'perfect' ? '일기토 대승' : '일기토 승리');
+    this.burst(e.pos, 0xffe066, 60);
+    this.toast(`일기토 ${r.outcome === 'perfect' ? '대승' : '승리'}: ${r.hero.name}, ${e.def.name} 처치 · 적 사기 -${loss}`, 4);
+  }
+
+  /** 자동 실측용: 화면 없이 즉시 일기토. mode = auto | manual:시그마:편향 */
+  botDuel(o: DuelOffer, mode: string) {
+    const heroes = this.duel.candidates().sort((a, b) => b.def.might - a.def.might);
+    if (!heroes.length) return null;
+    const r = this.duel.resolveInstant(o, heroes[0], mode, (p, sg, bs) => simulateManual(p, sg, bs));
+    return { leader: r.enemy.def.name, hero: r.hero.name, outcome: r.outcome, score: r.score };
   }
 
   private leak(e: Enemy) {
     e.done = true;
+    this.morale.onLeak(e);
     this.lives = Math.max(0, this.lives - e.def.livesCost);
     const w = this.tele.waves[e.wave];
     w.leaked++;
@@ -1148,6 +1294,15 @@ export class GameScene extends Phaser.Scene {
 
   // ───────────────────────── 종료·기록 ─────────────────────────
   private finalizeTelemetry() {
+    this.tele.morale = this.morale.waves.map((m) => ({
+      wave: m.wave + 1,
+      min: Math.round(m.min),
+      end: Math.round(m.value),
+      collapsed: m.collapsed,
+      routed: m.routed,
+      escaped: m.escaped,
+      routGold: m.routGold,
+    }));
     this.tele.livesLeft = this.lives;
     this.tele.goldLeft = this.gold;
     for (const e of this.enemies) {

@@ -13,6 +13,29 @@ export interface WaveLog {
   goldAtStart: number;
   towerDamage: number;
   heroDamage: number;
+  /** 도주 중 처치된 수 */
+  routKilled?: number;
+}
+
+export interface MoraleLog {
+  wave: number;
+  min: number;
+  end: number;
+  collapsed: boolean;
+  routed: number;
+  escaped: number;
+  routGold: number;
+}
+
+export interface DuelLog {
+  wave: number;
+  leader: string;
+  hero: string;
+  auto: boolean;
+  outcome: string;
+  score: number | null;
+  diff: number;
+  perfectMs: number;
 }
 
 export interface TowerLog {
@@ -63,6 +86,8 @@ export class Telemetry {
   types: Record<string, TypeAgg> = {};
   units: UnitLog[] = [];
   heroes: HeroLog[] = [];
+  morale: MoraleLog[] = [];
+  duels: DuelLog[] = [];
   result: 'win' | 'lose' | 'quit' | 'playing' = 'playing';
   livesLeft = 0;
   goldLeft = 0;
@@ -159,7 +184,16 @@ export class Telemetry {
       utilization: { archer: byFamily('archer'), barracks: byFamily('barracks'), mage: byFamily('mage'), siege: byFamily('siege'), hero: depT > 0 ? pct(dep.reduce((a, h) => a + h.busyTime, 0) / depT) : null },
       heroShare: { w3plus: share(this.waves.filter((w) => w.wave >= 3)), all: share(this.waves) },
       heroes: heroRows,
-      waves: this.waves.map((w) => ({ ...w, duration: w.endT != null ? r1(w.endT - w.startT) : null })),
+      waves: this.waves.map((w) => {
+        const m = this.morale.find((x) => x.wave === w.wave);
+        return { ...w, duration: w.endT != null ? r1(w.endT - w.startT) : null, moraleMin: m?.min ?? null, moraleEnd: m?.end ?? null, collapsed: m?.collapsed ?? false, routed: m?.routed ?? 0, escaped: m?.escaped ?? 0, routGold: m?.routGold ?? 0 };
+      }),
+      morale: {
+        collapsedWaves: this.morale.filter((m) => m.collapsed).map((m) => m.wave),
+        routed: this.morale.reduce((a, m) => a + m.routed, 0),
+        routGold: this.morale.reduce((a, m) => a + m.routGold, 0),
+      },
+      duels: this.duels,
       enemyTypes: typeRows,
       towers: towerRows,
       leadersAndBoss: leaders,

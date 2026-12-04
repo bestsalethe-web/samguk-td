@@ -1,5 +1,5 @@
 {
-  "_설명": "hp·speed(px/초)·armor(물리방어)·gold·livesCost 출처 ch1_game_data.json. meleeMin/Max/Interval(병사 상대 근접 피해)은 기획안 미정이라 프로토타입 추정값. 일반 유닛은 웨이브 n에서 HP×(1+0.04×(n-1)), 적장·보스 고정",
+  "_설명": "hp·speed(px/초)·armor(물리방어)·gold·livesCost·morale(사기 저항)·power(적장 무력) 출처 기획안 v1.0 6-2·ch1_game_data.json. meleeMin/Max/Interval(병사 상대 근접 피해)은 기획안 미정이라 프로토타입 추정값. 일반 유닛은 웨이브 n에서 HP×(1+0.04×(n-1)), 적장·보스 고정",
   "yellow_turban": {
     "name": "황건 잡병",
     "kind": "일반",
@@ -11,7 +11,8 @@
     "livesCost": 1,
     "meleeMin": 2,
     "meleeMax": 4,
-    "meleeInterval": 1.0
+    "meleeInterval": 1.0,
+    "morale": "하"
   },
   "yt_brute": {
     "name": "황건 역사",
@@ -25,7 +26,8 @@
     "meleeMin": 5,
     "meleeMax": 8,
     "meleeInterval": 1.2,
-    "vsSoldierMult": 1.5
+    "vsSoldierMult": 1.5,
+    "morale": "중"
   },
   "taoist": {
     "name": "태평도 도사",
@@ -42,7 +44,8 @@
     "healAura": {
       "radius": 100,
       "perSec": 8
-    }
+    },
+    "morale": "중"
   },
   "yt_slinger": {
     "name": "황건 투석병",
@@ -58,7 +61,8 @@
     "meleeInterval": 1.5,
     "ranged": {
       "range": 120
-    }
+    },
+    "morale": "하"
   },
   "yt_raider": {
     "name": "황건 마적",
@@ -73,7 +77,8 @@
     "meleeMax": 8,
     "meleeInterval": 1.0,
     "breakBlockAfter": 3,
-    "cavalry": true
+    "cavalry": true,
+    "morale": "중"
   },
   "yt_drummer": {
     "name": "황건 북잡이",
@@ -86,7 +91,14 @@
     "livesCost": 1,
     "meleeMin": 3,
     "meleeMax": 5,
-    "meleeInterval": 1.0
+    "meleeInterval": 1.0,
+    "morale": "중",
+    "moraleRegen": 1,
+    "speedAura": {
+      "radius": 100,
+      "pct": 0.1
+    },
+    "_speedAura": "기획안 6-2 「주변 적 이속 +10%」. 반경 100px은 추정(도사 회복 오라 반경 준용), 중첩 없음"
   },
   "yt_shield": {
     "name": "황건 목패병",
@@ -100,7 +112,25 @@
     "meleeMin": 3,
     "meleeMax": 6,
     "meleeInterval": 1.0,
-    "archerReduction": 0.3
+    "archerReduction": 0.3,
+    "morale": "중"
+  },
+  "talisman_ghost": {
+    "name": "부적 망령",
+    "kind": "일반",
+    "hp": 60,
+    "speed": 100,
+    "armor": 0,
+    "magicResist": 0.8,
+    "gold": 8,
+    "livesCost": 1,
+    "meleeMin": 0,
+    "meleeMax": 0,
+    "meleeInterval": 1.0,
+    "morale": "면역",
+    "flying": true,
+    "category": "공중",
+    "_flying": "공중: 병사·영웅 길막기 불가, 공성 공격 불가(궁병·책사만 공격). 스테이지 airPaths 경로로만 이동"
   },
   "deng_mao": {
     "name": "등무",
@@ -113,7 +143,10 @@
     "livesCost": 3,
     "meleeMin": 10,
     "meleeMax": 16,
-    "meleeInterval": 1.0
+    "meleeInterval": 1.0,
+    "morale": "지휘관",
+    "power": 55,
+    "moraleRegen": 0.5
   },
   "cheng_yuanzhi": {
     "name": "정원지",
@@ -126,7 +159,10 @@
     "livesCost": 3,
     "meleeMin": 12,
     "meleeMax": 18,
-    "meleeInterval": 1.0
+    "meleeInterval": 1.0,
+    "morale": "지휘관",
+    "power": 62,
+    "moraleRegen": 0.5
   },
   "zhang_bao": {
     "name": "장보",
@@ -139,7 +175,15 @@
     "livesCost": 5,
     "meleeMin": 15,
     "meleeMax": 22,
-    "meleeInterval": 1.0
+    "meleeInterval": 1.0,
+    "morale": "지휘관",
+    "power": 72,
+    "moraleRegen": 0.5,
+    "guardAura": {
+      "radius": 120,
+      "pct": 0.1
+    },
+    "_guardAura": "기획안 6-2: 반경 120px 적(장보 자신 제외) 받는 피해 -10%"
   },
   "zhang_jiao": {
     "name": "장각",
@@ -152,7 +196,10 @@
     "livesCost": 20,
     "meleeMin": 20,
     "meleeMax": 30,
-    "meleeInterval": 1.0
+    "meleeInterval": 1.0,
+    "morale": "면역"
   },
-  "_category": "category=첩보 예고 0단계에 보이는 적 계열(보병·기병·공중·수군). 없으면 cavalry=true는 기병, 나머지는 보병"
+  "_category": "category=첩보 예고 0단계에 보이는 적 계열(보병·기병·공중·수군). 없으면 cavalry=true는 기병, 나머지는 보병",
+  "_morale": "사기 저항(기획안 3-5): 하·중·상 = 처치 시 사기 -1/-2/-4, 혼란·붕괴 시 도주 판정. 면역 = 도주·사기 효과 없음. 지휘관 = 적장(도주 없음, 처치 시 사기 -30, 생존 중 moraleRegen 초당 회복)",
+  "_power": "적장 무력(기획안 3-6). 있으면 일기토 신청 가능"
 }

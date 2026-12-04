@@ -70,6 +70,75 @@ export interface EnemyDef {
   archerReduction?: number;
   /** 첩보 0단계 표시 계열(보병·기병·공중·수군). 없으면 cavalry 기준 */
   category?: string;
+  /** 사기 저항(기획안 3-5). 없으면 하 */
+  morale?: MoraleGrade;
+  /** 적장 무력(있으면 일기토 대상) */
+  power?: number;
+  /** 생존 중 소속 웨이브 사기 초당 회복(적장 0.5, 북잡이 1) */
+  moraleRegen?: number;
+  /** 공중 유닛: 길막기·공성 공격 불가 */
+  flying?: boolean;
+  /** 주변 적 이속 증가 오라(북잡이) */
+  speedAura?: { radius: number; pct: number };
+  /** 주변 적 받는 피해 감소 오라(장보, 자신 제외) */
+  guardAura?: { radius: number; pct: number };
+}
+
+export type MoraleGrade = '하' | '중' | '상' | '면역' | '지휘관';
+
+/** 사기 게이지 규칙(기획안 3-5). rules.json morale */
+export interface MoraleRules {
+  start: number;
+  regenCap: number;
+  killLoss: Record<string, number>;
+  leaderKill: number;
+  duelWin: number;
+  duelPerfect: number;
+  duelAutoWin: number;
+  duelLose: number;
+  leak: number;
+  regenMaxPerSec: number;
+  roar: number;
+  roarWaveMax: number;
+  shaken: number;
+  confused: number;
+  collapse: number;
+  shakenSpeed: number;
+  shakenAtk: number;
+  confuseEvery: number;
+  confuseFleeChance: number;
+  collapseMidFleeChance: number;
+  collapseHighSpeed: number;
+  collapseBonus: number;
+  fleeGoldKilled: number;
+  fleeGoldEscaped: number;
+  fleeSpeedMult: number;
+}
+
+/** 일기토 규칙(기획안 3-6). rules.json duel */
+export interface DuelRules {
+  offerSecs: number;
+  pickSecs: number;
+  mightDiffCap: number;
+  rounds: number;
+  target: number;
+  shortRoundsDiff: number;
+  shortRounds: number;
+  shortTarget: number;
+  perfectBase: number;
+  perfectPerMight: number;
+  perfectMin: number;
+  perfectMax: number;
+  goodMult: number;
+  ringSecs: number;
+  ringSpeedUpMight: number;
+  ringSpeedUp: number;
+  autoBase: number;
+  autoPerMight: number;
+  autoMin: number;
+  autoMax: number;
+  loseAtkBuff: number;
+  loseAtkSecs: number;
 }
 
 export interface SpawnDef { enemy: string; count: number; interval: number; delay: number; path: number }
@@ -95,6 +164,10 @@ export interface StageDef {
   heroLevel?: number;
   /** 원군 영웅(1-2 장비): 지정 위치에 duration초 소환, 재사용 대기 cooldown초 */
   reinforcements?: ReinforcementDef[];
+  /** 스테이지당 일기토 횟수(기획안 3-6: 1-1·1-2 1회, 1-3 2회) */
+  duels?: number;
+  /** 공중 전용 경로 번호(paths 인덱스). 길로 그리지 않고 점선 표시 */
+  airPaths?: number[];
 }
 
 export interface ReinforcementDef {
@@ -177,6 +250,8 @@ export interface Rules {
   siegeFlightTime?: number;
   /** 첩보 예고 등급 조건(기획안 3-9) */
   intel?: { grade1: { family: string; minTier: number }; grade2: { family: string; minTier: number } };
+  morale: MoraleRules;
+  duel: DuelRules;
 }
 
 export interface GameData {
