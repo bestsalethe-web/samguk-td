@@ -550,7 +550,12 @@ export class GameScene extends Phaser.Scene {
       const d = ld.d;
       const reinf = d.reinforce ? rest.map((hero) => ({ hero, ...d.reinforce!, level: d.reinforce!.level ?? lvl })) : [];
       const late = d.lateJoin && rest.length ? { ids: rest, ...d.lateJoin } : null;
-      this.heroSys.setup(heroes, spots, lvl, reinf, { mult, lead: ld.lead, late });
+      // 시작 위치: 스테이지 기본 편성(heroes)에 있던 장수는 원래 자리, 나머지는 남은 자리 순서대로
+      const base = this.stage.heroes ?? [];
+      const free = spots.filter((_, k) => !heroes.some((h) => base.indexOf(h) === k));
+      let fi = 0;
+      const heroSpots = heroes.map((h) => (base.indexOf(h) >= 0 && spots[base.indexOf(h)] ? spots[base.indexOf(h)] : free[fi++] ?? spots[0]));
+      this.heroSys.setup(heroes, heroSpots, lvl, reinf, { mult, lead: ld.lead, late });
       this.tele.lead = { lead: ld.lead, solo: isSolo(this.stage, this.loadout), heroes: [...heroes], rest };
     } else this.heroSys.setup(this.loadout.heroes, spots, this.stage.heroLevel ?? 1, this.stage.reinforcements ?? []);
     if (this.stage.gear) this.applyGear();
@@ -683,7 +688,7 @@ export class GameScene extends Phaser.Scene {
       let st: string;
       if (h.lateJoin) {
         const lj = h.lateJoin;
-        st = lj.earlyWave && lj.duelLeader ? `합류 대기: W${lj.wave} (${this.gd.enemies[lj.duelLeader]?.name ?? '적장'} 일기토 승리 시 W${lj.earlyWave})` : `합류 대기: W${lj.wave}`;
+        st = lj.earlyWave && lj.duelLeader ? `W${lj.wave} 합류 (일기토 승리 W${lj.earlyWave})` : `W${lj.wave} 합류`;
         if (lj.earlyWave && lj.duelLeader && this.duelWins.has(lj.duelLeader)) st = `W${lj.earlyWave} 시작 때 합류`;
       } else if (h.benched) st = '일기토 패배 · 다음 웨이브 복귀';
       else if (!h.present) st = '대기 중';

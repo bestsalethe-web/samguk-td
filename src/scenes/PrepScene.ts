@@ -201,7 +201,8 @@ export class PrepScene extends Phaser.Scene {
     this.panel(20, fy, W - 40, 150, '陣', '출전 편성');
     const leadName = ld ? gd.heroes[ld.lead].name : '';
     const lr = gd.heroRules.lead;
-    if (ld) this.T(170, fy + 17, ld.d.count === 1 ? `주장 ${leadName} 단독 출전 — 단기 보정 공격 ×${lr?.soloAtk[ld.lead] ?? 1} · HP ×${lr?.soloHp ?? 1} · 시작 금 +${lr?.soloGold ?? 0}` : `주장 ${leadName} 고정 + 장수 ${need - 1}명 선택 · 계책 최대 ${gd.stratagemSlots}장  —  명부에서 장수를 눌러 교체`, 13, CSS.dim);
+    const rec = ld ? (ld.d.recommend ?? []).find((h) => h !== ld.lead) : undefined;
+    if (ld) this.T(170, fy + 17, ld.d.count === 1 ? `주장 ${leadName} 단독 출전 — 단기 보정 공격 ×${lr?.soloAtk[ld.lead] ?? 1} · HP ×${lr?.soloHp ?? 1} · 시작 금 +${lr?.soloGold ?? 0}` : `주장 ${leadName} 고정 + 장수 ${need - 1}명 선택${rec ? ` · 추천 ${gd.heroes[rec].name}` : ''} · 계책 최대 ${gd.stratagemSlots}장  —  명부에서 눌러 교체`, 13, CSS.dim);
     else this.T(170, fy + 17, st.heroPool ? `장수 ${need}명 · 계책 최대 ${gd.stratagemSlots}장  —  아래 명부에서 장수를 눌러 출전시키세요` : `장수 ${need}명(이 스테이지 고정) · 계책 최대 ${gd.stratagemSlots}장`, 13, CSS.dim);
     // 장수 칸
     const slotW = 236;

@@ -627,8 +627,8 @@
   "deploy": {
     "count": 2,
     "recommend": [
-      "guan_yu",
       "zhang_fei",
+      "guan_yu",
       "liu_bei"
     ],
     "lateJoin": {
@@ -637,5 +637,5 @@
       "duelLeader": "zhang_bao"
     }
   },
-  "_deploy": "주장 + 자유 1. 남은 형제는 W10(장보를 일기토로 이기면 W8) 시작 때 합류 → 장각전 3형제 결속"
+  "_deploy": "주장 + 자유 1. 남은 형제는 W10(장보를 일기토로 이기면 W8) 시작 때 합류 → 장각전 3형제 결속. 추천 파트너 장비 → 관우(봇 실측: 장비 동행 시 누수 감소)"
 }
