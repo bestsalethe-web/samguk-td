@@ -1,0 +1,50 @@
+{
+  "_설명": "계책 카드(기획안 3-2). 출진 준비에서 최대 3장 장착, 전투 화면 오른쪽 아래 카드 → 맵 클릭. 스테이지 JSON stratagems = 그 스테이지에서 쓸 수 있는 계책. implemented=false는 출진 준비에 잠김 표시만",
+  "slots": 3,
+  "reinforce": {
+    "name": "원군 호출",
+    "unlock": "1-1",
+    "implemented": true,
+    "cooldown": 35,
+    "militia": 3,
+    "duration": 15,
+    "snap": 120,
+    "desc": "지정한 길에 의용병 3명 15초(HP 120, 공격 8~12)",
+    "_cooldown": "기획안 20초. 자동 플레이 실측에서 1-2 생명 14.3→18.3(쉬워짐)이라 35초로 조정(1-1·1-2 난이도 「보통」 유지)",
+    "_snap": "클릭 지점에서 가장 가까운 지상 경로로 붙이는 최대 거리(px, 추정). 의용병 HP·공격은 heroes.json rules.militia와 같음"
+  },
+  "fire": {
+    "name": "화공",
+    "unlock": "1-2",
+    "implemented": true,
+    "cooldown": 60,
+    "radius": 120,
+    "duration": 5,
+    "dps": 40,
+    "moraleLoss": 15,
+    "moraleMinHits": 5,
+    "desc": "반경 120 화염 5초, 초당 40 피해. 5명 이상 피격 시 적 사기 -15",
+    "_fire": "기획안 3-2·3-5. 화염 피해는 물리방어·술법저항을 무시(추정), 공중 유닛은 피해 없음(추정). 사기 -15는 화염 안에 사기 저항 있는 적이 동시에 moraleMinHits명 이상일 때 시전 1회당 웨이브별 1번. 바람 지형(+50% 면적, 추가 -5)은 1장에 없음"
+  },
+  "ambush": {
+    "name": "매복",
+    "unlock": "2-1",
+    "implemented": false,
+    "cooldown": 45,
+    "desc": "경로 지점 통과 적 3초 속박 + 50 피해"
+  },
+  "siege_order": {
+    "name": "공성 지시",
+    "unlock": "4-1",
+    "implemented": false,
+    "cooldown": 120,
+    "desc": "모든 공성 타워 10초간 공격 속도 2배"
+  },
+  "flood": {
+    "name": "수공",
+    "unlock": "5-3",
+    "implemented": false,
+    "cooldown": 90,
+    "desc": "강·하천 인접 경로 적 전체 200 피해 + 넉백"
+  }
+}

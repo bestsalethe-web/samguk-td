@@ -1,4 +1,4 @@
-import type { GameData, HeroDef, HeroRules, SpriteMeta, StageDef } from './types';
+import type { GameData, GearData, HeroDef, HeroRules, SpriteMeta, StageDef, StratagemDef } from './types';
 
 // 모든 밸런스 데이터는 public/data/*.json 에서 런타임 로드 → 코드 수정 없이 조정 가능
 async function getJson<T>(path: string): Promise<T> {
@@ -13,13 +13,18 @@ function strip<T extends object>(o: T): T {
 }
 
 export async function loadGameData(): Promise<GameData> {
-  const [towers, enemies, rules, index, heroFile] = await Promise.all([
+  const [towers, enemies, rules, index, heroFile, stratFile, gear] = await Promise.all([
     getJson<GameData['towers']>('towers.json'),
     getJson<GameData['enemies']>('enemies.json'),
     getJson<GameData['rules']>('rules.json'),
     getJson<{ stages: string[] }>('stages/index.json'),
     getJson<{ rules: HeroRules; heroes: Record<string, HeroDef> }>('heroes.json'),
+    getJson<Record<string, unknown>>('stratagems.json'),
+    getJson<GearData>('gear.json'),
   ]);
+  const stratAll = strip(stratFile);
+  const stratagemSlots = Number(stratAll.slots ?? 3);
+  delete stratAll.slots;
   const stages = await Promise.all(index.stages.map((id) => getJson<StageDef>(`stages/${id}.json`)));
   const heroes = strip(heroFile.heroes);
   // 동작 스프라이트(선택): heroes.json 의 "sprite" 경로에 메타 JSON이 있으면 사용, 없으면 회색 도형
@@ -39,5 +44,16 @@ export async function loadGameData(): Promise<GameData> {
       }
     }),
   );
-  return { towers: strip(towers), enemies: strip(enemies), rules: strip(rules), stages, heroes, heroRules: strip(heroFile.rules), sprites };
+  return {
+    towers: strip(towers),
+    enemies: strip(enemies),
+    rules: strip(rules),
+    stages,
+    heroes,
+    heroRules: strip(heroFile.rules),
+    sprites,
+    stratagems: stratAll as unknown as Record<string, StratagemDef>,
+    stratagemSlots,
+    gear: strip(gear),
+  };
 }

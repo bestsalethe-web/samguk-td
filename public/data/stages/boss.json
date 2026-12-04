@@ -1,7 +1,7 @@
 {
  "id": "boss",
  "name": "장각 실측",
- "note": "자유 배치 후 장각(HP 3,200) 1기 처치 시간 측정. 관우+장비 Lv3, 타워 4계열. 장각 스킬 미구현",
+ "note": "자유 배치 후 장각(HP 3,200) 1기 처치 시간 측정. 관우+장비 Lv3, 타워 4계열.",
  "heroes": [
   "guan_yu",
   "zhang_fei"
@@ -110,5 +110,13 @@
    ],
    "earlyCallMax": 0
   }
- ]
+ ],
+ "stratagems": [
+  "reinforce",
+  "fire"
+ ],
+ "_stratagems": "쓸 수 있는 계책(stratagems.json 키, 기획안 7-1: 1-1 원군, 1-2부터 원군·화공). 출진 준비에서 최대 3장 장착",
+ "terrain": "회색 박스(실측용)",
+ "test": true,
+ "_test": "실측용: 병장기 보상·도감 카드 없음"
 }

@@ -1,0 +1,27 @@
+{
+  "_설명": "영웅 장비(기획안 v1.1 4-3·8-5, MVP 범위). 무기 단련 1단계 + 찰갑. 해금: unlockAfter 스테이지 첫 클리어. 효과는 스테이지 JSON gear=true인 스테이지(1-3)에서만. 진행은 브라우저 localStorage(samguk_td_save)",
+  "unlockAfter": "1-2",
+  "weapons": {
+    "liu_bei": {
+      "name": "쌍고검",
+      "levels": [{ "cost": 3, "atk": 0.05, "flurryAdd": 10, "desc": "공격 +5%, 쌍고검 연격 피해 +10" }]
+    },
+    "guan_yu": {
+      "name": "청룡언월도",
+      "levels": [{ "cost": 3, "atk": 0.05, "bleedSecsAdd": 1, "desc": "공격 +5%, 청룡언월 출혈 3 → 4초" }]
+    },
+    "zhang_fei": {
+      "name": "장팔사모",
+      "levels": [{ "cost": 3, "atk": 0.05, "slowSecsAdd": 0.5, "desc": "공격 +5%, 휩쓸기 감속 시간 +0.5초" }]
+    }
+  },
+  "_weapons": "단련 2·3단계(2장·4장 진입)는 알파 범위. 출혈 연장은 초당 출혈 피해를 유지한 채 시간만 늘림(해석)",
+  "armors": {
+    "chalgap": { "name": "찰갑", "armorAdd": 0.15, "speedMult": 0.9, "count": 1, "desc": "물리 방어 +15%p, 이속 -10%" }
+  },
+  "_armors": "찰갑은 unlockAfter(1-2) 첫 클리어 시 1개 지급 → 출전 2명 중 1명만 장착. 추가 제작(병장기 4)은 2장부터",
+  "rewards": { "firstClear": 2, "threeStar": 1, "leaderKill": 1, "duelPerfect": 1 },
+  "_rewards": "병장기 획득(첫 회만): 스테이지 첫 클리어 2, 3성 첫 달성 1, 적장 격파(적장별) 1, 일기토 대승(적장별) 1. 1장 최대 15",
+  "stars": { "three": 18, "two": 10 },
+  "_stars": "승리 시 남은 생명 18 이상 3성, 10 이상 2성, 나머지 1성(추정, 생명 20 기준)"
+}

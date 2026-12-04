@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { GameData, HeroDef, HeroSkillDef, Pt, ReinforcementDef } from '../types';
+import type { GameData, HeroDef, HeroSkillDef, Pt, ReinforcementDef, WeaponLevel } from '../types';
 import { PathLine, dist, rand } from './path';
 import { Blocker, DamageSource, Enemy, FONT, Soldier, Tower } from './entities';
 import { SkillFx } from './skillFx';
@@ -65,6 +65,14 @@ export class Hero implements Blocker, DamageSource {
   warGod = 0; // 무신 누적 공격 보너스
   skills: SkillState[];
   log: HeroLog;
+  // 장비(기획안 v1.1 4-3): 1-3에서만 적용
+  gearAtk = 0;
+  armorAdd = 0;
+  speedMult = 1;
+  flurryAdd = 0;
+  bleedSecsAdd = 0;
+  slowSecsAdd = 0;
+  gearNames: string[] = [];
   gfx: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Rectangle;
   private ring: Phaser.GameObjects.Ellipse;
@@ -146,10 +154,36 @@ export class Hero implements Blocker, DamageSource {
     return this.skills.filter((s) => s.def.active);
   }
 
-  /** 결속·무신 반영 공격 배율 */
+  /** 결속·무신·무기 단련 반영 공격 배율 */
   attackBonus(rules: GameData['heroRules']): number {
     const b = this.bond >= 3 ? rules.bond3Atk : this.bond === 2 ? rules.bond2Atk : 0;
-    return 1 + b + this.warGod;
+    return (1 + b + this.warGod) * (1 + this.gearAtk);
+  }
+
+  /** 물리 방어(찰갑 +15%p) */
+  get armor(): number {
+    return Math.min(0.9, this.def.armor + this.armorAdd);
+  }
+
+  /** 이동 속도(찰갑 -10%) */
+  get speed(): number {
+    return this.def.speed * this.speedMult;
+  }
+
+  /** 장비 적용: 무기 단련 단계 효과 + 갑옷 */
+  equip(weaponName: string | null, wl: WeaponLevel | null, armor: { name: string; armorAdd: number; speedMult: number } | null) {
+    if (wl && weaponName) {
+      this.gearAtk = wl.atk;
+      this.flurryAdd = wl.flurryAdd ?? 0;
+      this.bleedSecsAdd = wl.bleedSecsAdd ?? 0;
+      this.slowSecsAdd = wl.slowSecsAdd ?? 0;
+      this.gearNames.push(`${weaponName} 단련1`);
+    }
+    if (armor) {
+      this.armorAdd = armor.armorAdd;
+      this.speedMult = armor.speedMult;
+      this.gearNames.push(armor.name);
+    }
   }
 
   /** 취권 반영 공격 간격 */
@@ -165,7 +199,7 @@ export class Hero implements Blocker, DamageSource {
     if (!this.alive || !this.present) return;
     const d = this.skill('drunken');
     if (d && this.hp / this.maxHp <= Number(d.def.threshold) && Math.random() < lv(d.def.dodge, d.level)) return;
-    const dmg = amount * (1 - this.def.armor) * (1 - this.bondDR);
+    const dmg = amount * (1 - this.armor) * (1 - this.bondDR);
     this.hp -= dmg;
     this.log.damageTaken += dmg;
     this.updateBar();
@@ -399,7 +433,7 @@ export class HeroSystem {
     if (h.present) return { ok: false, label: `원군 ${Math.ceil(h.presentT)}초` };
     if (this.ctx.waveNumber() < r.fromWave) return { ok: false, label: `원군 W${r.fromWave}부터` };
     if (h.callCd > 0) return { ok: false, label: `원군 대기 ${Math.ceil(h.callCd)}초` };
-    return { ok: true, label: `원군 호출(${r.duration}초)` };
+    return { ok: true, label: `${h.name} 합류(${r.duration}초)` };
   }
 
   summon(h: Hero, at: Pt): boolean {
@@ -530,7 +564,7 @@ export class HeroSystem {
 
   private tickHero(h: Hero, dt: number, combat: boolean) {
     const rules = this.rules;
-    const step = h.def.speed * dt;
+    const step = h.speed * dt;
     h.inContact = false;
     if (h.ordered) {
       this.moveTo(h, h.post, step, 0);
@@ -720,7 +754,7 @@ export class HeroSystem {
       case 'flurry': {
         const t = this.flurryTarget(h, s)!;
         const hits = Number(d.hits ?? 3);
-        const per = (lv(d.total, s.level) / hits) * bonus;
+        const per = ((lv(d.total, s.level) + h.flurryAdd) / hits) * bonus;
         for (let k = 0; k < hits; k++) {
           if (t.alive && !t.done) this.ctx.deal(h, t, per, { skill: true });
         }
@@ -735,7 +769,8 @@ export class HeroSystem {
         const half = (Number(d.arc) / 2) * (Math.PI / 180);
         const dmg = lv(d.damage, s.level) * bonus;
         const bleed = lv(d.bleed, s.level) * bonus;
-        const secs = Number(d.bleedSecs);
+        const secs = Number(d.bleedSecs) + h.bleedSecsAdd;
+        const bleedTotal = (bleed / Number(d.bleedSecs)) * secs; // 초당 출혈 유지, 시간만 연장
         const hitPts: Pt[] = [];
         for (const e of near) {
           const a = Math.atan2(e.pos.y - h.pos.y, e.pos.x - h.pos.x);
@@ -745,7 +780,7 @@ export class HeroSystem {
           this.ctx.deal(h, e, dmg, { skill: true });
           if (e.alive) {
             e.bleedT = secs;
-            e.bleedDps = bleed / secs;
+            e.bleedDps = bleedTotal / secs;
             e.bleedSrc = h;
           }
         }
@@ -772,7 +807,7 @@ export class HeroSystem {
         for (const e of swept) {
           this.ctx.deal(h, e, dmg, { skill: true });
           if (e.alive) {
-            e.slowT = Number(d.slowSecs);
+            e.slowT = Number(d.slowSecs) + h.slowSecsAdd;
             e.slowPct = lv(d.slow, s.level);
           }
         }
