@@ -1,7 +1,7 @@
 {
  "id": "boss",
  "name": "장각 실측",
- "note": "자유 배치 후 장각(HP 3,200) 1기 처치 시간 측정. 관우+장비 Lv3 출전(1-3 모델). 장각 스킬 미구현",
+ "note": "자유 배치 후 장각(HP 3,200) 1기 처치 시간 측정. 관우+장비 Lv3 출전(1-3 모델). 장각 스킬 미구현. 타워 4계열 전부 사용 가능(책사는 1-3 해금 예정, 1-3 맵 전까지 여기서 확인)",
  "heroes": [
   "guan_yu",
   "zhang_fei"
@@ -23,7 +23,9 @@
  "towerTierCap": 3,
  "families": [
   "archer",
-  "barracks"
+  "barracks",
+  "siege",
+  "mage"
  ],
  "paths": [
   [

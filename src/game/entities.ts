@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { EnemyDef, Pt, TowerDef } from '../types';
+import type { EnemyDef, MasteryLevel, Pt, TowerDef, TowerFamily } from '../types';
 import { PathLine, dist, rand } from './path';
 import type { TowerLog, UnitLog } from './telemetry';
 
@@ -51,6 +51,8 @@ export class Enemy {
   bleedT = 0;
   bleedDps = 0;
   bleedSrc: DamageSource | null = null;
+  /** 군사부 피격: 술법저항 감소(%p, 가장 큰 값 1개만) */
+  mrShred = 0;
   log: UnitLog | null = null;
   gfx: Phaser.GameObjects.Container;
   private body: Phaser.GameObjects.Shape;
@@ -83,6 +85,11 @@ export class Enemy {
 
   get moveSpeed(): number {
     return this.def.speed * (this.slowT > 0 ? 1 - this.slowPct : 1);
+  }
+
+  /** 술법 피해에 적용할 술법저항 */
+  get magicResist(): number {
+    return Math.max(0, this.def.magicResist - this.mrShred);
   }
 
   get blocked(): boolean {
@@ -154,13 +161,14 @@ export class Soldier implements Blocker {
     const barBg = scene.add.rectangle(0, -11, 16, 3, 0x000000, 0.6);
     this.hpBar = scene.add.rectangle(-8, -11, 16, 3, 0x7fd0ff).setOrigin(0, 0.5);
     this.gfx = scene.add.container(this.pos.x, this.pos.y, [body, barBg, this.hpBar]).setDepth(19);
-    this.applyStats(tower.def);
+    this.applyStats();
     this.hp = this.maxHp;
   }
 
-  applyStats(def: TowerDef) {
+  applyStats() {
+    const def = this.tower.def;
     const ratio = this.maxHp > 0 ? this.hp / this.maxHp : 1;
-    this.maxHp = def.soldierHp ?? 50;
+    this.maxHp = (def.soldierHp ?? 50) * (1 + (this.tower.mast.soldierHpPct ?? 0));
     this.armor = def.soldierArmor ?? 0;
     this.hp = this.maxHp * ratio;
     this.updateBar();
@@ -214,6 +222,9 @@ export class Tower implements DamageSource {
   target: Enemy | null = null;
   soldiers: Soldier[] = [];
   rally: Pt | null = null;
+  /** 숙련 스킬 레벨(0 = 미구매) */
+  masteryLevel = 0;
+  shots = 0; // 관통 주기 계산용
   log: TowerLog;
   gfx: Phaser.GameObjects.Container;
   private scene: Phaser.Scene;
@@ -228,8 +239,7 @@ export class Tower implements DamageSource {
     this.def = def;
     this.invested = def.cost;
     this.builtWaveCounter = wavesStarted;
-    const color = def.family === 'archer' ? 0x5a8f4a : 0x3f6aa8;
-    this.baseRect = scene.add.rectangle(0, 0, 44, 44, color).setStrokeStyle(3, 0x1d1f22);
+    this.baseRect = scene.add.rectangle(0, 0, 44, 44, FAMILY_STYLE[def.family].color).setStrokeStyle(3, 0x1d1f22);
     this.label = scene.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold', align: 'center' })
       .setOrigin(0.5);
@@ -272,8 +282,9 @@ export class Tower implements DamageSource {
   }
 
   refreshLabel() {
-    const short = this.def.family === 'archer' ? '궁' : '병';
-    this.label.setText(`${short}\n${this.def.tier}단`);
+    const short = FAMILY_STYLE[this.def.family].short;
+    const stars = this.masteryLevel > 0 ? ` ${'★'.repeat(this.masteryLevel)}` : '';
+    this.label.setText(`${short}\n${this.def.tier}단${stars}`);
     this.label.setLineSpacing(2);
   }
 
@@ -285,17 +296,50 @@ export class Tower implements DamageSource {
     this.log.tier = def.tier;
     this.log.invested = this.invested;
     this.refreshLabel();
-    for (const s of this.soldiers) s.applyStats(def);
+    for (const s of this.soldiers) s.applyStats();
     this.scene.tweens.add({ targets: this.gfx, scale: { from: 1.25, to: 1 }, duration: 200 });
   }
 
-  rollDamage(): number {
-    return rand(this.def.dmgMin, this.def.dmgMax);
+  /** 다음 숙련 레벨 구매비(없으면 null) */
+  get masteryNextCost(): number | null {
+    const m = this.def.mastery;
+    if (!m || this.masteryLevel >= m.levels.length) return null;
+    return m.costs[this.masteryLevel] ?? null;
   }
 
-  /** 격문 버프 반영 공격 간격 */
+  buyMastery() {
+    const cost = this.masteryNextCost;
+    if (cost == null) return;
+    this.masteryLevel++;
+    this.invested += cost;
+    this.log.invested = this.invested;
+    this.log.mastery = this.masteryLevel;
+    this.refreshLabel();
+    for (const s of this.soldiers) s.applyStats();
+    this.scene.tweens.add({ targets: this.gfx, scale: { from: 1.2, to: 1 }, duration: 200 });
+  }
+
+  /** 현재 숙련 레벨 효과(그 레벨의 총합) */
+  get mast(): MasteryLevel {
+    const m = this.def.mastery;
+    return m && this.masteryLevel > 0 ? m.levels[this.masteryLevel - 1] ?? {} : {};
+  }
+
+  rollDamage(): number {
+    return rand(this.def.dmgMin, this.def.dmgMax) * (1 + (this.mast.damagePct ?? 0));
+  }
+
+  get splashRadius(): number {
+    return (this.def.splashRadius ?? 0) + (this.mast.splashAdd ?? 0);
+  }
+
+  get slowDur(): number {
+    return this.mast.slowDur ?? this.def.slowDur ?? 0;
+  }
+
+  /** 격문·숙련(연사) 반영 공격 간격 */
   get interval(): number {
-    return this.def.attackSpeed / (this.hasteT > 0 ? 1 + this.hastePct : 1);
+    return this.def.attackSpeed / ((this.hasteT > 0 ? 1 + this.hastePct : 1) * (1 + (this.mast.attackSpeedPct ?? 0)));
   }
 
   destroy() {
@@ -312,7 +356,10 @@ export class Projectile {
   damage: number;
   speed: number;
   done = false;
-  gfx: Phaser.GameObjects.Rectangle;
+
+  /** 관통 화살(명중 후 뒤쪽 적 1명 추가 타격) */
+  pierce = false;
+  gfx: Phaser.GameObjects.Shape;
 
   constructor(scene: Phaser.Scene, tower: Tower, target: Enemy, damage: number, speed: number) {
     this.pos = { x: tower.pos.x, y: tower.pos.y - 10 };
@@ -320,7 +367,10 @@ export class Projectile {
     this.tower = tower;
     this.damage = damage;
     this.speed = speed;
-    this.gfx = scene.add.rectangle(this.pos.x, this.pos.y, 10, 2, 0xf2e6c8).setDepth(30);
+    this.gfx =
+      tower.def.family === 'mage'
+        ? scene.add.circle(this.pos.x, this.pos.y, 6, 0xc79bff).setStrokeStyle(2, 0xffffff, 0.8).setDepth(30)
+        : scene.add.rectangle(this.pos.x, this.pos.y, 10, 2, 0xf2e6c8).setDepth(30);
   }
 
   /** true 반환 시 명중 */
@@ -338,5 +388,52 @@ export class Projectile {
     return false;
   }
 }
+
+// ───────────────────────── 투석(공성) ─────────────────────────
+/** 지점 조준 포물선 투석: 비행 후 착탄 지점 반경 내 전원 피해 */
+export class Shell {
+  readonly tower: Tower;
+  readonly from: Pt;
+  readonly to: Pt;
+  readonly flight: number;
+  readonly damage: number;
+  t = 0;
+  done = false;
+  gfx: Phaser.GameObjects.Arc;
+  private shadow: Phaser.GameObjects.Ellipse;
+
+  constructor(scene: Phaser.Scene, tower: Tower, to: Pt, damage: number, flight: number) {
+    this.tower = tower;
+    this.from = { x: tower.pos.x, y: tower.pos.y - 12 };
+    this.to = to;
+    this.flight = flight;
+    this.damage = damage;
+    this.shadow = scene.add.ellipse(to.x, to.y, 16, 7, 0x000000, 0.35).setDepth(6);
+    this.gfx = scene.add.circle(this.from.x, this.from.y, 7, 0x6b5a48).setStrokeStyle(2, 0x2a2018).setDepth(31);
+  }
+
+  /** true 반환 시 착탄 */
+  step(dt: number): boolean {
+    this.t += dt;
+    const k = Math.min(1, this.t / this.flight);
+    const arc = Math.sin(Math.PI * k) * 90;
+    this.gfx.setPosition(this.from.x + (this.to.x - this.from.x) * k, this.from.y + (this.to.y - this.from.y) * k - arc);
+    this.shadow.setScale(0.6 + 0.6 * k);
+    return k >= 1;
+  }
+
+  destroy() {
+    this.gfx.destroy();
+    this.shadow.destroy();
+  }
+}
+
+/** 계열별 임시 도형 색·약칭(타워 아트 전까지) */
+export const FAMILY_STYLE: Record<TowerFamily, { color: number; short: string; name: string }> = {
+  archer: { color: 0x5a8f4a, short: '궁', name: '궁병' },
+  barracks: { color: 0x3f6aa8, short: '병', name: '병영' },
+  mage: { color: 0x7a4fa8, short: '책', name: '책사' },
+  siege: { color: 0x8a5a2a, short: '공', name: '공성' },
+};
 
 export const FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Nanum Gothic",sans-serif';

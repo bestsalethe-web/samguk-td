@@ -153,5 +153,6 @@
     "meleeMin": 20,
     "meleeMax": 30,
     "meleeInterval": 1.0
-  }
+  },
+  "_category": "category=첩보 예고 0단계에 보이는 적 계열(보병·기병·공중·수군). 없으면 cavalry=true는 기병, 나머지는 보병"
 }

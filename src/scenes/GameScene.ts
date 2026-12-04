@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import type { GameData, Pt, StageDef, TowerDef } from '../types';
 import { PathLine, dist, rand } from '../game/path';
-import { Blocker, DamageSource, Enemy, FONT, Projectile, Soldier, Tower } from '../game/entities';
+import { Blocker, DamageSource, Enemy, FONT, Projectile, Shell, Soldier, Tower } from '../game/entities';
 import { Telemetry } from '../game/telemetry';
 import { Hero, HeroSystem } from '../game/hero';
 
@@ -50,6 +50,8 @@ export class GameScene extends Phaser.Scene {
   private enemies: Enemy[] = [];
   private towers: (Tower | null)[] = [];
   private projectiles: Projectile[] = [];
+  private shells: Shell[] = [];
+  private intelText!: Phaser.GameObjects.Text;
   private tele!: Telemetry;
   private dmgMult = 1;
   private heroSys!: HeroSystem;
@@ -91,6 +93,7 @@ export class GameScene extends Phaser.Scene {
     this.enemies = [];
     this.towers = this.stage.slots.map(() => null);
     this.projectiles = [];
+    this.shells = [];
     this.flags = [];
     this.flagTexts = [];
     this.slotGfx = [];
@@ -121,6 +124,11 @@ export class GameScene extends Phaser.Scene {
       .text(W / 2, HUD_H + 24, '', { fontFamily: FONT, fontSize: '18px', color: '#ffe9a8', backgroundColor: '#000000aa', padding: { x: 10, y: 5 } })
       .setOrigin(0.5)
       .setDepth(100)
+      .setVisible(false);
+    this.intelText = this.add
+      .text(W / 2, H - 8, '', { fontFamily: FONT, fontSize: '14px', color: '#f2efe6', backgroundColor: '#15171ad0', padding: { x: 10, y: 6 }, align: 'left' })
+      .setOrigin(0.5, 1)
+      .setDepth(85)
       .setVisible(false);
     this.input.keyboard?.on('keydown-SPACE', () => this.togglePause());
     this.input.keyboard?.on('keydown-ESC', () => {
@@ -248,6 +256,62 @@ export class GameScene extends Phaser.Scene {
       this.flags[i].setVisible(label !== '');
       this.flagTexts[i].setText(label);
     }
+    const intel = label !== '' ? this.intelReport() : '';
+    this.intelText.setVisible(intel !== '').setText(intel);
+  }
+
+  // ───────────────────────── 첩보 예고(기획안 3-9) ─────────────────────────
+  /** 첩보 등급: 0 책사 없음 / 1 책사 1기 이상 / 2 군사부 1기 이상. 조건은 rules.intel */
+  intelGrade(): number {
+    const c = this.gd.rules.intel ?? { grade1: { family: 'mage', minTier: 1 }, grade2: { family: 'mage', minTier: 3 } };
+    const has = (q: { family: string; minTier: number }) => this.towers.some((t) => t && t.def.family === q.family && t.def.tier >= q.minTier);
+    return has(c.grade2) ? 2 : has(c.grade1) ? 1 : 0;
+  }
+
+  /** 다음 웨이브 예고 문구(대기 중에만). 등급별 공개 범위가 다름 */
+  intelReport(): string {
+    const idx = this.phase === 'prep' ? 0 : this.waveIdx + 1;
+    const wave = this.stage.waves[idx];
+    if (!wave) return '';
+    const grade = this.intelGrade();
+    const multi = this.paths.length > 1;
+    const lines: string[] = [`첩보 ${grade}단계${grade === 0 ? ' (책사 타워 없음)' : ''} · 다음 웨이브 ${idx + 1}`];
+    // 출현 순번 계산용 시간순 목록
+    const order: { t: number; enemy: string; path: number }[] = [];
+    for (const sp of wave.spawns) for (let k = 0; k < sp.count; k++) order.push({ t: sp.delay + k * sp.interval, enemy: sp.enemy, path: sp.path });
+    order.sort((a, b) => a.t - b.t);
+    const pathCount = Math.max(this.paths.length, ...order.map((o) => o.path + 1));
+    for (let p = 0; p < Math.min(pathCount, this.paths.length); p++) {
+      const here = order.filter((o) => Math.min(o.path, this.paths.length - 1) === p);
+      const head = multi ? `경로 ${p + 1}: ` : '';
+      if (!here.length) {
+        lines.push(`${head}적 없음`);
+        continue;
+      }
+      if (grade === 0) {
+        const cats = new Set(here.map((o) => this.enemyCategory(o.enemy)));
+        lines.push(`${head}${[...cats].join('·')}`);
+      } else {
+        const counts = new Map<string, number>();
+        for (const o of here) if (this.gd.enemies[o.enemy]?.kind === '일반') counts.set(o.enemy, (counts.get(o.enemy) ?? 0) + 1);
+        const list = [...counts].map(([k, n]) => `${this.gd.enemies[k]?.name ?? k}×${n}`).join(' · ');
+        lines.push(`${head}${list || (grade >= 2 ? '일반 병력 없음' : '병력 정보 불명')}`);
+      }
+    }
+    if (grade >= 2) {
+      const leaders = order.map((o, i) => ({ ...o, i })).filter((o) => this.gd.enemies[o.enemy]?.kind !== '일반');
+      lines.push(
+        leaders.length
+          ? `적장: ${leaders.map((o) => `${this.gd.enemies[o.enemy].name}(${multi ? `경로 ${o.path + 1}, ` : ''}${o.i + 1}번째 출현)`).join(', ')}`
+          : '적장: 없음',
+      );
+    }
+    return lines.join('\n');
+  }
+
+  private enemyCategory(key: string): string {
+    const d = this.gd.enemies[key];
+    return d?.category ?? (d?.cavalry ? '기병' : '보병');
   }
 
   private cycleSpeed() {
@@ -475,13 +539,27 @@ export class GameScene extends Phaser.Scene {
       } else {
         rows.push({ label: next ? `이 스테이지 최대 단계(${this.stage.towerTierCap})` : '최종 단계', enabled: false, cb: () => {} });
       }
+      const m = tower.def.mastery;
+      if (m) {
+        const cost = tower.masteryNextCost;
+        const lvl = tower.masteryLevel;
+        rows.push(
+          cost != null
+            ? {
+                label: `숙련 「${m.name}」 Lv${lvl + 1}  ${cost}금  ${m.desc[lvl] ?? ''}`,
+                enabled: this.gold >= cost,
+                cb: () => this.buyMastery(i),
+              }
+            : { label: `숙련 「${m.name}」 최대(Lv${lvl})  ${m.desc[lvl - 1] ?? ''}`, enabled: false, cb: () => {} },
+        );
+      }
       const refund = this.refundOf(tower);
       rows.push({ label: `판매  +${refund}금`, enabled: true, cb: () => this.sell(i) });
       this.showRange(s, tower.def);
     }
     const head = tower ? `${tower.def.name} (투자 ${tower.invested}금)` : `부지 ${i + 1}`;
     const items: Phaser.GameObjects.GameObject[] = [];
-    const pw = 400;
+    const pw = 450;
     const rowH = 34;
     const ph = 34 + rows.length * rowH + 8;
     const bg = this.add.rectangle(0, 0, pw, ph, 0x15171a, 0.95).setOrigin(0).setStrokeStyle(2, 0xb8a27a);
@@ -513,12 +591,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   private describe(def: TowerDef): string {
-    if (def.family === 'archer') return `피해 ${def.dmgMin}~${def.dmgMax} / ${def.attackSpeed}초 · 사거리 ${def.range}`;
+    const base = `피해 ${def.dmgMin}~${def.dmgMax} / ${def.attackSpeed}초 · 사거리 ${def.range}`;
+    if (def.family === 'archer') return base;
+    if (def.family === 'mage') return `${base} · 술법`;
+    if (def.family === 'siege') return `${base} · 광역 ${def.splashRadius}`;
     return `병사 ${def.soldierCount}명 HP ${def.soldierHp}${def.soldierArmor ? ` 방어 ${Math.round(def.soldierArmor * 100)}%` : ''}`;
   }
 
   private showRange(p: Pt, def: TowerDef) {
-    const r = def.family === 'archer' ? def.range ?? 0 : def.rallyRange ?? 0;
+    const r = def.family === 'barracks' ? def.rallyRange ?? 0 : def.range ?? 0;
     this.rangeCircle.setPosition(p.x, p.y).setRadius(r).setVisible(true);
   }
 
@@ -547,6 +628,17 @@ export class GameScene extends Phaser.Scene {
     this.gold -= def.cost;
     this.tele.goldSpent += def.cost;
     t.upgrade(t.def.next, def);
+    return true;
+  }
+
+  buyMastery(i: number): boolean {
+    const t = this.towers[i];
+    const cost = t?.masteryNextCost;
+    if (!t || cost == null || this.gold < cost) return false;
+    this.gold -= cost;
+    this.tele.goldSpent += cost;
+    t.buyMastery();
+    this.floatText(t.pos, `숙련 Lv${t.masteryLevel}`, '#f2d27a');
     return true;
   }
 
@@ -669,6 +761,7 @@ export class GameScene extends Phaser.Scene {
     this.heroSys.tick(dt, combat);
     if (this.heroSys.autoSkill) this.heroSys.autoReinforce();
     this.tickProjectiles(dt);
+    this.tickShells(dt);
     this.cleanup();
 
     if (this.lives <= 0) this.endGame('lose');
@@ -760,15 +853,17 @@ export class GameScene extends Phaser.Scene {
       if (!t) continue;
       if (combat) t.log.activeTime += dt;
       if (t.hasteT > 0) t.hasteT -= dt;
-      if (t.def.family === 'archer') {
+      if (t.def.family === 'siege') {
+        this.tickSiege(t, dt, combat, covered);
+      } else if (t.def.family !== 'barracks') {
+        // 궁병·책사: 단일 대상 투사체, 가장 앞선 적 우선
         const range = t.def.range ?? 0;
-        // 가장 앞선 적 우선
         let target: Enemy | null = null;
         for (const e of this.enemies) {
           if (!e.alive || e.done) continue;
           if (dist(e.pos, t.pos) <= range) {
             covered.add(e);
-            if (e.pending >= e.hp) continue; // 이미 치사량 화살이 날아가는 적은 건너뜀
+            if (e.pending >= e.hp) continue; // 이미 치사량 투사체가 날아가는 적은 건너뜀
             if (!target || e.d > target.d) target = e;
           }
         }
@@ -778,8 +873,11 @@ export class GameScene extends Phaser.Scene {
           if (combat) t.log.busyTime += dt;
           if (t.cd <= 0) {
             t.cd = t.interval;
-            const pr = new Projectile(this, t, target, t.rollDamage() * this.dmgMult, this.gd.rules.projectileSpeed);
-            target.pending += this.arrowDamage(pr.damage, target);
+            const speed = this.gd.rules.projectileSpeed * (t.def.family === 'mage' ? 0.75 : 1);
+            const pr = new Projectile(this, t, target, t.rollDamage() * this.dmgMult, speed);
+            t.shots++;
+            if (t.def.pierceEvery && t.shots % t.def.pierceEvery === 0) pr.pierce = true;
+            target.pending += this.towerHitDamage(t, pr.damage, target);
             this.projectiles.push(pr);
           }
         }
@@ -797,6 +895,59 @@ export class GameScene extends Phaser.Scene {
     }
     for (const e of covered) {
       e.dwell += dt;
+    }
+  }
+
+  /** 공성: 사거리 내 적 밀집 지점을 예측 조준해 투석, 착탄 시 광역 피해 */
+  private tickSiege(t: Tower, dt: number, combat: boolean, covered: Set<Enemy>) {
+    const range = t.def.range ?? 0;
+    const rad = t.splashRadius;
+    const inRange = this.enemies.filter((e) => e.alive && !e.done && dist(e.pos, t.pos) <= range);
+    for (const e of inRange) covered.add(e);
+    t.cd -= dt;
+    if (!inRange.length) {
+      t.target = null;
+      return;
+    }
+    if (combat) t.log.busyTime += dt;
+    if (t.cd > 0) return;
+    // 반경 안 적이 가장 많은 대상(동률이면 앞선 적)
+    let best = inRange[0];
+    let bestN = -1;
+    for (const e of inRange) {
+      let n = 0;
+      for (const o of inRange) if (dist(o.pos, e.pos) <= rad) n++;
+      if (n > bestN || (n === bestN && e.d > best.d)) {
+        best = e;
+        bestN = n;
+      }
+    }
+    t.target = best;
+    t.cd = t.interval;
+    const flight = this.gd.rules.siegeFlightTime ?? 0.9;
+    const moving = !best.blocked && best.fearT <= 0;
+    const aim = moving ? best.path.pointAt(Math.min(best.path.length, best.d + best.moveSpeed * flight)) : { ...best.pos };
+    this.shells.push(new Shell(this, t, aim, t.rollDamage() * this.dmgMult, flight));
+  }
+
+  private tickShells(dt: number) {
+    for (const sh of this.shells) {
+      if (sh.done || !sh.step(dt)) continue;
+      sh.done = true;
+      const t = sh.tower;
+      const rad = t.splashRadius;
+      for (const e of this.enemies) {
+        if (!e.alive || e.done || dist(e.pos, sh.to) > rad) continue;
+        if (t.def.slowPct && t.slowDur > 0) {
+          e.slowPct = Math.max(e.slowT > 0 ? e.slowPct : 0, t.def.slowPct);
+          e.slowT = Math.max(e.slowT, t.slowDur);
+        }
+        this.dealDamage(t, e, this.towerHitDamage(t, sh.damage, e));
+      }
+      // 착탄 표시: 반경 원 + 파편
+      const ring = this.add.circle(sh.to.x, sh.to.y, rad, 0xd98a3a, 0.28).setStrokeStyle(3, 0xffc27a, 0.9).setDepth(7);
+      ring.setScale(0.3);
+      this.tweens.add({ targets: ring, scale: 1, alpha: 0, duration: 380, onComplete: () => ring.destroy() });
     }
   }
 
@@ -872,15 +1023,41 @@ export class GameScene extends Phaser.Scene {
       if (p.step(dt)) {
         p.done = true;
         const e = p.target;
-        const dmg = this.arrowDamage(p.damage, e);
+        const t = p.tower;
+        const dmg = this.towerHitDamage(t, p.damage, e);
         e.pending = Math.max(0, e.pending - dmg);
-        this.dealDamage(p.tower, e, dmg);
+        this.dealDamage(t, e, dmg);
+        if (t.def.magicResistShred) e.mrShred = Math.max(e.mrShred, t.def.magicResistShred);
+        if (t.def.family === 'mage') this.burst(e.pos, 0xc79bff, 18);
+        if (p.pierce) {
+          // 관통: 맞은 적 뒤쪽(경로상 더 뒤) 60px 이내 가장 가까운 적 1명
+          let next: Enemy | null = null;
+          let nd = 60;
+          for (const o of this.enemies) {
+            if (o === e || !o.alive || o.done) continue;
+            const d = dist(o.pos, e.pos);
+            if (d <= nd) {
+              nd = d;
+              next = o;
+            }
+          }
+          if (next) this.dealDamage(t, next, this.towerHitDamage(t, p.damage, next));
+        }
       }
     }
   }
 
-  private arrowDamage(raw: number, e: Enemy): number {
-    return raw * (1 - e.def.armor) * (1 - (e.def.archerReduction ?? 0));
+  /** 타워 피해 계산: 술법은 술법저항, 물리는 방어(+궁병은 목패병 화살 감소) */
+  private towerHitDamage(t: Tower, raw: number, e: Enemy): number {
+    if (t.def.damageType === 'magic') return raw * (1 - e.magicResist);
+    const shield = t.def.family === 'archer' ? 1 - (e.def.archerReduction ?? 0) : 1;
+    return raw * (1 - e.def.armor) * shield;
+  }
+
+  private burst(p: Pt, color: number, r: number) {
+    const c = this.add.circle(p.x, p.y, r, color, 0.35).setStrokeStyle(2, color, 0.9).setDepth(29);
+    c.setScale(0.4);
+    this.tweens.add({ targets: c, scale: 1, alpha: 0, duration: 260, onComplete: () => c.destroy() });
   }
 
   /** 피해 적용(방어 반영 후 값) + 출처별 기록 */
@@ -958,6 +1135,10 @@ export class GameScene extends Phaser.Scene {
         }
       }
       this.enemies = this.enemies.filter((e) => !e.done);
+    }
+    if (this.shells.some((p) => p.done)) {
+      for (const p of this.shells) if (p.done) p.destroy();
+      this.shells = this.shells.filter((p) => !p.done);
     }
     if (this.projectiles.some((p) => p.done)) {
       for (const p of this.projectiles) if (p.done) p.gfx.destroy();
