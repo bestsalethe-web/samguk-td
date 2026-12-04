@@ -30,13 +30,16 @@ export class PrepScene extends Phaser.Scene {
   }
 
   preload() {
+    if (this.stage.background && !this.textures.exists(`menu_${this.stage.id}`)) this.load.image(`menu_${this.stage.id}`, this.stage.background);
     for (const [id, meta] of Object.entries(this.gd.sprites)) {
       if (meta.url && !this.textures.exists(`hero_${id}`)) this.load.spritesheet(`hero_${id}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
     }
   }
 
   create() {
-    this.add.rectangle(W / 2, H / 2, W, H, 0x1b1915);
+    const bgKey = `menu_${this.stage.id}`;
+    if (this.textures.exists(bgKey)) this.add.image(W / 2, H / 2, bgKey).setDisplaySize(W, H).setAlpha(0.22);
+    this.add.rectangle(W / 2, H / 2, W, H, 0x1b1713, this.textures.exists(bgKey) ? 0.86 : 1);
     this.render();
     this.input.keyboard?.on('keydown-ENTER', () => this.go());
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('menu'));

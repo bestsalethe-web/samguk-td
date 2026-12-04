@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import type { Pt } from '../types';
 import type { PathLine } from './path';
 import { FONT } from './entities';
+import { FONT_TITLE } from '../ui/theme';
 
 const W = 1280;
 const PREVIEW_MS = 3000;
@@ -80,13 +81,13 @@ export class ScoutSystem {
 
   private makeFlag(paths: number[], at: Pt, air: boolean): Entry {
     const sc = this.ctx.scene;
-    const col = air ? 0x2f6f78 : 0x8a1f1a;
+    const col = air ? 0x2f5f6a : 0x9a2a22;
     const pole = sc.add.rectangle(-34, 6, 4, 74, 0x3a2a1a);
-    const cloth = sc.add.polygon(0, -10, [-32, -26, 38, -26, 30, -10, 38, 6, -32, 6], col).setStrokeStyle(3, 0xf2d27a);
-    const title = sc.add.text(2, -20, air ? '斥候·空' : '斥候', { fontFamily: FONT, fontSize: '17px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
-    const icons = sc.add.text(2, 20, '', { fontFamily: FONT, fontSize: '13px', color: '#1d1a14', backgroundColor: '#f3ead2', padding: { x: 4, y: 1 } }).setOrigin(0.5);
-    const label = sc.add.text(2, 44, '', { fontFamily: FONT, fontSize: '13px', color: '#fff', backgroundColor: '#15171ad8', padding: { x: 5, y: 2 }, align: 'center' }).setOrigin(0.5, 0);
-    const hint = sc.add.text(2, -50, '', { fontFamily: FONT, fontSize: '12px', color: '#ffe066', fontStyle: 'bold', stroke: '#000', strokeThickness: 3 }).setOrigin(0.5);
+    const cloth = sc.add.polygon(0, -10, [-32, -26, 38, -26, 30, -10, 38, 6, -32, 6], col).setStrokeStyle(2, 0xe8c872);
+    const title = sc.add.text(2, -20, air ? '斥候·空' : '斥候', { fontFamily: FONT_TITLE, fontSize: '18px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
+    const icons = sc.add.text(2, 20, '', { fontFamily: FONT, fontSize: '12px', color: '#2a2018', fontStyle: 'bold', backgroundColor: '#f3e9d2', padding: { x: 6, y: 2 } }).setOrigin(0.5);
+    const label = sc.add.text(2, 44, '', { fontFamily: FONT, fontSize: '12px', color: '#f3e9d2', fontStyle: 'bold', backgroundColor: '#1b1713e6', padding: { x: 7, y: 3 }, align: 'center' }).setOrigin(0.5, 0);
+    const hint = sc.add.text(2, -50, '', { fontFamily: FONT, fontSize: '12px', color: '#e8c872', fontStyle: 'bold', stroke: '#14110d', strokeThickness: 4 }).setOrigin(0.5);
     // 위쪽 진입로는 길 아래, 나머지는 길 위에 세움(상단 HUD에 가리지 않게)
     const fy = at.y < 230 ? at.y + 84 : at.y - 76;
     const flag = sc.add.container(at.x, fy, [pole, cloth, title, icons, label, hint]).setDepth(50).setSize(84, 70).setInteractive({ useHandCursor: true });

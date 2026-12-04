@@ -13,6 +13,7 @@ import { BossSystem } from '../game/boss';
 import { ReportSystem } from '../game/report';
 import { ScoutSystem } from '../game/scout';
 import { defaultLoadout, grantFirst, loadSave, settleWin, writeSave } from '../game/save';
+import { C, CSS, FONT_TITLE, UiButton, drawFrame, frame } from '../ui/theme';
 
 type Phase = 'prep' | 'spawning' | 'waiting' | 'clearing' | 'over';
 
@@ -67,7 +68,7 @@ export class GameScene extends Phaser.Scene {
   private placing: Hero | null = null; // 원군 배치 대기
   private noHeroes = false;
   private cards: HeroCard[] = [];
-  private autoBtn!: Phaser.GameObjects.Text;
+  private autoBtn!: UiButton;
   private morale!: MoraleSystem;
   duel!: DuelSystem;
   private airPaths = new Set<number>();
@@ -86,9 +87,12 @@ export class GameScene extends Phaser.Scene {
   private rewardLines: string[] = [];
 
   // UI
-  private hudText!: Phaser.GameObjects.Text;
-  private speedBtn!: Phaser.GameObjects.Text;
-  private pauseBtn!: Phaser.GameObjects.Text;
+  private hudLives!: Phaser.GameObjects.Text;
+  private hudGold!: Phaser.GameObjects.Text;
+  private hudWave!: Phaser.GameObjects.Text;
+  private hudTime!: Phaser.GameObjects.Text;
+  private speedBtn!: UiButton;
+  private pauseBtn!: UiButton;
   private panel: Phaser.GameObjects.Container | null = null;
   private rangeCircle!: Phaser.GameObjects.Arc;
   private toastText!: Phaser.GameObjects.Text;
@@ -171,7 +175,7 @@ export class GameScene extends Phaser.Scene {
     this.setupHeroes();
     this.rangeCircle = this.add.circle(0, 0, 10, 0xffffff, 0.08).setStrokeStyle(2, 0xffffff, 0.5).setDepth(5).setVisible(false);
     this.toastText = this.add
-      .text(W / 2, HUD_H + 24, '', { fontFamily: FONT, fontSize: '18px', color: '#ffe9a8', backgroundColor: '#000000aa', padding: { x: 10, y: 5 } })
+      .text(W / 2, HUD_H + 26, '', { fontFamily: FONT, fontSize: '17px', color: CSS.paper, fontStyle: 'bold', backgroundColor: '#1b1713e8', padding: { x: 16, y: 7 } })
       .setOrigin(0.5)
       .setDepth(100)
       .setVisible(false);
@@ -294,25 +298,29 @@ export class GameScene extends Phaser.Scene {
 
   // ───────────────────────── HUD ─────────────────────────
   private buildHud() {
-    this.add.rectangle(W / 2, HUD_H / 2, W, HUD_H, 0x15171a, 0.92).setDepth(90);
-    this.hudText = this.add.text(14, HUD_H / 2, '', { fontFamily: FONT, fontSize: '18px', color: '#f2efe6' }).setOrigin(0, 0.5).setDepth(91);
-    const btn = (x: number, label: string, cb: () => void) => {
-      const t = this.add
-        .text(x, HUD_H / 2, label, { fontFamily: FONT, fontSize: '15px', color: '#f2efe6', backgroundColor: '#2c3036', padding: { x: 10, y: 6 } })
-        .setOrigin(1, 0.5)
-        .setDepth(91)
-        .setInteractive({ useHandCursor: true });
-      t.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-        ev.stopPropagation();
-        cb();
-      });
-      return t;
+    // 상단 바: 칠기 띠 + 금선. 왼쪽 인장 아이콘 수치, 가운데 사기 게이지(MoraleSystem), 오른쪽 버튼
+    const g = this.add.graphics().setDepth(90);
+    g.fillGradientStyle(0x2b231b, 0x2b231b, 0x15110d, 0x15110d, 0.96).fillRect(0, 0, W, HUD_H);
+    g.lineStyle(2, C.gold, 0.9).lineBetween(0, HUD_H - 1, W, HUD_H - 1);
+    g.lineStyle(1, C.verm, 0.8).lineBetween(0, HUD_H - 4, W, HUD_H - 4);
+    const chip = (x: number, seal: string, sealColor: number, w: number) => {
+      g.fillStyle(sealColor, 1).fillRect(x, HUD_H / 2 - 13, 24, 24);
+      g.lineStyle(1, 0xf3e9d2, 0.5).strokeRect(x + 2, HUD_H / 2 - 11, 20, 20);
+      this.add.text(x + 12, HUD_H / 2 - 1, seal, { fontFamily: FONT_TITLE, fontSize: '16px', color: '#f8eedb', fontStyle: 'bold' }).setOrigin(0.5).setDepth(91);
+      void w;
+      return this.add.text(x + 31, HUD_H / 2 - 1, '', { fontFamily: FONT, fontSize: '19px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(91);
     };
-    btn(W - 12, '나가기', () => this.endGame('quit'));
-    btn(W - 92, '기록 저장', () => this.downloadLog());
-    this.speedBtn = btn(W - 196, `${this.speed}배속`, () => this.cycleSpeed());
-    this.pauseBtn = btn(W - 290, '일시정지', () => this.togglePause());
-    this.autoBtn = btn(W - 384, '스킬 수동', () => this.toggleAutoSkill());
+    this.hudLives = chip(12, '命', C.verm, 70);
+    this.hudGold = chip(88, '金', 0x9a7a2a, 90);
+    this.hudWave = chip(188, '波', 0x3d5a6e, 80);
+    this.hudTime = this.add.text(278, HUD_H / 2 - 1, '', { fontFamily: FONT, fontSize: '15px', color: CSS.dim }).setOrigin(0, 0.5).setDepth(91);
+    this.add.text(336, HUD_H / 2 - 1, `${this.stage.id} ${this.stage.name}`, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(91);
+    const by = HUD_H / 2 - 1;
+    new UiButton(this, W - 10, by, 64, 32, '나가기', () => this.endGame('quit'), { origin: 'right', tone: 'verm', size: 13 });
+    new UiButton(this, W - 80, by, 48, 32, '기록', () => this.downloadLog(), { origin: 'right', size: 13 });
+    this.speedBtn = new UiButton(this, W - 134, by, 56, 32, `${this.speed}배속`, () => this.cycleSpeed(), { origin: 'right', size: 13 });
+    this.pauseBtn = new UiButton(this, W - 196, by, 72, 32, '일시정지', () => this.togglePause(), { origin: 'right', size: 13 });
+    this.autoBtn = new UiButton(this, W - 274, by, 80, 32, '스킬 수동', () => this.toggleAutoSkill(), { origin: 'right', size: 13 });
   }
 
   private toggleAutoSkill() {
@@ -326,9 +334,10 @@ export class GameScene extends Phaser.Scene {
     const wave = Math.max(0, this.waveIdx + 1);
     const mm = Math.floor(this.now / 60);
     const ss = Math.floor(this.now % 60);
-    this.hudText.setText(
-      `생명 ${this.lives}    금 ${this.gold}    웨이브 ${wave}/${total}    ${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}    ${this.stage.id} ${this.stage.name}`,
-    );
+    this.hudLives.setText(String(this.lives)).setColor(this.lives <= 5 ? CSS.verm : CSS.paper);
+    this.hudGold.setText(String(this.gold));
+    this.hudWave.setText(`${wave}/${total}`);
+    this.hudTime.setText(`${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`);
     this.scout.update();
     this.strat.refresh();
   }
@@ -353,8 +362,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.stage.waves[idx];
     const cats = new Set<string>();
     for (const sp of w?.spawns ?? []) if (paths.includes(Math.min(sp.path, this.paths.length - 1))) cats.add(this.enemyCategory(sp.enemy));
-    const ic: Record<string, string> = { 보병: '🛡보병', 기병: '🐎기병', 공중: '👻공중', 수군: '⛵수군' };
-    return [...cats].map((c) => ic[c] ?? c).join(' ');
+    return [...cats].join(' · ');
   }
 
   // ───────────────────────── 첩보 예고(기획안 3-9) ─────────────────────────
@@ -557,22 +565,24 @@ export class GameScene extends Phaser.Scene {
     this.heroSys.heroes.forEach((h, i) => {
       const y0 = HUD_H + 8 + i * (CARD_H + 6);
       const color = typeof h.def.color === 'number' ? h.def.color : parseInt(h.def.color.replace('#', ''), 16);
-      const bg = this.add.rectangle(x0, y0, CARD_W, CARD_H, 0x15171a, 0.9).setOrigin(0).setStrokeStyle(2, color).setDepth(85).setInteractive({ useHandCursor: true });
+      const { bg } = frame(this, x0, y0, CARD_W, CARD_H, { depth: 85, accent: C.gold, alpha: 0.92 });
+      bg.setInteractive({ useHandCursor: true });
+      this.add.rectangle(x0 + 4, y0 + 4, 4, CARD_H - 8, color, 1).setOrigin(0).setDepth(86);
       bg.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
         ev.stopPropagation();
         if (h.present) this.selectHero(this.selHero === h ? null : h);
         else if (h.reinforcement) this.beginReinforce(h);
       });
-      const title = this.add.text(x0 + 8, y0 + 5, '', { fontFamily: FONT, fontSize: '14px', color: '#f2d27a', fontStyle: 'bold' }).setDepth(86);
-      const status = this.add.text(x0 + 8, y0 + 24, '', { fontFamily: FONT, fontSize: '11px', color: '#cfc9b8' }).setDepth(86);
-      this.add.rectangle(x0 + 8, y0 + 42, CARD_W - 16, 5, 0x000000, 0.7).setOrigin(0, 0.5).setDepth(86);
-      const hpBar = this.add.rectangle(x0 + 8, y0 + 42, CARD_W - 16, 5, 0x9fe07a).setOrigin(0, 0.5).setDepth(86);
+      const title = this.add.text(x0 + 14, y0 + 6, '', { fontFamily: FONT_TITLE, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setDepth(86);
+      const status = this.add.text(x0 + 14, y0 + 25, '', { fontFamily: FONT, fontSize: '11px', color: CSS.dim }).setDepth(86);
+      this.add.rectangle(x0 + 14, y0 + 43, CARD_W - 22, 6, C.hpBg, 1).setOrigin(0, 0.5).setStrokeStyle(1, C.gold, 0.4).setDepth(86);
+      const hpBar = this.add.rectangle(x0 + 15, y0 + 43, CARD_W - 24, 4, C.hp).setOrigin(0, 0.5).setDepth(86);
       const btns: HeroCard['btns'] = [];
       h.actives.forEach((sk, k) => {
-        const bx = x0 + 6 + k * ((CARD_W - 12) / 2);
-        const bw = (CARD_W - 12) / 2 - 4;
-        const b = this.add.rectangle(bx, y0 + 52, bw, 24, 0x2c3036).setOrigin(0).setDepth(86).setInteractive({ useHandCursor: true });
-        const t = this.add.text(bx + bw / 2, y0 + 64, '', { fontFamily: FONT, fontSize: '11px', color: '#f2efe6', align: 'center' }).setOrigin(0.5).setDepth(87);
+        const bx = x0 + 12 + k * ((CARD_W - 18) / 2);
+        const bw = (CARD_W - 18) / 2 - 4;
+        const b = this.add.rectangle(bx, y0 + 52, bw, 26, C.ink2).setOrigin(0).setStrokeStyle(1, C.gold, 0.5).setDepth(86).setInteractive({ useHandCursor: true });
+        const t = this.add.text(bx + bw / 2, y0 + 65, '', { fontFamily: FONT, fontSize: '11px', color: CSS.paper, align: 'center', fontStyle: 'bold' }).setOrigin(0.5).setDepth(87);
         b.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
           ev.stopPropagation();
           this.castSkill(h, k);
@@ -581,11 +591,11 @@ export class GameScene extends Phaser.Scene {
         void sk;
       });
       const passives = h.skills.filter((sk) => !sk.def.active).map((sk) => sk.def.name).join('·');
-      this.add.text(x0 + 8, y0 + 82, h.gearNames.length ? `장비 ${h.gearNames.join('·')}` : `패시브 ${passives}`, { fontFamily: FONT, fontSize: '10px', color: '#8f8a7c' }).setDepth(86);
+      this.add.text(x0 + 14, y0 + 84, h.gearNames.length ? `장비 ${h.gearNames.join('·')}` : `패시브 ${passives}`, { fontFamily: FONT, fontSize: '10px', color: CSS.mute }).setDepth(86);
       let reinf: HeroCard['reinf'] = null;
       if (h.reinforcement) {
-        const rb = this.add.rectangle(x0 + 6, y0 + 52, CARD_W - 12, 24, 0x5a3a1a).setOrigin(0).setDepth(88).setInteractive({ useHandCursor: true });
-        const rt = this.add.text(x0 + CARD_W / 2, y0 + 64, '', { fontFamily: FONT, fontSize: '12px', color: '#ffe9a8' }).setOrigin(0.5).setDepth(89);
+        const rb = this.add.rectangle(x0 + 12, y0 + 52, CARD_W - 22, 26, 0x5a4520).setOrigin(0).setStrokeStyle(1, C.goldHi, 0.8).setDepth(88).setInteractive({ useHandCursor: true });
+        const rt = this.add.text(x0 + 12 + (CARD_W - 22) / 2, y0 + 65, '', { fontFamily: FONT, fontSize: '12px', color: '#fff1c8', fontStyle: 'bold' }).setOrigin(0.5).setDepth(89);
         rb.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
           ev.stopPropagation();
           this.beginReinforce(h);
@@ -608,14 +618,16 @@ export class GameScene extends Phaser.Scene {
       else st = `HP ${Math.ceil(h.hp)}/${h.maxHp} · ${h.ordered ? '이동' : h.inContact ? '교전' : '대기'}`;
       if (h.warGod > 0) st += ` · 무신 +${Math.round(h.warGod * 100)}%`;
       c.status.setText(st);
-      c.hpBar.width = (CARD_W - 16) * (h.present ? Math.max(0, h.hp / h.maxHp) : 0);
-      c.bg.setFillStyle(this.selHero === h ? 0x2a2f38 : 0x15171a, 0.9);
+      const hpR = h.present ? Math.max(0, h.hp / h.maxHp) : 0;
+      c.hpBar.width = (CARD_W - 24) * hpR;
+      c.hpBar.setFillStyle(hpR < 0.3 ? 0xd9563f : hpR < 0.6 ? 0xd9b04a : C.hp);
+      c.bg.setFillStyle(this.selHero === h ? 0x3a2f22 : C.ink, 0.92);
       const keys = ['Q', 'W'];
       for (const b of c.btns) {
         const sk = h.actives[b.skill];
         const why = this.heroSys.canCast(h, sk);
         const ready = !why;
-        b.bg.setFillStyle(ready ? 0x3a5a3a : 0x2c3036);
+        b.bg.setFillStyle(ready ? 0x2f4a32 : C.ink2).setStrokeStyle(1, ready ? C.jadeHi : C.gold, ready ? 0.9 : 0.4);
         b.text.setText(`${sk.def.name}\n${sk.cd > 0 ? `${Math.ceil(sk.cd)}초` : ready ? `준비(${keys[b.skill]})` : why}`);
         b.text.setFontSize(10);
         b.bg.setVisible(!c.reinf || h.present);
@@ -625,7 +637,7 @@ export class GameScene extends Phaser.Scene {
         const rs = this.heroSys.reinforceState(h);
         c.reinf.bg.setVisible(!h.present);
         c.reinf.text.setVisible(!h.present);
-        c.reinf.bg.setFillStyle(rs.ok ? 0x8a5a1a : 0x3a2a1a);
+        c.reinf.bg.setFillStyle(rs.ok ? 0x6e5428 : 0x2a231c);
         c.reinf.text.setText(this.placing === h ? '배치할 곳 클릭' : rs.label);
       }
     }
@@ -646,31 +658,22 @@ export class GameScene extends Phaser.Scene {
     this.placing = null;
     const s = this.stage.slots[i];
     const tower = this.towers[i];
-    const rows: { label: string; enabled: boolean; cb: () => void; hover?: () => void }[] = [];
+    type Row = { title: string; desc?: string; cost?: number; refund?: number; icon?: string; enabled: boolean; cb: () => void; hover?: () => void };
+    const rows: Row[] = [];
     if (!tower) {
       for (const fam of this.stage.families) {
         const key = `${fam}_1`;
         const def = this.gd.towers[key];
         if (!def) continue;
-        rows.push({
-          label: `${def.name}  ${def.cost}금  ${this.describe(def)}`,
-          enabled: this.gold >= def.cost,
-          cb: () => this.build(i, key),
-          hover: () => this.showRange(s, def),
-        });
+        rows.push({ title: def.name, cost: def.cost, desc: this.describe(def), icon: `tower_${key}`, enabled: this.gold >= def.cost, cb: () => this.build(i, key), hover: () => this.showRange(s, def) });
       }
     } else {
       const nextKey = tower.def.next;
       const next = nextKey ? this.gd.towers[nextKey] : undefined;
-      if (next && next.tier <= this.stage.towerTierCap) {
-        rows.push({
-          label: `업그레이드 → ${next.name}  ${next.cost}금  ${this.describe(next)}`,
-          enabled: this.gold >= next.cost,
-          cb: () => this.upgrade(i),
-          hover: () => this.showRange(s, next),
-        });
+      if (next && nextKey && next.tier <= this.stage.towerTierCap) {
+        rows.push({ title: `강화 → ${next.name}`, cost: next.cost, desc: this.describe(next), icon: `tower_${nextKey}`, enabled: this.gold >= next.cost, cb: () => this.upgrade(i), hover: () => this.showRange(s, next) });
       } else {
-        rows.push({ label: next ? `이 스테이지 최대 단계(${this.stage.towerTierCap})` : '최종 단계', enabled: false, cb: () => {} });
+        rows.push({ title: next ? `이 스테이지 최대 단계(${this.stage.towerTierCap})` : '최종 단계', enabled: false, cb: () => {} });
       }
       const m = tower.def.mastery;
       if (m) {
@@ -678,51 +681,72 @@ export class GameScene extends Phaser.Scene {
         const lvl = tower.masteryLevel;
         rows.push(
           cost != null
-            ? {
-                label: `숙련 「${m.name}」 Lv${lvl + 1}  ${cost}금  ${m.desc[lvl] ?? ''}`,
-                enabled: this.gold >= cost,
-                cb: () => this.buyMastery(i),
-              }
-            : { label: `숙련 「${m.name}」 최대(Lv${lvl})  ${m.desc[lvl - 1] ?? ''}`, enabled: false, cb: () => {} },
+            ? { title: `숙련 「${m.name}」 Lv${lvl + 1}`, cost, desc: m.desc[lvl] ?? '', enabled: this.gold >= cost, cb: () => this.buyMastery(i) }
+            : { title: `숙련 「${m.name}」 최대(Lv${lvl})`, desc: m.desc[lvl - 1] ?? '', enabled: false, cb: () => {} },
         );
       }
-      if (tower.def.family === 'barracks')
-        rows.push({ label: `집결지 이동 → 반경 ${tower.def.rallyRange ?? 150}px 안의 길 클릭`, enabled: true, cb: () => this.beginRally(tower) });
-      const refund = this.refundOf(tower);
-      rows.push({ label: `판매  +${refund}금`, enabled: true, cb: () => this.sell(i) });
+      if (tower.def.family === 'barracks') rows.push({ title: '집결지 이동', desc: `반경 ${tower.def.rallyRange ?? 150}px 안의 길 클릭`, enabled: true, cb: () => this.beginRally(tower) });
+      rows.push({ title: '판매', refund: this.refundOf(tower), enabled: true, cb: () => this.sell(i) });
       this.showRange(s, tower.def);
     }
-    const head = tower ? `${tower.def.name} (투자 ${tower.invested}금)` : `부지 ${i + 1}`;
+    const head = tower ? tower.def.name : `부지 ${i + 1} · 건설`;
+    const sub = tower ? `투자 ${tower.invested}금` : `보유 ${this.gold}금`;
     const items: Phaser.GameObjects.GameObject[] = [];
-    const pw = 450;
-    const rowH = 34;
-    const ph = 34 + rows.length * rowH + 8;
-    const bg = this.add.rectangle(0, 0, pw, ph, 0x15171a, 0.95).setOrigin(0).setStrokeStyle(2, 0xb8a27a);
-    items.push(bg, this.add.text(12, 8, head, { fontFamily: FONT, fontSize: '15px', color: '#f2d27a' }));
-    rows.forEach((r, k) => {
-      const y = 34 + k * rowH;
-      const rb = this.add.rectangle(6, y, pw - 12, rowH - 4, r.enabled ? 0x2c3036 : 0x222222).setOrigin(0);
-      const rt = this.add.text(14, y + (rowH - 4) / 2, r.label, { fontFamily: FONT, fontSize: '14px', color: r.enabled ? '#f2efe6' : '#777' }).setOrigin(0, 0.5);
+    const pw = 400;
+    const rowH = (r: Row) => (r.desc ? 48 : 36);
+    const ph = 44 + rows.reduce((t, r) => t + rowH(r) + 4, 0) + 6;
+    const bg = this.add.rectangle(0, 0, pw, ph, C.ink, 0.95).setOrigin(0);
+    const deco = this.add.graphics();
+    drawFrame(deco, 0, 0, pw, ph, C.gold);
+    items.push(bg, deco);
+    items.push(this.add.text(14, 12, head, { fontFamily: FONT_TITLE, fontSize: '17px', color: CSS.gold, fontStyle: 'bold' }));
+    items.push(this.add.text(pw - 14, 14, sub, { fontFamily: FONT, fontSize: '12px', color: CSS.dim }).setOrigin(1, 0));
+    let y = 42;
+    for (const r of rows) {
+      const h = rowH(r);
+      const sell = r.refund != null;
+      const base = r.enabled ? (sell ? 0x4a1d18 : C.ink2) : 0x1f1a15;
+      const hover = sell ? 0x6a231c : C.ink3;
+      const rb = this.add.rectangle(8, y, pw - 16, h, base, 1).setOrigin(0).setStrokeStyle(1, sell ? C.vermHi : C.gold, r.enabled ? 0.55 : 0.2);
+      items.push(rb);
+      let tx = 18;
+      if (r.icon && this.textures.exists(r.icon)) {
+        const im = this.add.image(8 + 26, y + h / 2 + 2, r.icon).setOrigin(0.5);
+        im.setScale(Math.min((h - 6) / im.height, 44 / im.width));
+        if (!r.enabled) im.setAlpha(0.4);
+        items.push(im);
+        tx = 62;
+      }
+      const tc = r.enabled ? CSS.paper : '#6f6656';
+      items.push(this.add.text(tx, y + (r.desc ? 7 : h / 2), r.title, { fontFamily: FONT, fontSize: '14px', color: tc, fontStyle: 'bold' }).setOrigin(0, r.desc ? 0 : 0.5));
+      if (r.desc) items.push(this.add.text(tx, y + 27, r.desc, { fontFamily: FONT, fontSize: '11px', color: r.enabled ? CSS.dim : '#5f574a', wordWrap: { width: pw - tx - 90 } }));
+      if (r.cost != null || sell) {
+        const label = sell ? `+${r.refund}` : `${r.cost}`;
+        const col = sell ? '#ffb4a6' : r.enabled ? CSS.gold : '#8a5a4a';
+        items.push(this.add.text(pw - 20, y + h / 2, `${label}금`, { fontFamily: FONT_TITLE, fontSize: '16px', color: col, fontStyle: 'bold' }).setOrigin(1, 0.5));
+      }
       if (r.enabled) {
         rb.setInteractive({ useHandCursor: true });
         rb.on('pointerover', () => {
-          rb.fillColor = 0x3e4550;
+          rb.fillColor = hover;
           r.hover?.();
         });
-        rb.on('pointerout', () => (rb.fillColor = 0x2c3036));
+        rb.on('pointerout', () => (rb.fillColor = base));
         rb.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
           ev.stopPropagation();
           r.cb();
           this.closePanel();
         });
       }
-      items.push(rb, rt);
-    });
-    const px = Phaser.Math.Clamp(s.x + 34, 8, W - pw - 8);
+      y += h + 4;
+    }
+    const px = Phaser.Math.Clamp(s.x + 40, 8, W - pw - 8);
     const py = Phaser.Math.Clamp(s.y - ph / 2, HUD_H + 8, H - ph - 8);
-    const finalX = s.x + 34 + pw > W ? s.x - 34 - pw : px;
-    this.panel = this.add.container(finalX, py, items).setDepth(80);
+    const finalX = s.x + 40 + pw > W - (CARD_W + 16) ? Math.max(8, s.x - 40 - pw) : px;
+    this.panel = this.add.container(finalX, py, items).setDepth(96);
     bg.setInteractive(); // 패널 클릭이 배경 클릭으로 새지 않게
+    this.panel.setAlpha(0).setScale(0.97);
+    this.tweens.add({ targets: this.panel, alpha: 1, scale: 1, duration: 110, ease: 'Quad.Out' });
   }
 
   private beginRally(t: Tower) {

@@ -696,4 +696,5 @@ export const FAMILY_STYLE: Record<TowerFamily, { color: number; short: string; n
   siege: { color: 0x8a5a2a, short: '공', name: '공성' },
 };
 
-export const FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","Nanum Gothic",sans-serif';
+import { FONT } from '../ui/theme';
+export { FONT };

@@ -219,27 +219,32 @@ export class MoraleSystem {
     const idx = this.shown.indexOf(wave);
     const b = idx >= 0 ? this.bars[idx] : null;
     if (!b) return;
-    const c = this.ctx.scene.add.rectangle(b.bg.x, b.bg.y, b.bg.width + 8, b.bg.height + 8, delta < 0 ? 0xffffff : 0xff4040, 0.6).setDepth(88);
+    const c = this.ctx.scene.add.rectangle(b.bg.x + b.bg.width / 2, b.bg.y, b.bg.width + 8, b.bg.height + 8, delta < 0 ? 0xffffff : 0xff4040, 0.6).setDepth(95);
     this.ctx.scene.tweens.add({ targets: c, alpha: 0, duration: 500, onComplete: () => c.destroy() });
-    this.ctx.float(b.bg.x + b.bg.width / 2 + 24, b.bg.y, `${delta > 0 ? '+' : ''}${Math.round(delta)}`, delta < 0 ? '#ffffff' : '#ff7070');
+    this.ctx.float(b.bg.x + b.bg.width / 2, b.bg.y + 28, `${delta > 0 ? '+' : ''}${Math.round(delta)}`, delta < 0 ? '#ffffff' : '#ff7070');
   }
 
   private shown: number[] = [];
 
-  /** 화면 상단 중앙: 적이 남은 웨이브별 사기 바(최대 3개) */
+  /** 상단 바 가운데(지도 밖): 적이 남은 웨이브별 사기 게이지(최대 3개) */
   private drawBars(live: Map<number, Enemy[]>) {
     const waves = [...live.keys()].sort((a, b) => a - b).slice(-3);
     this.shown = waves;
     const sc = this.ctx.scene;
-    const BW = 240;
-    const BH = 16;
+    const AREA_X0 = 492;
+    const AREA_W = 420;
+    const GAP = 12;
+    const n = Math.max(1, waves.length);
+    const BW = Math.min(220, (AREA_W - GAP * (n - 1)) / n);
+    const BH = 9;
     while (this.bars.length < waves.length) {
-      const bg = sc.add.rectangle(0, 0, BW, BH, 0x000000, 0.75).setOrigin(0, 0.5).setStrokeStyle(2, 0xf2efe6, 0.8).setDepth(86);
-      const fill = sc.add.rectangle(0, 0, BW, BH - 4, 0x6fbf5a).setOrigin(0, 0.5).setDepth(87);
-      const text = sc.add.text(0, 0, '', { fontFamily: FONT, fontSize: '14px', color: '#f2efe6', fontStyle: 'bold', stroke: '#000', strokeThickness: 4 }).setOrigin(1, 0.5).setDepth(87);
-      const marks = [this.r.shaken, this.r.confused, this.r.collapse].map(() => sc.add.rectangle(0, 0, 2, BH, 0xffffff, 0.7).setDepth(87));
+      const bg = sc.add.rectangle(0, 0, BW, BH, 0x0d0b09, 0.95).setOrigin(0, 0.5).setStrokeStyle(1, 0xc9a24f, 0.8).setDepth(92);
+      const fill = sc.add.rectangle(0, 0, BW, BH - 3, 0x6fbf5a).setOrigin(0, 0.5).setDepth(93);
+      const text = sc.add.text(0, 0, '', { fontFamily: FONT, fontSize: '12px', color: '#f3e9d2', fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(93);
+      const marks = [this.r.shaken, this.r.confused, this.r.collapse].map(() => sc.add.rectangle(0, 0, 1.5, BH + 4, 0xf3e9d2, 0.55).setDepth(94));
       this.bars.push({ bg, fill, text, marks });
     }
+    const x0 = AREA_X0 + (AREA_W - (BW * n + GAP * (n - 1))) / 2;
     this.bars.forEach((b, i) => {
       const w = waves[i];
       const vis = w != null;
@@ -249,12 +254,12 @@ export class MoraleSystem {
       for (const mk of b.marks) mk.setVisible(vis);
       if (!vis) return;
       const m = this.ensure(w);
-      const x = 300;
-      const y = 104 + i * 22;
-      b.bg.setPosition(x, y);
-      b.fill.setPosition(x + 2, y).setSize(Math.max(0, (BW - 4) * (m.value / 100)), BH - 4).setFillStyle(STAGE_COLOR[m.stage]);
-      b.text.setPosition(x - 8, y).setText(`W${w + 1} 사기 ${Math.ceil(m.value)} ${STAGE_NAME[m.stage]}`).setColor(STAGE_CSS[m.stage]);
-      [this.r.shaken, this.r.confused, this.r.collapse].forEach((v, k) => b.marks[k].setPosition(x + 2 + (BW - 4) * (v / 100), y));
+      const x = x0 + i * (BW + GAP);
+      const y = 31;
+      b.bg.setPosition(x, y).setSize(BW, BH);
+      b.fill.setPosition(x + 1.5, y).setSize(Math.max(0, (BW - 3) * (m.value / 100)), BH - 3).setFillStyle(STAGE_COLOR[m.stage]);
+      b.text.setPosition(x, 15).setText(`W${w + 1} 황건 사기 ${Math.ceil(m.value)} · ${STAGE_NAME[m.stage]}`).setColor(STAGE_CSS[m.stage]);
+      [this.r.shaken, this.r.confused, this.r.collapse].forEach((v, k) => b.marks[k].setPosition(x + 1.5 + (BW - 3) * (v / 100), y));
     });
   }
 }
