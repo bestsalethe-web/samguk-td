@@ -4,7 +4,7 @@ import { FONT } from '../game/entities';
 import { C, CSS, FONT_TITLE, UiButton, ensureUiTextures, frame } from '../ui/theme';
 import { openResultDetail } from '../ui/resultDetail';
 import type { Telemetry } from '../game/telemetry';
-import type { Loadout } from '../types';
+import type { GameData, Loadout } from '../types';
 import { loadSave } from '../game/save';
 
 type Summary = ReturnType<Telemetry['summary']>;
@@ -89,10 +89,15 @@ export class ResultScene extends Phaser.Scene {
       this.scene.stop('game');
       this.scene.start('game', { stageId: params.stageId, loadout: params.loadout });
     }, win ? 'ink' : 'gold');
-    btn(W / 2 + 60, 150, '출진 준비', () => {
+    // 승리 시 「출진 준비」는 다음 스테이지로(마지막·실측 스테이지면 같은 스테이지)
+    const gd = this.registry.get('gameData') as GameData;
+    const order = gd.stages.filter((st) => !st.test).map((st) => st.id);
+    const at = order.indexOf(params.stageId);
+    const nextId = win && at >= 0 && at < order.length - 1 ? order[at + 1] : null;
+    btn(W / 2 + 60, 150, nextId ? `다음 출진 ${nextId}` : '출진 준비', () => {
       this.scene.stop('game');
-      this.scene.start('prep', { stageId: params.stageId, loadout: params.loadout });
-    });
+      this.scene.start('prep', nextId ? { stageId: nextId } : { stageId: params.stageId, loadout: params.loadout });
+    }, nextId ? 'jade' : 'ink');
     btn(W / 2 + 240, 170, '천하 지도', () => {
       this.scene.stop('game');
       this.scene.start('menu', win ? { from: params.stageId } : {});
