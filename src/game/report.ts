@@ -2,19 +2,63 @@
 // 일반 신규 적 카드는 스테이지당 2장 상한. 적장 카드는 일기토 신청 화면과 통합(상한 제외).
 // 상한을 넘거나 적장과 같은 웨이브에 처음 나오는 일반 적은 카드 없이 등록(적장 카드에 한 줄 병기)
 import Phaser from 'phaser';
-import type { EnemyDef, GameData, SpawnDef, StageDef } from '../types';
+import type { EnemyDef, GameData, SpawnDef, SpriteMeta, StageDef } from '../types';
 import { ENEMY_COLORS, FAMILY_STYLE, FONT } from './entities';
 import type { Enemy } from './entities';
 import { loadSave, registerCodex } from './save';
+import { C, CSS, FONT_TITLE, drawFrame } from '../ui/theme';
 
 const W = 1280;
 const H = 720;
 
-/** 적 아이콘(전투 화면 도형과 같은 모양·색) */
-export function enemyIcon(sc: Phaser.Scene, key: string, def: EnemyDef, x: number, y: number, size = 30): Phaser.GameObjects.Container {
+/** 적·병사 동작 시트 로드(도감·출진 준비 등 전투 밖 화면의 preload에서 호출) */
+export function preloadUnitSheets(sc: Phaser.Scene, gd: GameData) {
+  for (const meta of Object.values(gd.unitSprites)) {
+    if (meta.url && !sc.textures.exists(`unit_${meta.key}`)) sc.load.spritesheet(`unit_${meta.key}`, meta.url, { frameWidth: meta.frameWidth, frameHeight: meta.frameHeight });
+  }
+}
+
+/** 걷기 애니메이션 등록(전투 화면과 같은 키, 이미 있으면 건너뜀) */
+export function ensureUnitAnims(sc: Phaser.Scene, gd: GameData) {
+  for (const meta of Object.values(gd.unitSprites)) {
+    const tex = `unit_${meta.key}`;
+    if (!sc.textures.exists(tex)) continue;
+    for (const a of meta.anims) {
+      const key = `${tex}_${a.key.split('_').pop()}`;
+      if (!sc.anims.exists(key)) sc.anims.create({ key, frames: sc.anims.generateFrameNumbers(tex, { frames: a.frames }), frameRate: a.frameRate, repeat: a.repeat });
+    }
+  }
+}
+
+/**
+ * 적 초상(전투 화면과 같은 동작 스프라이트). 시트가 없으면 예전 도형으로 대체.
+ * size = 반지름 기준 크기. seen=false 면 먹 실루엣(도감 미발견).
+ */
+export function enemyIcon(sc: Phaser.Scene, key: string, def: EnemyDef, x: number, y: number, size = 30, seen = true): Phaser.GameObjects.Container {
   const boss = def.kind === '보스';
   const leader = def.kind === '적장';
   const r = size;
+  const gd = sc.registry.get('gameData') as GameData | undefined;
+  const meta: SpriteMeta | undefined = def.sprite ? gd?.unitSprites[def.sprite] : undefined;
+  const tex = meta ? `unit_${meta.key}` : '';
+  if (meta && sc.textures.exists(tex)) {
+    const ring = boss ? C.verm : leader ? C.goldHi : C.gold;
+    const parts: Phaser.GameObjects.GameObject[] = [
+      sc.add.circle(0, 0, r + 14, C.ink, 0.92).setStrokeStyle(leader || boss ? 3 : 2, ring, seen ? 0.95 : 0.4),
+      sc.add.circle(0, 0, r + 9, 0x000000, 0).setStrokeStyle(1, ring, seen ? 0.35 : 0.15),
+      sc.add.ellipse(0, r * 0.95, r * 1.6, r * 0.42, 0x000000, 0.45),
+    ];
+    // 발 기준점을 원 아래쪽에 맞추고 몸 높이를 원 지름 정도로
+    const bodyPx = (meta as SpriteMeta & { bodyHeightPx?: number }).bodyHeightPx ?? meta.frameHeight * 0.8;
+    const want = (r + 10) * 2 * (boss ? 1.05 : 0.95);
+    const air = def.flying ? r * 0.25 : 0;
+    const spr = sc.add.sprite(0, r * 0.98 - air, tex, 0).setOrigin(meta.origin.x, meta.origin.y).setScale(want / bodyPx);
+    if (seen && sc.anims.exists(`${tex}_walk`)) spr.play(`${tex}_walk`);
+    if (!seen) spr.setTintFill(0x0d0b09).setAlpha(0.85);
+    if (meta.faceLeft) spr.setFlipX(true);
+    parts.push(spr);
+    return sc.add.container(x, y, parts);
+  }
   const color = boss ? 0x7a1f1f : leader ? 0xc0392b : ENEMY_COLORS[key] ?? 0xc9b458;
   const parts: Phaser.GameObjects.GameObject[] = [sc.add.circle(0, 0, r + 12, 0x000000, 0.35)];
   if (leader) parts.push(sc.add.circle(0, 0, r + 8, 0xf2d27a, 0.18).setStrokeStyle(3, 0xf2d27a));
@@ -29,7 +73,9 @@ export function enemyIcon(sc: Phaser.Scene, key: string, def: EnemyDef, x: numbe
   else parts.push(sc.add.circle(0, 0, r, color).setStrokeStyle(3, 0x222222));
   if (boss || leader) parts.push(sc.add.text(0, 0, def.name[0], { fontFamily: FONT, fontSize: `${Math.round(r * 0.95)}px`, color: leader ? '#fff4d0' : '#f2d27a', fontStyle: 'bold' }).setOrigin(0.5));
   else if (def.speedAura) parts.push(sc.add.text(0, 0, '북', { fontFamily: FONT, fontSize: `${Math.round(r * 0.8)}px`, color: '#2a0f1a', fontStyle: 'bold' }).setOrigin(0.5));
-  return sc.add.container(x, y, parts);
+  const c = sc.add.container(x, y, parts);
+  if (!seen) c.setAlpha(0.25);
+  return c;
 }
 
 /** 카드 본문(아이콘·이름·특성 3줄·약점 타워·정사/연의). 높이 반환 */
@@ -38,32 +84,33 @@ export function reportBody(sc: Phaser.Scene, key: string, def: EnemyDef, x: numb
   const objs: Phaser.GameObjects.GameObject[] = [];
   objs.push(enemyIcon(sc, key, def, x + 52, y + 56, def.kind === '일반' ? 26 : 30));
   const kind = def.kind === '일반' ? (def.flying ? '공중' : def.cavalry ? '기병' : '보병') : def.kind;
-  const tagBg = def.kind === '보스' ? '#7a1f1f' : def.kind === '적장' ? '#8a1f1a' : '#3a3f48';
-  objs.push(sc.add.text(x + 110, y + 8, def.name, { fontFamily: FONT, fontSize: '30px', color: '#fff4d0', fontStyle: 'bold' }));
+  const tagBg = def.kind === '보스' ? '#7a1f1f' : def.kind === '적장' ? '#8a2a1f' : '#3a3026';
+  const name = sc.add.text(x + 112, y + 6, def.name, { fontFamily: FONT_TITLE, fontSize: '32px', color: CSS.paper, fontStyle: 'bold' });
+  objs.push(name);
   objs.push(
-    sc.add.text(x + 112 + def.name.length * 31 + 8, y + 16, `${kind}${def.power ? ` · 무력 ${def.power}` : ''}`, { fontFamily: FONT, fontSize: '15px', color: '#fff', backgroundColor: tagBg, padding: { x: 6, y: 3 } }),
+    sc.add.text(x + 112 + name.width + 12, y + 16, `${kind}${def.power ? ` · 무력 ${def.power}` : ''}`, { fontFamily: FONT, fontSize: '15px', color: '#fbe3da', backgroundColor: tagBg, padding: { x: 7, y: 3 } }),
   );
   const stat = `체력 ${def.hp.toLocaleString()} · 이속 ${def.speed} · 물리방어 ${Math.round(def.armor * 100)}% · 술법저항 ${Math.round(def.magicResist * 100)}% · 목숨 ${def.livesCost} · 사기 저항 ${def.morale ?? '하'}`;
-  objs.push(sc.add.text(x + 112, y + 52, stat, { fontFamily: FONT, fontSize: '13px', color: '#bdb8a8' }));
+  objs.push(sc.add.text(x + 112, y + 52, stat, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }));
   let yy = y + 82;
   for (const t of rp?.traits ?? []) {
-    objs.push(sc.add.text(x + 112, yy, `• ${t}`, { fontFamily: FONT, fontSize: '17px', color: '#f2efe6' }));
+    objs.push(sc.add.text(x + 112, yy, `• ${t}`, { fontFamily: FONT, fontSize: '17px', color: CSS.paper }));
     yy += 27;
   }
   yy += 4;
-  objs.push(sc.add.text(x + 112, yy + 4, '약점 타워', { fontFamily: FONT, fontSize: '14px', color: '#f2d27a', fontStyle: 'bold' }));
+  objs.push(sc.add.text(x + 112, yy + 4, '약점 타워', { fontFamily: FONT, fontSize: '14px', color: CSS.gold, fontStyle: 'bold' }));
   let bx = x + 196;
   for (const f of rp?.weak ?? []) {
     const st = FAMILY_STYLE[f];
     if (!st) continue;
-    objs.push(sc.add.rectangle(bx, yy, 28, 28, st.color).setOrigin(0).setStrokeStyle(2, 0xf2efe6));
+    objs.push(sc.add.rectangle(bx, yy, 28, 28, st.color).setOrigin(0).setStrokeStyle(1.5, C.goldHi));
     objs.push(sc.add.text(bx + 14, yy + 14, st.short, { fontFamily: FONT, fontSize: '15px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5));
-    objs.push(sc.add.text(bx + 34, yy + 5, st.name, { fontFamily: FONT, fontSize: '15px', color: '#f2efe6' }));
+    objs.push(sc.add.text(bx + 34, yy + 5, st.name, { fontFamily: FONT, fontSize: '15px', color: CSS.paper }));
     bx += 98;
   }
   yy += 40;
   if (rp?.history) {
-    objs.push(sc.add.text(x + 20, yy, `史  ${rp.history}`, { fontFamily: FONT, fontSize: '14px', color: '#cfc2a0', fontStyle: 'italic', wordWrap: { width: w - 40 } }));
+    objs.push(sc.add.text(x + 20, yy, `史  ${rp.history}`, { fontFamily: FONT, fontSize: '14px', color: CSS.dim, fontStyle: 'italic', wordWrap: { width: w - 40 } }));
     yy += 26;
   }
   for (const e of extra) {
@@ -71,6 +118,20 @@ export function reportBody(sc: Phaser.Scene, key: string, def: EnemyDef, x: numb
     yy += 24;
   }
   return { objs, h: yy - y + 6 };
+}
+
+/** 칠기 패널(공통 테마): 나무결 + 먹 바탕 + 금 테두리 + 상단 머리띠. 컨테이너에 담을 수 있게 반환 */
+export function themedPanel(sc: Phaser.Scene, x: number, y: number, w: number, h: number, accent: number = C.gold, head: number = C.ink3): Phaser.GameObjects.Container {
+  const objs: Phaser.GameObjects.GameObject[] = [];
+  objs.push(sc.add.rectangle(x + 6, y + 8, w, h, 0x000000, 0.45).setOrigin(0));
+  if (sc.textures.exists('ui_lacquer')) objs.push(sc.add.tileSprite(x, y, w, h, 'ui_lacquer').setOrigin(0));
+  objs.push(sc.add.rectangle(x, y, w, h, C.ink, 0.55).setOrigin(0));
+  objs.push(sc.add.rectangle(x, y, w, 46, head, 0.85).setOrigin(0));
+  const g = sc.add.graphics();
+  g.lineStyle(1, accent, 0.5).lineBetween(x + 6, y + 46, x + w - 6, y + 46);
+  drawFrame(g, x, y, w, h, accent, true);
+  objs.push(g);
+  return sc.add.container(0, 0, objs);
 }
 
 export interface ReportCtx {
@@ -170,23 +231,23 @@ export class ReportSystem {
     const dim = sc.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive();
     dim.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => ev.stopPropagation());
     ui.add(dim);
-    const border = def.kind === '보스' ? 0xd9443a : 0xc9a04a;
-    ui.add(sc.add.rectangle(px, py, pw, ph, 0x1c1812, 0.98).setOrigin(0).setStrokeStyle(4, border));
-    ui.add(sc.add.rectangle(px, py, pw, 44, def.kind === '보스' ? 0x5a1410 : 0x3a2a14).setOrigin(0));
-    ui.add(sc.add.text(px + 18, py + 22, def.kind === '보스' ? '敵情報告 · 적정 보고 — 보스 출현' : '敵情報告 · 적정 보고 — 신규 적', { fontFamily: FONT, fontSize: '19px', color: '#ffe9a8', fontStyle: 'bold' }).setOrigin(0, 0.5));
-    ui.add(sc.add.text(px + pw - 18, py + 22, '확인 시 도감 등록', { fontFamily: FONT, fontSize: '13px', color: '#cfc2a0' }).setOrigin(1, 0.5));
+    ui.add(themedPanel(sc, px, py, pw, ph, def.kind === '보스' ? C.vermHi : C.gold, def.kind === '보스' ? 0x5a1a14 : C.ink3));
+    ui.add(sc.add.text(px + 20, py + 23, def.kind === '보스' ? '敵情報告 · 적정 보고 — 보스 출현' : '敵情報告 · 적정 보고 — 신규 적', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
+    ui.add(sc.add.text(px + pw - 20, py + 23, '확인 시 도감 등록', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
     const inner = sc.add.container(px + 10, py + 56, body.objs);
     ui.add(inner);
     if (footer) ui.add(sc.add.text(px + 30, py + 56 + body.h, footer, { fontFamily: FONT, fontSize: '15px', color: '#ff9a8a', fontStyle: 'bold' }));
     const bx = W / 2;
     const by = py + ph - 36;
-    const ok = sc.add.rectangle(bx, by, 220, 46, 0x8a1f1a).setStrokeStyle(3, 0xffe066).setInteractive({ useHandCursor: true });
+    const ok = sc.add.rectangle(bx, by, 220, 46, 0x6a231c, 0.95).setStrokeStyle(1.5, C.vermHi).setInteractive({ useHandCursor: true });
+    ok.on('pointerover', () => ok.setFillStyle(0x842c23, 0.95));
+    ok.on('pointerout', () => ok.setFillStyle(0x6a231c, 0.95));
     ok.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
       ev.stopPropagation();
       this.close();
     });
     ui.add(ok);
-    ui.add(sc.add.text(bx, by, '확인 (스페이스)', { fontFamily: FONT, fontSize: '18px', color: '#fff', fontStyle: 'bold' }).setOrigin(0.5));
+    ui.add(sc.add.text(bx, by, '확인 (스페이스)', { fontFamily: FONT, fontSize: '18px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5));
     ui.setAlpha(0);
     sc.tweens.add({ targets: ui, alpha: 1, duration: 160 });
     this.open = ui;
