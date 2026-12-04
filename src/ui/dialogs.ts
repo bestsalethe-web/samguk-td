@@ -259,7 +259,7 @@ export function openCredits(sc: Phaser.Scene) {
       ['제작', 'JERRY GAME STUDIO'],
       ['기획 · 디렉션', 'Jerry Game Studio'],
       ['개발 · 밸런스 · UI · 아트', 'Jerry Game Studio'],
-      ['음악 · 효과음', 'AI 활용 생성'],
+      ['음악 · 효과음', 'Jerry Game Studio'],
       ['엔진', 'Phaser 3 · TypeScript · Vite'],
       ['원전', '정사 삼국지 · 삼국지연의 (재해석)'],
     ];
