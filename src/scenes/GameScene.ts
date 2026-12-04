@@ -66,6 +66,7 @@ export class GameScene extends Phaser.Scene {
   private morale!: MoraleSystem;
   duel!: DuelSystem;
   private airPaths = new Set<number>();
+  private rallyTower: Tower | null = null; // 집결지 이동 대기
 
   // UI
   private hudText!: Phaser.GameObjects.Text;
@@ -112,6 +113,7 @@ export class GameScene extends Phaser.Scene {
     this.selHero = null;
     this.placing = null;
     this.cards = [];
+    this.rallyTower = null;
     this.airPaths = new Set(this.stage.airPaths ?? []);
     (window as unknown as { __td: unknown }).__td = this; // 자동 테스트·콘솔 디버그용
   }
@@ -143,6 +145,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.paused && this.phase !== 'over') this.duel.openFirst();
     });
     this.input.keyboard?.on('keydown-ESC', () => {
+      this.rallyTower = null;
       this.closePanel();
       this.selectHero(null);
       this.placing = null;
@@ -151,6 +154,14 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length > 0) return;
       const pt = { x: Phaser.Math.Clamp(p.worldX, 20, W - 20), y: Phaser.Math.Clamp(p.worldY, HUD_H + 20, H - 20) };
+      if (this.rallyTower) {
+        const t = this.rallyTower;
+        this.rallyTower = null;
+        if (t.moveRally({ x: p.worldX, y: p.worldY })) this.floatText(t.rally!, '집결', '#7fd0ff');
+        else this.toast(`집결지는 타워 반경 ${t.def.rallyRange ?? 150}px 안의 길만 가능합니다`, 2);
+        this.rangeCircle.setVisible(false);
+        return;
+      }
       if (this.placing) {
         this.heroSys.summon(this.placing, pt);
         this.placing = null;
@@ -543,11 +554,12 @@ export class GameScene extends Phaser.Scene {
   private closePanel() {
     this.panel?.destroy();
     this.panel = null;
-    this.rangeCircle.setVisible(false);
+    if (!this.rallyTower) this.rangeCircle.setVisible(false);
   }
 
   private onSlot(i: number) {
     if (this.phase === 'over') return;
+    this.rallyTower = null;
     this.closePanel();
     this.selectHero(null);
     this.placing = null;
@@ -593,6 +605,8 @@ export class GameScene extends Phaser.Scene {
             : { label: `숙련 「${m.name}」 최대(Lv${lvl})  ${m.desc[lvl - 1] ?? ''}`, enabled: false, cb: () => {} },
         );
       }
+      if (tower.def.family === 'barracks')
+        rows.push({ label: `집결지 이동 → 반경 ${tower.def.rallyRange ?? 150}px 안의 길 클릭`, enabled: true, cb: () => this.beginRally(tower) });
       const refund = this.refundOf(tower);
       rows.push({ label: `판매  +${refund}금`, enabled: true, cb: () => this.sell(i) });
       this.showRange(s, tower.def);
@@ -630,6 +644,14 @@ export class GameScene extends Phaser.Scene {
     bg.setInteractive(); // 패널 클릭이 배경 클릭으로 새지 않게
   }
 
+  private beginRally(t: Tower) {
+    this.selectHero(null);
+    this.placing = null;
+    this.rallyTower = t;
+    this.rangeCircle.setPosition(t.pos.x, t.pos.y).setRadius(t.def.rallyRange ?? 150).setVisible(true);
+    this.toast('병사 집결지: 원 안의 길을 클릭 (ESC 취소)', 3);
+  }
+
   private describe(def: TowerDef): string {
     const base = `피해 ${def.dmgMin}~${def.dmgMax} / ${def.attackSpeed}초 · 사거리 ${def.range}`;
     if (def.family === 'archer') return base;
@@ -653,7 +675,7 @@ export class GameScene extends Phaser.Scene {
     if (!def || this.towers[i] || this.gold < def.cost) return false;
     this.gold -= def.cost;
     this.tele.goldSpent += def.cost;
-    const t = new Tower(this, i, this.stage.slots[i], key, def, this.waveIdx + 1, this.now, this.paths);
+    const t = new Tower(this, i, this.stage.slots[i], key, def, this.waveIdx + 1, this.now, this.paths.filter((_, k) => !this.airPaths.has(k)));
     this.towers[i] = t;
     this.tele.towers.push(t.log);
     this.slotGfx[i].setFillStyle(0x000000, 0.01);

@@ -24,15 +24,15 @@ export class PathLine {
   }
 
   /** 점에서 가장 가까운 경로 위 지점과 그 거리 */
-  nearest(p: Pt): { pt: Pt; dist: number } {
-    let best = { pt: this.pts[0], dist: Infinity };
+  nearest(p: Pt): { pt: Pt; dist: number; d: number } {
+    let best = { pt: this.pts[0], dist: Infinity, d: 0 };
     for (let i = 1; i < this.pts.length; i++) {
       const a = this.pts[i - 1], b = this.pts[i];
       const dx = b.x - a.x, dy = b.y - a.y;
       const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)));
       const q = { x: a.x + dx * t, y: a.y + dy * t };
       const d = Math.hypot(q.x - p.x, q.y - p.y);
-      if (d < best.dist) best = { pt: q, dist: d };
+      if (d < best.dist) best = { pt: q, dist: d, d: this.cum[i - 1] + Math.hypot(dx, dy) * t };
     }
     return best;
   }

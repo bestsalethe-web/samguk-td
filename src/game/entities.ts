@@ -219,7 +219,7 @@ const ENEMY_COLORS: Record<string, number> = {
 // ───────────────────────── 병사 ─────────────────────────
 export class Soldier implements Blocker {
   readonly tower: Tower;
-  readonly post: Pt;
+  post: Pt;
   pos: Pt;
   hp = 0;
   maxHp = 0;
@@ -301,6 +301,8 @@ export class Tower implements DamageSource {
   target: Enemy | null = null;
   soldiers: Soldier[] = [];
   rally: Pt | null = null;
+  private groundPaths: PathLine[] = [];
+  private rallyMarker: Phaser.GameObjects.Container | null = null;
   /** 숙련 스킬 레벨(0 = 미구매) */
   masteryLevel = 0;
   shots = 0; // 관통 주기 계산용
@@ -340,24 +342,61 @@ export class Tower implements DamageSource {
     };
 
     if (def.family === 'barracks') {
-      // 집결지: 사거리 내 가장 가까운 경로 지점
-      let best: { pt: Pt; dist: number } | null = null;
-      for (const p of paths) {
-        const n = p.nearest(pos);
-        if (!best || n.dist < best.dist) best = n;
-      }
-      this.rally = best && best.dist <= (def.rallyRange ?? 150) ? best.pt : { ...pos };
-      const offs = [
-        { x: -16, y: -10 },
-        { x: 16, y: -10 },
-        { x: 0, y: 14 },
-        { x: 0, y: -24 },
-      ];
-      for (let i = 0; i < (def.soldierCount ?? 3); i++) {
-        const o = offs[i % offs.length];
-        this.soldiers.push(new Soldier(scene, this, { x: this.rally.x + o.x, y: this.rally.y + o.y }));
-      }
+      // 집결지: 가장 가까운 지상 경로 위 지점(항상 길 안). 공중 경로는 GameScene에서 제외해 넘김
+      this.groundPaths = paths;
+      this.rallyMarker = scene.add.container(0, 0, [
+        scene.add.rectangle(0, -8, 2, 18, 0xdddddd),
+        scene.add.triangle(6, -14, 0, -5, 0, 5, 11, 0, 0x4a8fd9).setStrokeStyle(1, 0x1b2b44),
+      ]).setDepth(8).setAlpha(0.85);
+      const posts = this.computeRally(pos);
+      for (let i = 0; i < (def.soldierCount ?? 3); i++) this.soldiers.push(new Soldier(scene, this, posts[i % posts.length]));
     }
+  }
+
+  /** 지정 지점에서 가장 가까운 지상 경로 위로 집결지를 정하고 병사 대기 위치(길 방향으로 나란히) 반환 */
+  computeRally(near: Pt): Pt[] {
+    let best: { path: PathLine; d: number; pt: Pt; dist: number } | null = null;
+    for (const p of this.groundPaths) {
+      const n = p.nearest(near);
+      if (!best || n.dist < best.dist) best = { path: p, d: n.d, pt: n.pt, dist: n.dist };
+    }
+    if (!best) {
+      this.rally = { ...this.pos };
+      return [this.rally];
+    }
+    this.rally = best.pt;
+    this.rallyMarker?.setPosition(best.pt.x, best.pt.y);
+    // 길을 따라 앞뒤 18px 간격, 길 중심에서 좌우 최대 8px(길 폭 52px 안)
+    const path = best.path;
+    const offs = [0, -20, 20, -40];
+    const side = [0, 8, -8, 0];
+    return offs.map((o, i) => {
+      const d = Math.max(0, Math.min(path.length, best!.d + o));
+      const a = path.pointAt(Math.max(0, d - 2));
+      const b = path.pointAt(Math.min(path.length, d + 2));
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const c = path.pointAt(d);
+      return { x: c.x + (-(b.y - a.y) / len) * side[i], y: c.y + ((b.x - a.x) / len) * side[i] };
+    });
+  }
+
+  /** 집결지 이동: 타워 rallyRange 안의 길 위 지점만 허용. 성공 시 true */
+  moveRally(to: Pt): boolean {
+    let best: { pt: Pt; dist: number } | null = null;
+    for (const p of this.groundPaths) {
+      const n = p.nearest(to);
+      if (!best || n.dist < best.dist) best = n;
+    }
+    if (!best || dist(best.pt, this.pos) > (this.def.rallyRange ?? 150)) return false;
+    const posts = this.computeRally(best.pt);
+    this.soldiers.forEach((s, i) => {
+      if (s.target) {
+        s.target.blockers = s.target.blockers.filter((x) => x !== s);
+        s.target = null;
+      }
+      s.post = posts[i % posts.length];
+    });
+    return true;
   }
 
   refreshLabel() {
@@ -423,6 +462,7 @@ export class Tower implements DamageSource {
 
   destroy() {
     for (const s of this.soldiers) s.destroy();
+    this.rallyMarker?.destroy();
     this.gfx.destroy();
   }
 }
