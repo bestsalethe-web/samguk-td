@@ -80,7 +80,9 @@ export class Enemy {
   /** 동작 스프라이트(없으면 null → 임시 도형) */
   sprite: Phaser.GameObjects.Sprite | null = null;
   faceLeft = false;
-  private lastX = 0;
+  /** 진행 방향이 왼쪽인지(경로 기준) */
+  private travelLeft = false;
+  private lastD = -1;
   private aura: Phaser.GameObjects.Arc | Phaser.GameObjects.Ellipse | null = null;
   private flag: Phaser.GameObjects.Container;
   private hpBar: Phaser.GameObjects.Rectangle;
@@ -234,11 +236,24 @@ export class Enemy {
     this.blockers = [];
   }
 
+  /** 진행 방향(경로 접선)으로 좌우 결정. 이동 중엔 공격 동작 중에도 진행 방향을 봄 */
   sync() {
     if (this.sprite) {
-      const dx = this.pos.x - this.lastX;
-      if (Math.abs(dx) > 0.3) this.sprite.setFlipX((dx < 0) !== this.faceLeft);
-      this.lastX = this.pos.x;
+      const dd = this.d - this.lastD;
+      if (Math.abs(dd) > 1e-4) {
+        // 경로 앞(또는 뒤, 도주·공포) 12px 지점과 비교 → 세로 구간·저속에서도 흔들리지 않음
+        const dir = Math.sign(dd);
+        const a = this.path.pointAt(Math.max(0, Math.min(this.path.length, this.d)));
+        for (const look of [12, 40]) {
+          const b = this.path.pointAt(Math.max(0, Math.min(this.path.length, this.d + dir * look)));
+          if (Math.abs(b.x - a.x) > 1.5) {
+            this.travelLeft = b.x < a.x;
+            break;
+          }
+        }
+        this.sprite.setFlipX(this.travelLeft !== this.faceLeft);
+      }
+      this.lastD = this.d;
     }
     this.gfx.setPosition(this.pos.x, this.pos.y);
   }
@@ -251,7 +266,8 @@ export class Enemy {
     if (!spr) return;
     const key = `${spr.texture.key}_attack`;
     if (!spr.scene.anims.exists(key)) return;
-    if (targetX != null && Math.abs(targetX - this.pos.x) > 2) spr.setFlipX((targetX < this.pos.x) !== this.faceLeft);
+    // 저지당해 멈춘 상태에서만 대상 쪽으로 돌아섬(이동 중 투석은 진행 방향 유지)
+    if (!this.moving && targetX != null && Math.abs(targetX - this.pos.x) > 2) spr.setFlipX((targetX < this.pos.x) !== this.faceLeft);
     spr.play(key, true);
     spr.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
       if (!this.alive || !spr.active) return;
