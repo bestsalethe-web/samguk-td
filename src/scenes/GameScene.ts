@@ -925,12 +925,8 @@ export class GameScene extends Phaser.Scene {
       if (def.bossSkills) this.boss.add(e);
       if (this.duel.canOffer(e)) {
         this.duel.offer(e);
-        // 적장 첫 등장: 적정 보고 + 일기토 신청을 한 화면으로(기획안 9장)
-        if (intro) {
-          const o = this.duel.offers.find((x) => x.enemy === e);
-          if (o) this.duel.open(o, intro);
-          if (!this.duel.busy) this.reports.show(intro.key, intro.def, intro.extra, '출전 영웅이 없어 지금은 일기토를 신청할 수 없습니다');
-        }
+        // 적장 첫 등장: 적정 보고 카드. 일기토 신청 창은 영웅 공격 범위에 들어올 때 자동으로 뜸
+        if (intro) this.reports.show(intro.key, intro.def, intro.extra, `일기토: 영웅 공격 범위에 들어오면 신청 창이 뜹니다 (남은 ${this.duel.left}회)`);
       } else {
         if (intro) this.reports.show(intro.key, intro.def, intro.extra, def.kind === '보스' ? '일기토 불가: 술사(장각)는 일기토를 받지 않습니다' : '이번 스테이지 일기토 횟수를 모두 썼습니다');
         this.toast(`${def.kind} 등장: ${def.name} (HP ${e.maxHp})`, 3);
@@ -1391,6 +1387,8 @@ export class GameScene extends Phaser.Scene {
         heroes: () => this.heroSys.heroes,
         onResult: (r) => this.onDuelResult(r),
         toast: (m, secs) => this.toast(m, secs),
+        heroRange: () => this.gd.heroRules.engageRange,
+        canOpen: () => !this.modal && !this.reports.busy && this.phase !== 'over',
       },
       this.stage.duels ?? 0,
     );
