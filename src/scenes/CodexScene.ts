@@ -7,7 +7,7 @@ import { C, CSS, FONT, FONT_TITLE, UiButton, ensureUiTextures, fitText, frame } 
 import { tl } from '../i18n';
 import { FAMILY_STYLE } from '../game/entities';
 import { levelFromXp, xpOf, xpRoster, xpSpan } from '../game/growth';
-import { drawTowerTab, preloadTowerImages } from '../ui/towerTab';
+import { drawTowerTab, preloadTowerImages, towerUnlockCount } from '../ui/towerTab';
 
 const W = 1280;
 const H = 720;
@@ -55,6 +55,14 @@ const TXT = {
   condLoot: (leader: string) => tl('적장 {0} 일기토 승리 시 획득', [leader]),
   srcForge: tl('병장기로 단련'),
   gearAll: tl('장비 전체'),
+  origin: (ch: string, how: string) => tl('{0}장 · {1}', [ch, how]),
+  oriForge: tl('병장기 단련'),
+  oriClear: (stage: string) => tl('{0} 첫 클리어', [stage]),
+  oriDuel: (leader: string) => tl('{0} 일기토', [leader]),
+  chapLocked: tl('미해금 장 · 장비 수 비공개'),
+  grand: (got: number) => tl('전체 {0}/??', [got]),
+  tabHeroesN: (got: number, all: number) => tl('將 장수 {0}/{1}', [got, all]),
+  tabTowersN: (got: number, all: number) => tl('樓 망루 {0}/{1}', [got, all]),
   gotOf: (got: number, all: number) => tl('획득 {0}/{1}', [got, all]),
   srcArmor: (stage: string) => tl('{0} 첫 클리어 보상', [stage]),
 };
@@ -104,6 +112,21 @@ export function troopOf(d: EnemyDef): string {
   return 'inf';
 }
 
+/** 스테이지 id → 장 번호(1-2 → 1). 장 번호가 아닌 id(boss 등)는 1 */
+function chapterOfStage(id: string): string {
+  const c = id.split('-')[0];
+  return /^\d+$/.test(c) ? c : '1';
+}
+
+/** 캠페인 장(기획안 v1.5 7장). 장비·적이 데이터에 있는 장만 열림 */
+const CHAPTERS: { id: string; name: string }[] = [
+  { id: '1', name: tl('1장') },
+  { id: '2', name: tl('2장') },
+  { id: '3', name: tl('3장') },
+  { id: '4', name: tl('4장') },
+  { id: '5', name: tl('5장') },
+];
+
 interface GearEntry {
   icon: string;
   name: string;
@@ -115,6 +138,10 @@ interface GearEntry {
   loot: boolean;
   /** 부위(2단 필터): weapon 무기 · armor 방어구 · treasure 보물 */
   part: 'weapon' | 'armor' | 'treasure';
+  /** 얻는 장(1~5, 장 필터) */
+  chapter: string;
+  /** 획득처 표기(예: 1장 · 등무 일기토) */
+  origin: string;
 }
 
 /** 장비 목록: 3형제 무기 → 갑옷 → 일기토 전리품(loot.json 순서) */
@@ -123,18 +150,24 @@ export function gearEntries(gd: GameData): GearEntry[] {
   const unlocked = gearUnlocked(gd);
   const ua = gd.gear.unlockAfter;
   const out: GearEntry[] = [];
+  const ch = chapterOfStage(ua);
+  // 적장이 처음 나오는 스테이지의 장(전리품 획득처)
+  const leaderCh = (eid: string) => {
+    const st = gd.stages.find((s) => !s.test && JSON.stringify(s).includes(`"${eid}"`));
+    return st ? chapterOfStage(st.id) : ch;
+  };
   for (const [hid, w] of Object.entries(gd.gear.weapons)) {
     const lv = sv.forge[hid] ?? 0;
-    out.push({ icon: `weapon_${hid}`, name: w.name, cat: TXT.heroWeapon(gd.heroes[hid]?.name ?? hid), desc: w.levels[Math.max(0, lv - 1)]?.desc ?? '', src: unlocked ? TXT.srcForge : TXT.condUnlock(ua), have: unlocked, status: TXT.forge(lv, w.levels.length), loot: false, part: 'weapon' });
+    out.push({ icon: `weapon_${hid}`, name: w.name, cat: TXT.heroWeapon(gd.heroes[hid]?.name ?? hid), desc: w.levels[Math.max(0, lv - 1)]?.desc ?? '', src: unlocked ? TXT.srcForge : TXT.condUnlock(ua), have: unlocked, status: TXT.forge(lv, w.levels.length), loot: false, part: 'weapon', chapter: ch, origin: TXT.origin(ch, TXT.oriForge) });
   }
   for (const [aid, a] of Object.entries(gd.gear.armors)) {
     const n = sv.armors[aid] ?? 0;
-    out.push({ icon: `armor_${aid}`, name: a.name, cat: TXT.armor, desc: a.desc, src: n > 0 ? TXT.srcArmor(ua) : TXT.condUnlock(ua), have: n > 0, status: TXT.owned(n), loot: false, part: 'armor' });
+    out.push({ icon: `armor_${aid}`, name: a.name, cat: TXT.armor, desc: a.desc, src: n > 0 ? TXT.srcArmor(ua) : TXT.condUnlock(ua), have: n > 0, status: TXT.owned(n), loot: false, part: 'armor', chapter: ch, origin: TXT.origin(ch, TXT.oriClear(ua)) });
   }
   for (const [lid, it] of Object.entries(gd.loot?.items ?? {})) {
     const have = !!sv.loot?.[lid];
     const leader = gd.enemies[it.leader]?.name ?? it.leader;
-    out.push({ icon: lid, name: it.name, cat: `${TXT.lootTag} · ${gd.loot.slots[it.slot]}`, desc: it.desc, src: have ? it.lore : TXT.condLoot(leader), have, status: have && sv.lootEquip?.[lid] ? tl('{0} 장착 중', [gd.heroes[sv.lootEquip[lid]]?.name ?? '']) : '', loot: true, part: it.slot === 'weapon' ? 'weapon' : it.slot === 'armor' ? 'armor' : 'treasure' });
+    out.push({ icon: lid, name: it.name, cat: `${TXT.lootTag} · ${gd.loot.slots[it.slot]}`, desc: it.desc, src: have ? it.lore : TXT.condLoot(leader), have, status: have && sv.lootEquip?.[lid] ? tl('{0} 장착 중', [gd.heroes[sv.lootEquip[lid]]?.name ?? '']) : '', loot: true, part: it.slot === 'weapon' ? 'weapon' : it.slot === 'armor' ? 'armor' : 'treasure', chapter: leaderCh(it.leader), origin: TXT.origin(leaderCh(it.leader), TXT.oriDuel(leader)) });
   }
   return out;
 }
@@ -156,6 +189,8 @@ export interface CodexParams {
   troop?: string;
   /** 장비 2단 필터(all·weapon·armor·treasure) */
   part?: string;
+  /** 장비 장 필터(all·1~5) */
+  chap?: string;
   from?: string;
   fromData?: object;
 }
@@ -204,17 +239,20 @@ export class CodexScene extends Phaser.Scene {
     const gear = gearEntries(gd);
     const gearGot = gear.filter((g) => g.have).length;
     // 1단 대분류 탭: 적군 / 장수 / 망루 / 장비
+    const heroIds = xpRoster(gd);
+    const tw = towerUnlockCount(gd);
     const tabs: [CodexTab, string][] = [
       ['units', TXT.tabUnits(got, keys.length)],
-      ['heroes', TXT.tabHeroes],
-      ['towers', TXT.tabTowers],
+      ['heroes', TXT.tabHeroesN(heroIds.length, heroIds.length)],
+      ['towers', TXT.tabTowersN(tw.got, tw.all)],
       ['gear', TXT.tabGear(gearGot, gear.length)],
     ];
     tabs.forEach(([k, label], i) => {
       new UiButton(this, 100 + i * 162, 33, 152, 38, label, () => k !== tab && this.scene.restart({ ...data, tab: k }), { origin: 'left', size: 15, depth: 5, tone: k === tab ? 'gold' : 'ink' });
     });
     const cc = codexCount(gd);
-    this.add.text(W - 28, 33, TXT.total(cc.got, cc.all), { fontFamily: FONT, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(1, 0.5);
+    // 지금 열린 범위 + 전체(미해금 장이 남아 있으면 총수는 ??로 숨김)
+    this.add.text(W - 28, 33, `${TXT.total(cc.got, cc.all)}  ·  ${TXT.grand(cc.got)}`, { fontFamily: FONT, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(1, 0.5);
     const hint = { units: TXT.hintUnits, heroes: TXT.hintHeroes, towers: TXT.hintTowers, gear: TXT.hintGear }[tab];
     fitText(this.add.text(W - 28, H - 40, hint, { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5), W - 300);
     new UiButton(this, 28, H - 40, 220, 42, tl('← 돌아가기 (ESC)'), back, { origin: 'left', size: 16, depth: 5 });
@@ -426,61 +464,83 @@ export class CodexScene extends Phaser.Scene {
     });
   }
 
-  /** 장비 탭: 2단 부위 필터(전체·무기·방어구·보물) + 부위 진행도 + 카드 4열. 미획득은 흐린 그림 + ??? + 획득 조건 */
+  /** 장비 탭: 2단 필터(부위 · 장) + 진행도 + 카드 4열. 미획득은 흐린 그림 + ??? + 획득 조건. 미해금 장은 🔒·수 비공개 */
   private drawGear(all: GearEntry[]) {
     const data = this.params;
+    const openCh = (id: string) => all.some((g) => g.chapter === id);
+    const chap = CHAPTERS.some((c) => c.id === data.chap && openCh(c.id)) ? data.chap! : 'all';
+    const base = chap === 'all' ? all : all.filter((g) => g.chapter === chap);
     const parts = GEAR_PARTS;
     const part = parts.some((p) => p.id === data.part) ? data.part! : 'all';
-    const inPart = (id: string) => (id === 'all' ? all : all.filter((g) => g.part === id));
-    // ── 2단: 부위 칩 ──
-    const fy = 80;
+    const inPart = (id: string) => (id === 'all' ? base : base.filter((g) => g.part === id));
+    const go = (p: Partial<CodexParams>) => this.scene.restart({ ...data, tab: 'gear', part, chap, ...p });
+    const chip = (x: number, y: number, w: number, h: number, sel: boolean, open: boolean, onClick: () => void) => {
+      const bg = this.add.rectangle(x, y, w, h, sel ? 0x5a4520 : open ? C.ink2 : 0x14110d, sel ? 0.95 : 0.8).setOrigin(0).setStrokeStyle(sel ? 2 : 1, sel ? C.goldHi : open ? 0x4a3c26 : 0x2a241d).setDepth(2);
+      if (!sel && open) {
+        bg.setInteractive({ useHandCursor: true });
+        bg.on('pointerover', () => bg.setFillStyle(C.ink3, 0.9));
+        bg.on('pointerout', () => bg.setFillStyle(C.ink2, 0.8));
+        bg.on('pointerdown', onClick);
+      }
+    };
+    // ── 2단-1: 부위 칩 ──
+    const fy = 78;
     const PW = 176;
     parts.forEach((p, i) => {
       const x = 40 + i * (PW + 8);
       const l = inPart(p.id);
       const n = l.filter((g) => g.have).length;
       const sel = p.id === part;
-      const bg = this.add.rectangle(x, fy, PW, 36, sel ? 0x5a4520 : C.ink2, sel ? 0.95 : 0.8).setOrigin(0).setStrokeStyle(sel ? 2 : 1, sel ? C.goldHi : 0x4a3c26).setDepth(2);
+      chip(x, fy, PW, 36, sel, true, () => go({ part: p.id }));
       this.add.rectangle(x + 6, fy + 6, 24, 24, p.color, 1).setOrigin(0).setStrokeStyle(1, C.gold, 0.8).setDepth(3);
       this.add.text(x + 18, fy + 18, p.glyph, { fontFamily: FONT_TITLE, fontSize: '15px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5).setDepth(4);
       fitText(this.add.text(x + 38, fy + 18, `${p.name} ${n}/${l.length}`, { fontFamily: FONT, fontSize: '14px', color: sel ? '#fff1c8' : CSS.paper, fontStyle: 'bold' }).setOrigin(0, 0.5).setDepth(3), PW - 44);
-      if (!sel) {
-        bg.setInteractive({ useHandCursor: true });
-        bg.on('pointerover', () => bg.setFillStyle(C.ink3, 0.9));
-        bg.on('pointerout', () => bg.setFillStyle(C.ink2, 0.8));
-        bg.on('pointerdown', () => this.scene.restart({ ...data, tab: 'gear', part: p.id }));
-      }
     });
-    // 선택 부위 진행도 막대(오른쪽)
+    // ── 2단-2: 장 칩(열린 장만 수 표시, 미해금 🔒) ──
+    const cy = 120;
+    const CHW = 128;
+    [{ id: 'all', name: TXT.all }, ...CHAPTERS].forEach((c, i) => {
+      const x = 40 + i * (CHW + 6);
+      const open = c.id === 'all' || openCh(c.id);
+      const l = c.id === 'all' ? all : all.filter((g) => g.chapter === c.id);
+      const sel = c.id === chap;
+      chip(x, cy, CHW, 28, sel, open, () => go({ chap: c.id }));
+      const label = open ? `${c.name} ${l.filter((g) => g.have).length}/${l.length}` : `🔒 ${c.name}`;
+      fitText(this.add.text(x + CHW / 2, cy + 14, label, { fontFamily: FONT, fontSize: '13px', color: sel ? '#fff1c8' : open ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3), CHW - 10);
+    });
+    // 선택 범위 진행도 막대(오른쪽)
     const list = inPart(part);
     const got = list.filter((g) => g.have).length;
     const cur = parts.find((p) => p.id === part)!;
     const px = 40 + parts.length * (PW + 8) + 24;
     const pw = W - 40 - px;
-    this.add.text(px, fy - 2, TXT.progress(cur.id === 'all' ? TXT.gearAll : cur.name), { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setDepth(3);
+    const scope = `${chap === 'all' ? '' : `${CHAPTERS.find((c) => c.id === chap)!.name} `}${cur.id === 'all' ? TXT.gearAll : cur.name}`;
+    this.add.text(px, fy - 2, TXT.progress(scope), { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setDepth(3);
     this.add.text(px + pw, fy - 4, TXT.gotOf(got, list.length), { fontFamily: FONT_TITLE, fontSize: '16px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(3);
     this.add.rectangle(px, fy + 22, pw, 10, C.hpBg, 0.9).setOrigin(0).setStrokeStyle(1, 0x5a4a2a).setDepth(3);
     if (list.length && got) this.add.rectangle(px + 1, fy + 23, (pw - 2) * (got / list.length), 8, C.gold, 1).setOrigin(0).setDepth(3);
-    // 정렬: 무기 → 방어구 → 보물(같은 부위 안에서는 기본 장비 → 전리품)
+    this.add.text(W - 40, cy + 14, TXT.chapLocked, { fontFamily: FONT, fontSize: '11px', color: CSS.mute }).setOrigin(1, 0.5).setDepth(3);
+    // 정렬: 장 → 무기 → 방어구 → 보물(같은 부위 안에서는 기본 장비 → 전리품)
     const order = ['weapon', 'armor', 'treasure'];
-    const shown = [...list].sort((a, b) => order.indexOf(a.part) - order.indexOf(b.part) || Number(a.loot) - Number(b.loot));
+    const shown = [...list].sort((a, b) => Number(a.chapter) - Number(b.chapter) || order.indexOf(a.part) - order.indexOf(b.part) || Number(a.loot) - Number(b.loot));
     const CW = 286;
-    const CH = 250;
+    const CH = 236;
     shown.forEach((g, i) => {
       const col = i % 4;
       const row = Math.floor(i / 4);
       const x = 40 + col * (CW + 13);
-      const y = 128 + row * (CH + 12);
+      const y = 160 + row * (CH + 10);
       const accent = !g.have ? C.ink3 : g.loot ? C.vermHi : C.gold;
       frame(this, x, y, CW, CH, { depth: 1, alpha: g.have ? 0.92 : 0.6, accent, fill: g.have ? C.ink2 : C.ink });
-      if (g.loot && g.have) this.add.text(x + 12, y + 10, TXT.lootTag, { fontFamily: FONT, fontSize: '12px', color: '#fbe3da', backgroundColor: '#8a2a1f', padding: { x: 5, y: 2 } }).setDepth(3);
-      if (g.have && g.status) this.add.text(x + CW - 12, y + 12, g.status, { fontFamily: FONT, fontSize: '12px', color: CSS.jade, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(3);
-      itemIcon(this, x + CW / 2, y + 70, g.icon, 96, { dim: !g.have, active: g.have, depth: 3 });
-      if (!g.have) this.add.text(x + CW / 2, y + 70, '?', { fontFamily: FONT_TITLE, fontSize: '40px', color: CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setDepth(4);
-      this.add.text(x + CW / 2, y + 134, g.have ? g.name : TXT.unknown, { fontFamily: FONT_TITLE, fontSize: '20px', color: g.have ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3);
-      this.add.text(x + CW / 2, y + 157, g.cat, { fontFamily: FONT, fontSize: '13px', color: CSS.gold }).setOrigin(0.5).setDepth(3);
-      if (g.have) this.add.text(x + CW / 2, y + 177, g.desc, { fontFamily: FONT, fontSize: '13px', color: CSS.jade, align: 'center', wordWrap: { width: CW - 28, useAdvancedWrap: true } }).setOrigin(0.5, 0).setDepth(3);
-      this.add.text(x + CW / 2, y + CH - 14, g.src, { fontFamily: FONT, fontSize: '12px', color: CSS.dim, align: 'center', wordWrap: { width: CW - 28, useAdvancedWrap: true } }).setOrigin(0.5, 1).setDepth(3);
+      // 획득처(왼쪽 위) · 상태(오른쪽 위)
+      const stT = g.have && g.status ? this.add.text(x + CW - 12, y + 10, g.status, { fontFamily: FONT, fontSize: '12px', color: CSS.jade, fontStyle: 'bold' }).setOrigin(1, 0).setDepth(3) : null;
+      fitText(this.add.text(x + 12, y + 9, g.origin, { fontFamily: FONT, fontSize: '12px', color: '#fbe3da', fontStyle: 'bold', backgroundColor: g.loot ? '#8a2a1f' : '#4a3a20', padding: { x: 5, y: 2 } }).setDepth(3), CW - 36 - (stT?.width ?? 0));
+      itemIcon(this, x + CW / 2, y + 74, g.icon, 88, { dim: !g.have, active: g.have, depth: 3 });
+      if (!g.have) this.add.text(x + CW / 2, y + 74, '?', { fontFamily: FONT_TITLE, fontSize: '40px', color: CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setDepth(4);
+      fitText(this.add.text(x + CW / 2, y + 134, g.have ? g.name : TXT.unknown, { fontFamily: FONT_TITLE, fontSize: '19px', color: g.have ? CSS.paper : CSS.mute, fontStyle: 'bold' }).setOrigin(0.5).setDepth(3), CW - 20);
+      this.add.text(x + CW / 2, y + 156, g.cat, { fontFamily: FONT, fontSize: '13px', color: CSS.gold }).setOrigin(0.5).setDepth(3);
+      if (g.have) this.add.text(x + CW / 2, y + 174, g.desc, { fontFamily: FONT, fontSize: '13px', color: CSS.jade, align: 'center', wordWrap: { width: CW - 28, useAdvancedWrap: true } }).setOrigin(0.5, 0).setDepth(3);
+      this.add.text(x + CW / 2, y + CH - 12, g.src, { fontFamily: FONT, fontSize: '12px', color: CSS.dim, align: 'center', wordWrap: { width: CW - 28, useAdvancedWrap: true } }).setOrigin(0.5, 1).setDepth(3);
     });
   }
 

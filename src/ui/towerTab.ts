@@ -78,6 +78,25 @@ function traits(d: TowerDef): string[] {
   return t;
 }
 
+/** 도감용 망루 해금 수(진행도 기준: 아직 못 깬 첫 스테이지까지 해금, drawTowerTab 도감 모드와 같은 규칙) */
+export function towerUnlockCount(gd: GameData): { got: number; all: number } {
+  const sv = loadSave();
+  const order = gd.stages.filter((s) => !s.test).map((s) => s.id);
+  const reach = order.findIndex((id) => !((sv.stars[id] ?? 0) > 0));
+  const cur = reach < 0 ? order.length - 1 : reach;
+  let got = 0;
+  let all = 0;
+  for (const fam of FAMS) {
+    for (let tier = 1; gd.towers[`${fam}_${tier}`]; tier++) {
+      all++;
+      const fst = firstStage(gd, fam, tier);
+      const fi = fst ? order.indexOf(fst.id) : -1;
+      if (fst && ((sv.stars[fst.id] ?? 0) > 0 || (fi >= 0 && fi <= cur))) got++;
+    }
+  }
+  return { got, all };
+}
+
 /** 망루 탭에서 고른 칸(키 = towers.json 키) */
 let picked: string | null = null;
 
