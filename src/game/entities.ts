@@ -8,7 +8,7 @@ export const UNIT_META: Record<string, SpriteMeta> = {};
 /** 타워 기단 바닥: 부지 중심에서 아래로(px). 부지 사각형(44px) 하단 근처 */
 const TOWER_FOOT = 18;
 /** 건물 표시 배율(2배 해상도 원본 기준): 단계가 오를수록 크게 */
-const TOWER_TIER_SCALE = [0.5, 0.47, 0.53, 0.58];
+const TOWER_TIER_SCALE = [0.5, 0.46, 0.5, 0.53];
 import { PathLine, dist, rand } from './path';
 import { TowerFx, fxPower } from './towerFx';
 import type { TowerLog, UnitLog } from './telemetry';
