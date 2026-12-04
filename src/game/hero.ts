@@ -56,7 +56,7 @@ export class Hero implements Blocker, DamageSource {
   readonly reinforcement: ReinforcementDef | null;
   /** 전투 중 합류 대기(1-3 셋째 형제). 합류 전에는 present=false */
   lateJoin: { wave: number; earlyWave?: number; duelLeader?: string } | null = null;
-  /** 주장(1번 슬롯) */
+  /** 주전(1번 슬롯) */
   isLead = false;
   hp: number;
   pos: Pt;
@@ -104,7 +104,7 @@ export class Hero implements Blocker, DamageSource {
     this.level = level;
     this.reinforcement = reinforcement;
     const g = 1 + gd.heroRules.levelGrowth * (level - 1);
-    // mult: 단독 출전 보정(공격·HP), 장비 주장기(HP) — 기획안 v1.4 4-4
+    // mult: 단독 출전 보정(공격·HP), 장비 주전기(HP) — 기획안 v1.4 4-4
     this.maxHp = Math.round(this.def.hp * g * (mult?.hp ?? 1));
     this.atkMult = g * (mult?.atk ?? 1);
     this.hp = this.maxHp;
@@ -482,7 +482,7 @@ export class HeroSystem {
     return this.ctx.gd.heroRules;
   }
 
-  /** 스테이지 정의로 영웅 배치. mult = 영웅별 공격·HP 배율(단독 보정·주장기), late = 전투 중 합류 형제 */
+  /** 스테이지 정의로 영웅 배치. mult = 영웅별 공격·HP 배율(단독 보정·주전기), late = 전투 중 합류 형제 */
   setup(
     ids: string[],
     spots: Pt[],

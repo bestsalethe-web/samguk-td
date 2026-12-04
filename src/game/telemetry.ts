@@ -86,7 +86,7 @@ export class Telemetry {
   types: Record<string, TypeAgg> = {};
   units: UnitLog[] = [];
   heroes: HeroLog[] = [];
-  /** 주장 제도 편성(주장·단독 여부·출전·남은 형제) */
+  /** 주전 제도 편성(주전·단독 여부·출전·남은 형제) */
   lead: { lead: string; solo: boolean; heroes: string[]; rest: string[] } | null = null;
   morale: MoraleLog[] = [];
   duels: DuelLog[] = [];

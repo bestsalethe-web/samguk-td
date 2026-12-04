@@ -11,7 +11,7 @@ import { enemyIcon, ensureUnitAnims, preloadUnitSheets } from '../game/report';
 import { C, CSS, FONT_TITLE, UiButton, drawFrame, ensureUiTextures } from '../ui/theme';
 import { currentDiff, diffDef } from '../game/difficulty';
 import { deployPool, leadDeploy, restBrothers } from '../game/deploy';
-import { battleLevel, xpOf, xpSpan } from '../game/growth';
+import { battleLevel, chapterOf, levelFromXp, stageXpLog, xpOf, xpRoster, xpSpan } from '../game/growth';
 
 const W = 1280;
 const H = 720;
@@ -27,7 +27,7 @@ export class PrepScene extends Phaser.Scene {
   private masks: Phaser.GameObjects.Graphics[] = [];
   /** 상세 패널에 보이는 장수 */
   private focus: string | null = null;
-  private tab: 'strat' | 'intel' = 'strat';
+  private tab: 'strat' | 'intel' | 'exp' = 'strat';
   private page = 0;
 
   constructor() {
@@ -151,7 +151,7 @@ export class PrepScene extends Phaser.Scene {
     const armorId = this.lo.armor[id];
     const armor = armorId && st.gear ? gd.gear.armors[armorId] : null;
     const lb = lootBonus(gd, id); // 일기토 전리품(모든 스테이지)
-    // 주장 제도: 단독 출전 보정(공격·HP), 장비 주장기 HP +10%
+    // 주전 제도: 단독 출전 보정(공격·HP), 장비 주전기 HP +10%
     const ld = leadDeploy(gd, st);
     const lr = gd.heroRules.lead;
     const solo = ld && ld.d.count === 1 && id === ld.lead && lr ? { atk: lr.soloAtk[id] ?? 1, hp: lr.soloHp } : { atk: 1, hp: 1 };
@@ -175,7 +175,7 @@ export class PrepScene extends Phaser.Scene {
     const st = this.stage;
     const ld = leadDeploy(this.gd, st);
     if (ld) {
-      // 주장 제도: 주장 고정, 남은 형제는 원군·조건부 합류(편성이 다 찼을 때)
+      // 주전 제도: 주전 고정, 남은 형제는 원군·조건부 합류(편성이 다 찼을 때)
       if (id === ld.lead) return 'lead';
       if (this.lo.heroes.includes(id)) return 'picked';
       if (ld.d.count === 1 || !deployPool(this.gd, ld.d).includes(id)) return 'out';
@@ -222,7 +222,7 @@ export class PrepScene extends Phaser.Scene {
     const leadName = ld ? gd.heroes[ld.lead].name : '';
     const lr = gd.heroRules.lead;
     const rec = ld ? (ld.d.recommend ?? []).find((h) => h !== ld.lead) : undefined;
-    if (ld) this.T(170, fy + 17, ld.d.count === 1 ? `주장 ${leadName} 단독 출전 — 단기 보정 공격 ×${lr?.soloAtk[ld.lead] ?? 1} · HP ×${lr?.soloHp ?? 1} · 시작 금 +${lr?.soloGold ?? 0}` : `주장 ${leadName} 고정 + 장수 ${need - 1}명 선택${rec ? ` · 추천 ${gd.heroes[rec].name}` : ''} · 계책 최대 ${gd.stratagemSlots}장  —  명부에서 눌러 교체`, 13, CSS.dim);
+    if (ld) this.T(170, fy + 17, ld.d.count === 1 ? `주전 ${leadName} 단독 출전 — 단기 보정 공격 ×${lr?.soloAtk[ld.lead] ?? 1} · HP ×${lr?.soloHp ?? 1} · 시작 금 +${lr?.soloGold ?? 0}` : `주전 ${leadName} 고정 + 장수 ${need - 1}명 선택${rec ? ` · 추천 ${gd.heroes[rec].name}` : ''} · 계책 최대 ${gd.stratagemSlots}장  —  명부에서 눌러 교체`, 13, CSS.dim);
     else this.T(170, fy + 17, st.heroPool ? `장수 ${need}명 · 계책 최대 ${gd.stratagemSlots}장  —  아래 명부에서 장수를 눌러 출전시키세요` : `장수 ${need}명(이 스테이지 고정) · 계책 최대 ${gd.stratagemSlots}장`, 13, CSS.dim);
     // 장수 칸
     const slotW = 236;
@@ -250,11 +250,11 @@ export class PrepScene extends Phaser.Scene {
       this.portrait(sl.id, x + 4, y + 4, 72, 84, 0.5);
       this.T(x + 86, y + 8, h.name, 20, '#fff4d0', true, undefined, FONT_TITLE);
       if (sl.lead) {
-        // 주장 인장 「主」
+        // 주전 인장 「主」
         this.R(x + 4, y + 4, 24, 24, C.verm).setStrokeStyle(1, 0xf3e9d2, 0.7);
         this.T(x + 16, y + 16, '主', 14, '#f8eedb', true, undefined, FONT_TITLE).setOrigin(0.5);
       }
-      const sub = sl.reinf ? `원군 · ${ld?.d.reinforce?.duration ?? 30}초 소환` : sl.late ? lateLabel : `Lv${s.lvl} · ${sl.lead ? '주장' : h.role}`;
+      const sub = sl.reinf ? `원군 · ${ld?.d.reinforce?.duration ?? 30}초 소환` : sl.late ? lateLabel : `Lv${s.lvl} · ${sl.lead ? '주전' : h.role}`;
       this.T(x + 86 + this.measure(h.name, 20) + 8, y + 14, sl.late ? '' : sub, 12, sl.reinf ? CSS.jade : sl.lead ? CSS.gold : CSS.dim);
       if (sl.late) this.T(x + 86, y + 30, sub, 11, CSS.jade, false, slotW - 92);
       if (!sl.late) this.T(x + 86, y + 40, `HP ${s.hp}  ·  공격 ${s.atk}`, 13, CSS.paper);
@@ -335,7 +335,17 @@ export class PrepScene extends Phaser.Scene {
       const bar = this.R(x, y + TH - 22, TW, 22, 0x1b1713, 0.95);
       bar.setStrokeStyle(0);
       this.T(x + TW / 2, y + TH - 11, h.name, 14, out ? CSS.mute : '#fff4d0', true).setOrigin(0.5);
-      const tag: Record<typeof state, [string, number] | null> = { picked: ['출전', C.verm], fixed: ['출전', C.verm], reinf: ['원군', C.jade], late: ['합류', C.jade], lead: ['주장', 0x8a6a28], pickable: null, out: ['미출전', 0x3a3026] };
+      // 경험치 막대(다음 레벨까지) + 레벨
+      if (gd.heroRules.growth && st.deploy) {
+        const xp = xpOf(id);
+        const sp = xpSpan(gd, xp);
+        const r = sp ? (xp - sp[0]) / (sp[1] - sp[0]) : 1;
+        this.R(x, y + TH - 3, TW, 3, 0x0d0b09, 1);
+        this.R(x, y + TH - 3, TW * r, 3, C.jadeHi, 1);
+        this.R(x + 3, y + 3, 30, 16, 0x14110d, 0.85);
+        this.T(x + 18, y + 11, `Lv${levelFromXp(gd, xp)}`, 10, CSS.gold, true).setOrigin(0.5);
+      }
+      const tag: Record<typeof state, [string, number] | null> = { picked: ['출전', C.verm], fixed: ['출전', C.verm], reinf: ['원군', C.jade], late: ['합류', C.jade], lead: ['주전', 0x8a6a28], pickable: null, out: ['미출전', 0x3a3026] };
       const tg = tag[state];
       if (tg) {
         const tw = this.measure(tg[0], 11) + 10;
@@ -412,7 +422,10 @@ export class PrepScene extends Phaser.Scene {
       const tag = s.bl.floored ? ` · 권장 보정 ${s.bl.own}→${s.lvl}` : s.bl.capped ? ` · 장 상한(누적 Lv${s.bl.own})` : '';
       const pts = s.bl.own - 1;
       const skill = pts > 0 ? ` · 스킬P ${pts}${Number(st.id.split('-')[0]) <= 1 ? '(2장 개방)' : ''}` : '';
-      this.T(x + 146, y + 103, `경험치 ${sp ? `${xp - sp[0]}/${sp[1] - sp[0]}` : '최대'}${tag}${skill}`, 11, s.bl.floored ? CSS.jade : CSS.mute);
+      const gw = 110;
+      this.R(x + 146, y + 106, gw, 8, 0x0d0b09, 1).setStrokeStyle(1, 0x4a4032);
+      this.R(x + 147, y + 107, (gw - 2) * (sp ? (xp - sp[0]) / (sp[1] - sp[0]) : 1), 6, C.jadeHi, 1);
+      this.T(x + 146 + gw + 6, y + 103, `${sp ? `${xp - sp[0]}/${sp[1] - sp[0]}` : '최대'}${tag}${skill}`, 11, s.bl.floored ? CSS.jade : CSS.mute);
     }
     // 일기토 전리품 장착 창
     const lootN = ownedLoot(gd).length;
@@ -474,8 +487,8 @@ export class PrepScene extends Phaser.Scene {
       fixed: '이 스테이지 고정 출전',
       reinf: ld ? '원군 → 출전으로 교체' : '원군 (전투 중 30초 소환)',
       late: '합류 → 처음부터 출전으로 교체',
-      lead: '주장 · 모든 전투 필수 출전',
-      out: ld && ld.d.count === 1 ? '이 전투는 주장 단독 출전' : '이 스테이지 미출전',
+      lead: '주전 · 모든 전투 필수 출전',
+      out: ld && ld.d.count === 1 ? '이 전투는 주전 단독 출전' : '이 스테이지 미출전',
     };
     const on = state === 'picked' || state === 'pickable' || (!!ld && (state === 'reinf' || state === 'late'));
     this.B(x + 16, y + h - 52, w - 32, 40, label[state], () => this.toggleHero(id), { tone: state === 'picked' ? 'ink' : 'verm', size: 16, on });
@@ -485,16 +498,17 @@ export class PrepScene extends Phaser.Scene {
     const gd = this.gd;
     const st = this.stage;
     this.panel(x, y, w, h);
-    const tabs: ['strat' | 'intel', string][] = [
-      ['strat', `策  계책 ${this.lo.stratagems.length}/${gd.stratagemSlots}`],
-      ['intel', '斥  첩보'],
+    const tabs: ['strat' | 'intel' | 'exp', string][] = [
+      ['strat', `策 계책 ${this.lo.stratagems.length}/${gd.stratagemSlots}`],
+      ['intel', '斥 첩보'],
     ];
-    const tw = (w - 32) / 2;
+    if (gd.heroRules.growth) tabs.push(['exp', '經 경험치']);
+    const tw = (w - 32) / tabs.length;
     tabs.forEach(([k, label], i) => {
       const on = this.tab === k;
       const tx = x + 16 + i * tw;
       this.R(tx, y + 12, tw - 4, 32, on ? 0x5a4520 : 0x1b1713, 0.95).setStrokeStyle(1, on ? C.goldHi : 0x4a4032);
-      this.T(tx + (tw - 4) / 2, y + 28, label, 15, on ? '#fff1c8' : CSS.mute, true).setOrigin(0.5);
+      this.T(tx + (tw - 4) / 2, y + 28, label, tabs.length > 2 ? 14 : 15, on ? '#fff1c8' : CSS.mute, true).setOrigin(0.5);
       this.hit(tx, y + 12, tw - 4, 32, () => {
         this.tab = k;
         this.render();
@@ -517,6 +531,10 @@ export class PrepScene extends Phaser.Scene {
         else this.T(x + w - 16 - 33, ry + 28, `${d.unlock}\n해금`, 11, '#6a5f4c', true).setOrigin(0.5).setAlign('center');
       });
       this.T(x + 16, y + h - 26, '전투 중 단축키 Z · X · C', 12, CSS.mute);
+      return;
+    }
+    if (this.tab === 'exp') {
+      this.expGraph(x, cy, w, h - 54);
       return;
     }
     // 첩보: 한지 쪽지
@@ -575,13 +593,84 @@ export class PrepScene extends Phaser.Scene {
     }
   }
 
+  /** 경험치 그래프: 장수별 누적 경험치(스테이지별 색 막대) + 레벨 눈금 + 스테이지별 획득 기록 */
+  private expGraph(x: number, cy: number, w: number, h: number) {
+    const gd = this.gd;
+    const gr = gd.heroRules.growth!;
+    const st = this.stage;
+    const cap = gr.cap[chapterOf(st)] ?? 10;
+    const ids = xpRoster(gd);
+    const order = gd.stages.filter((s) => !s.test).map((s) => s.id);
+    const logged = order.filter((sid) => stageXpLog(sid));
+    const PAL = [0x6a9a62, 0xc9a24a, 0xc0583a, 0x5f8fb8, 0x9a7ac0, 0x4fa8a0, 0xd08a4a];
+    const colOf = (sid: string) => PAL[order.indexOf(sid) % PAL.length];
+    const xs = ids.map((id) => xpOf(id));
+    const curve = gr.xpCurve;
+    const scale = Math.max(curve[Math.min(cap, curve.length - 1)] ?? 1, ...xs, 1);
+    const bx = x + 16;
+    const bw = w - 32;
+    this.T(bx, cy, `누적 경험치  ·  ${chapterOf(st)}장 레벨 상한 Lv${cap}`, 12, CSS.dim);
+    const RH = 50;
+    ids.forEach((id, i) => {
+      const ry = cy + 24 + i * RH;
+      const xp = xs[i];
+      const own = levelFromXp(gd, xp);
+      const bl = battleLevel(gd, st, id);
+      this.T(bx, ry, gd.heroes[id].name, 14, '#fff4d0', true);
+      this.T(bx + 44, ry + 2, `Lv${own}${bl.level !== own ? ` (이번 전투 Lv${bl.level})` : ''}`, 11, bl.floored ? CSS.jade : CSS.gold, true);
+      this.T(bx + bw, ry + 2, `${xp} XP`, 11, CSS.dim).setOrigin(1, 0);
+      const gy = ry + 20;
+      this.R(bx, gy, bw, 14, 0x120f0c, 0.95).setStrokeStyle(1, 0x4a4032);
+      // 스테이지별 누적 조각
+      let acc = 0;
+      for (const sid of logged) {
+        const v = stageXpLog(sid)![id] ?? 0;
+        if (v <= 0) continue;
+        this.R(bx + 1 + (bw - 2) * (acc / scale), gy + 1, Math.max(1, (bw - 2) * (v / scale)), 12, colOf(sid), 0.95);
+        acc += v;
+      }
+      if (xp > acc) this.R(bx + 1 + (bw - 2) * (acc / scale), gy + 1, (bw - 2) * ((xp - acc) / scale), 12, 0x6a5f4c, 0.9);
+      // 레벨 눈금
+      curve.forEach((need, k) => {
+        if (k === 0 || need > scale) return;
+        const tx = bx + (bw - 2) * (need / scale);
+        this.R(tx, gy - 3, 1, 20, k + 1 > cap ? 0x7a1f1a : 0xf3e9d2, 0.7);
+        if (i === ids.length - 1) this.T(tx, gy + 18, `Lv${k + 1}`, 10, k + 1 > cap ? CSS.verm : CSS.mute).setOrigin(0.5, 0);
+      });
+    });
+    // 범례
+    let ly = cy + 24 + ids.length * RH + 16;
+    let lx = bx;
+    for (const sid of logged) {
+      this.R(lx, ly + 2, 10, 10, colOf(sid), 1);
+      this.T(lx + 14, ly, sid, 11, CSS.dim);
+      lx += 56;
+    }
+    if (!logged.length) this.T(bx, ly, '아직 승리한 전투가 없습니다', 11, CSS.mute);
+    // 스테이지별 획득 기록(첫 클리어)
+    ly += 26;
+    this.R(bx, ly, bw, 1, C.gold, 0.35);
+    this.T(bx, ly + 8, '전투별 획득 경험치 (첫 승리만 · 재도전 0)', 12, CSS.gold, true);
+    const cw = (bw - 50) / ids.length;
+    ly += 30;
+    this.T(bx, ly, '전투', 11, CSS.mute);
+    ids.forEach((id, k) => this.T(bx + 50 + cw * k + cw / 2, ly, gd.heroes[id].name, 11, CSS.mute).setOrigin(0.5, 0));
+    logged.slice(-Math.max(1, Math.floor((cy + h - ly - 30) / 20))).forEach((sid, r) => {
+      const yy = ly + 20 + r * 20;
+      const lg = stageXpLog(sid)!;
+      this.R(bx, yy + 3, 8, 8, colOf(sid), 1);
+      this.T(bx + 12, yy, sid, 12, CSS.paper, true);
+      ids.forEach((id, k) => this.T(bx + 50 + cw * k + cw / 2, yy, lg[id] ? `+${lg[id]}` : '-', 12, lg[id] ? CSS.paper : CSS.mute).setOrigin(0.5, 0));
+    });
+  }
+
   private toggleHero(id: string) {
     const st = this.stage;
     const ld = leadDeploy(this.gd, st);
     if (ld) {
-      // 주장 제도: 주장은 빼지 못함. 자리가 차 있으면 마지막 자유 슬롯과 교체
+      // 주전 제도: 주전은 빼지 못함. 자리가 차 있으면 마지막 자유 슬롯과 교체
       const hs = this.lo.heroes;
-      if (id === ld.lead) this.msg = '주장은 모든 전투에 반드시 출전합니다';
+      if (id === ld.lead) this.msg = '주전은 모든 전투에 반드시 출전합니다';
       else if (hs.includes(id)) {
         this.lo.heroes = hs.filter((h) => h !== id);
         delete this.lo.armor[id];
@@ -639,7 +728,7 @@ export class PrepScene extends Phaser.Scene {
     const st = this.stage;
     const ld = leadDeploy(this.gd, st);
     if (this.lo.heroes.length !== (ld ? ld.d.count : st.heroes?.length ?? 0) || !this.lo.stratagems.length) return;
-    // 영웅 순서: 스테이지 기본 순서 유지(시작 위치 대응). 주장 제도는 주장이 1번
+    // 영웅 순서: 스테이지 기본 순서 유지(시작 위치 대응). 주전 제도는 주전이 1번
     if (st.heroPool && !ld) this.lo.heroes.sort((a, b) => st.heroPool!.indexOf(a) - st.heroPool!.indexOf(b));
     const sv = loadSave();
     sv.loadouts[st.id] = this.lo;

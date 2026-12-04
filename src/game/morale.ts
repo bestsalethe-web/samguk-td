@@ -67,7 +67,7 @@ export class MoraleSystem {
   }
 
   /** 사기 변화. 상승은 regenCap(70)까지만(이미 넘으면 변화 없음) */
-  /** 사기 하락량 배율(장비 주장기 「호령의 기치」) */
+  /** 사기 하락량 배율(장비 주전기 「호령의 기치」) */
   lossMult = 1;
 
   change(wave: number, delta: number, reason?: string) {

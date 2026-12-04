@@ -6,6 +6,16 @@ import type { GameData, Loadout, StageDef } from '../types';
 import { brothers, restBrothers } from './deploy';
 import { loadSave, writeSave } from './save';
 
+/** 경험치 그래프·기록에 나오는 장수(3형제 + 경험치가 있는 장수) */
+export function xpRoster(gd: GameData): string[] {
+  return Array.from(new Set([...brothers(gd), ...Object.keys(loadSave().heroXp ?? {})])).filter((id) => gd.heroes[id]);
+}
+
+/** 스테이지 첫 클리어 때 받은 경험치(없으면 null) */
+export function stageXpLog(stageId: string): Record<string, number> | null {
+  return loadSave().xpLog?.[stageId] ?? null;
+}
+
 export function chapterOf(stage: StageDef): string {
   return stage.id.split('-')[0];
 }
@@ -77,8 +87,10 @@ export function settleXp(gd: GameData, stage: StageDef, lo: Loadout, stars: numb
   const base = stageXp(gd, stage) * (stars >= 3 ? 1 + g.starBonus : 1);
   const deployed = lo.heroes;
   const support = stage.deploy.reinforce || stage.deploy.lateJoin ? restBrothers(gd, deployed) : [];
-  const roster = Array.from(new Set([...brothers(gd), ...Object.keys(sv.heroXp ?? {})])).filter((id) => gd.heroes[id]);
+  const roster = xpRoster(gd);
   sv.heroXp = sv.heroXp ?? {};
+  sv.xpLog = sv.xpLog ?? {};
+  const log: Record<string, number> = {};
   const out: XpLine[] = [];
   for (const id of roster) {
     const role: XpLine['role'] = deployed.includes(id) ? 'deployed' : support.includes(id) ? 'support' : 'rest';
@@ -86,8 +98,10 @@ export function settleXp(gd: GameData, stage: StageDef, lo: Loadout, stars: numb
     const before = sv.heroXp[id] ?? 0;
     const after = before + gain;
     sv.heroXp[id] = after;
+    log[id] = gain;
     out.push({ id, name: gd.heroes[id].name, role, gain, before, after, lvBefore: levelFromXp(gd, before), lvAfter: levelFromXp(gd, after) });
   }
+  sv.xpLog[stage.id] = log;
   writeSave();
   return out;
 }

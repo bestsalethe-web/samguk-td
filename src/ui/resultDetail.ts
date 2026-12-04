@@ -57,14 +57,15 @@ export function openResultDetail(sc: Phaser.Scene, s: S) {
       y = card(sc, colX[0], y, CW, '要', '핵심 지표', (x, yy) => kpis(sc, x, yy, CW - 24, s)) + 10;
       y = card(sc, colX[0], y, CW, '働', '가동률', (x, yy) => utilBars(sc, x, yy, CW - 24, s)) + 10;
       y = card(sc, colX[0], y, CW, '將', '영웅', (x, yy) =>
-        table(sc, x, yy, [{ h: '영웅', w: 118, a: 'l' }, { h: '가동', w: 46 }, { h: '피해(스킬)', w: 96 }, { h: '처치', w: 38 }, { h: '사망', w: 34 }, { h: 'DPS', w: 36 }], (s.heroes ?? []).map((h: S) => [
+        xpFoot(sc, x, yy, s, table(sc, x, yy, [{ h: '영웅', w: 104, a: 'l' }, { h: '가동', w: 40 }, { h: '피해(스킬)', w: 88 }, { h: '처치', w: 34 }, { h: '사망', w: 32 }, { h: 'DPS', w: 32 }, { h: '경험', w: 38 }], (s.heroes ?? []).map((h: S) => [
           `${h.name} Lv${h.level}${h.reinforcement ? ` 원군×${h.summons}` : ''}`,
           pctCell(h.utilization, 50),
           `${num(h.damage)}(${num(h.skillDamage)})`,
           `${h.kills}`,
           h.deaths ? [`${h.deaths}`, CSS.verm] : '0',
           `${h.dpsWhileBusy}`,
-        ]), '영웅 없음'),
+          xpCell(s, h.name),
+        ]), '영웅 없음')),
       ) + 10;
       card(sc, colX[0], y, CW, '首', '적장 · 보스', (x, yy) =>
         table(sc, x, yy, [{ h: '이름', w: 110, a: 'l' }, { h: 'HP', w: 56 }, { h: '결과', w: 202 }], (s.leadersAndBoss ?? []).map((u: S) => [
@@ -162,6 +163,25 @@ export function openResultDetail(sc: Phaser.Scene, s: S) {
     if (k === 'Escape') m.close();
   });
   return m;
+}
+
+/** 경험치 칸: 첫 승리 정산 +N, 재도전 0, 해당 없음 - */
+const xpCell = (s: S, name: string): Cell => {
+  if (!Array.isArray(s.xp)) return '-';
+  const l = (s.xp as S[]).find((x) => x.name === name);
+  return l ? [`+${l.gain}${l.lvAfter > l.lvBefore ? '▲' : ''}`, CSS.jade] : s.xp.length ? '-' : '0';
+};
+
+/** 영웅 표 아래: 출전하지 않은 장수의 경험치·재도전 안내 */
+function xpFoot(sc: Phaser.Scene, x: number, y: number, s: S, h: number): number {
+  if (!Array.isArray(s.xp)) return h;
+  const names = new Set((s.heroes ?? []).map((v: S) => v.name));
+  const rest = (s.xp as S[]).filter((l) => !names.has(l.name));
+  const txt = s.xp.length
+    ? `경험치(첫 승리)${rest.length ? ` · 후방·원군 ${rest.map((l) => `${l.name} +${l.gain}`).join(' · ')}` : ''}  ▲ = 레벨 상승`
+    : '이미 평정한 전장 — 재도전 경험치 0';
+  sc.add.text(x, y + h + 4, txt, { fontFamily: FONT, fontSize: '11px', color: s.xp.length ? CSS.jade : CSS.mute }).setDepth(4);
+  return h + 20;
 }
 
 const num = (v: number) => (v == null ? '-' : Math.round(v).toLocaleString('ko-KR'));
