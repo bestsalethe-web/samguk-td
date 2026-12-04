@@ -237,10 +237,9 @@ export class Hero implements Blocker, DamageSource {
     const busy = !!this.sprite && this.sprite.anims.isPlaying && this.sprite.anims.currentAnim?.key !== runKey;
     if (moved > 0.15 && !busy) {
       this.stillT = 0;
-      if (!this.running) {
-        this.running = true;
-        if (hasRun) this.sprite!.play(runKey, true);
-      }
+      this.running = true;
+      // 공격·스킬 후 대기 자세로 돌아갔어도 다시 이동하면 run 재개
+      if (hasRun && !(this.sprite!.anims.isPlaying && this.sprite!.anims.currentAnim?.key === runKey)) this.sprite!.play(runKey, true);
       if (!hasRun) {
         this.stride += moved;
         const ph = this.stride * 0.16; // 약 20px마다 한 걸음

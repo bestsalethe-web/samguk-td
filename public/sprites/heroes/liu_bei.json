@@ -41,11 +41,24 @@
       ],
       "frameRate": 8,
       "repeat": 0
+    },
+    {
+      "key": "liu_bei_run",
+      "frames": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "frameRate": 10,
+      "repeat": -1
     }
   ],
   "source": "liu_bei_actions_v02.png",
   "idleHeightPx": 184,
   "displayHeightPx": 112,
   "displayScale": 0.609,
-  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이"
+  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이",
+  "runSource": "liu_bei_run_v01.png",
+  "runNote": "4행(프레임 12~15)=달리기. 오른쪽 아래 방향, 발 기준점·displayScale은 1~3행과 동일"
 }

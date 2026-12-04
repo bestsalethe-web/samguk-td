@@ -41,11 +41,25 @@
       ],
       "frameRate": 8,
       "repeat": 0
+    },
+    {
+      "key": "zhang_fei_run",
+      "frames": [
+        12,
+        13,
+        14,
+        15
+      ],
+      "frameRate": 10,
+      "repeat": -1,
+      "note": "원본 4프레임 중 창 방향이 일관된 2포즈(3·4번)를 12,14 / 13,15에 반복 배치. 추후 4포즈 교체 가능"
     }
   ],
   "source": "zhang_fei_actions_v02.png",
   "idleHeightPx": 154,
   "displayHeightPx": 118,
   "displayScale": 0.766,
-  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이"
+  "note": "displayScale = 게임 표시 키 / 대기 프레임 몸 높이",
+  "runSource": "zhang_fei_run_v01.png",
+  "runNote": "4행(프레임 12~15)=달리기. 오른쪽 아래 방향, 발 기준점·displayScale은 1~3행과 동일"
 }
