@@ -1,7 +1,7 @@
 // 일기토 결투 화면 연출(판정 로직은 duel.ts·duelRules.ts). 1280×720 고정 좌표
 import Phaser from 'phaser';
 import type { Enemy } from './entities';
-import { FONT } from './entities';
+import { C, CSS, FONT, FONT_TITLE } from '../ui/theme';
 import type { Hero } from './hero';
 import type { DuelOutcome, DuelParams } from './duelRules';
 
@@ -11,17 +11,17 @@ const CX = 640;
 const CY = 392;
 export const TARGET_R = 46;
 export const RING_R0 = 210;
-const GOLD = 0xffd86a;
-const CRIMSON = 0x9a1c16;
-const INK = 0x0b0908;
+const GOLD = C.goldHi;
+const CRIMSON = C.verm;
+const INK = 0x0d0b09;
 const HERO_X = 300;
 const FOE_X = 980;
 const FEET_Y = 560;
 
 const JUDGE = [
   { txt: '미스', css: '#a8a8a8', glyph: '失' },
-  { txt: '굿', css: '#9fe0ff', glyph: '中' },
-  { txt: '퍼펙트!', css: '#ffe066', glyph: '絶' },
+  { txt: '굿', css: CSS.jade, glyph: '中' },
+  { txt: '퍼펙트!', css: CSS.gold, glyph: '絶' },
 ];
 
 type GO = Phaser.GameObjects.GameObject;
@@ -135,7 +135,7 @@ export class DuelScreen {
 
     // 제목: 一騎討 + 낙관
     const title = sc.add
-      .text(CX, 58, '一 騎 討', { fontFamily: '"Noto Serif KR","Noto Serif CJK KR","Batang",serif', fontSize: '60px', color: '#ffe9a8', fontStyle: 'bold', stroke: '#5a0e0a', strokeThickness: 10 })
+      .text(CX, 58, '一 騎 討', { fontFamily: FONT_TITLE, fontSize: '60px', color: CSS.gold, fontStyle: 'bold', stroke: '#5a0e0a', strokeThickness: 10 })
       .setOrigin(0.5)
       .setShadow(0, 4, '#000000', 8, true, true);
     const seal = this.seal(CX + 150, 46, '決', 40);
@@ -146,13 +146,13 @@ export class DuelScreen {
       .text(CX, 110, auto ? `자동 결투 · 승률 ${Math.round(p.autoWin * 100)}%` : `링이 금색 원에 닿는 순간 클릭 · 스페이스   퍼펙트 2점 · 굿 1점 · ${p.rounds}합 ${p.target}점이면 승리`, {
         fontFamily: FONT,
         fontSize: '15px',
-        color: '#d8ceb4',
+        color: CSS.dim,
       })
       .setOrigin(0.5);
     this.add(this.hint);
 
     // VS 등장
-    const vs = sc.add.text(CX, CY - 10, 'VS', { fontFamily: FONT, fontSize: '96px', color: '#ffffff', fontStyle: 'bold', stroke: '#9a1c16', strokeThickness: 12 }).setOrigin(0.5);
+    const vs = sc.add.text(CX, CY - 10, 'VS', { fontFamily: FONT_TITLE, fontSize: '96px', color: CSS.paper, fontStyle: 'bold', stroke: '#6a231c', strokeThickness: 12 }).setOrigin(0.5);
     this.add(vs);
     sc.tweens.add({ targets: vs, scale: { from: 3, to: 1 }, alpha: { from: 0, to: 1 }, duration: 260, ease: 'Back.Out' });
     sc.tweens.add({ targets: vs, alpha: 0, scale: 0.6, delay: 650, duration: 220, onComplete: () => vs.destroy() });
@@ -185,13 +185,13 @@ export class DuelScreen {
     }
 
     // ── 하단: 합 표시·득점 게이지 ──
-    this.roundText = sc.add.text(CX, H - 70, '', { fontFamily: FONT, fontSize: '20px', color: '#f2efe6', fontStyle: 'bold' }).setOrigin(0.5);
+    this.roundText = sc.add.text(CX, H - 70, '', { fontFamily: FONT, fontSize: '20px', color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5);
     this.add(this.roundText);
     if (!auto) {
       const pw = 56;
       const x0 = CX - ((p.rounds - 1) * pw) / 2;
       for (let i = 0; i < p.rounds; i++) {
-        const box = sc.add.rectangle(0, 0, 34, 34, 0x000000, 0.6).setStrokeStyle(2, 0x8a7a5a).setAngle(45);
+        const box = sc.add.rectangle(0, 0, 34, 34, C.ink2, 0.9).setStrokeStyle(2, C.gold, 0.6).setAngle(45);
         const t = sc.add.text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
         const c = sc.add.container(x0 + i * pw, H - 34, [box, t]);
         this.pips.push(c);
@@ -200,15 +200,15 @@ export class DuelScreen {
       // 득점 게이지(만점 기준, 목표선 표시)
       const gx = 120;
       const gw = 300;
-      this.add(sc.add.text(gx, H - 70, '기세', { fontFamily: FONT, fontSize: '14px', color: '#cfc2a0' }).setOrigin(0, 0.5));
-      this.add(sc.add.rectangle(gx, H - 42, gw, 14, 0x000000, 0.7).setOrigin(0, 0.5).setStrokeStyle(2, 0x8a7a5a));
+      this.add(sc.add.text(gx, H - 70, '기세', { fontFamily: FONT, fontSize: '14px', color: CSS.dim }).setOrigin(0, 0.5));
+      this.add(sc.add.rectangle(gx, H - 42, gw, 14, C.hpBg, 0.9).setOrigin(0, 0.5).setStrokeStyle(1.5, C.gold, 0.8));
       this.gaugeFill = sc.add.rectangle(gx + 2, H - 42, 0, 10, GOLD).setOrigin(0, 0.5);
       this.add(this.gaugeFill);
       const tx = gx + 2 + (gw - 4) * (p.target / (p.rounds * 2));
-      this.add(sc.add.rectangle(tx, H - 42, 3, 22, 0xff6a5a));
-      this.add(sc.add.text(tx, H - 62, `승리 ${p.target}`, { fontFamily: FONT, fontSize: '12px', color: '#ff9a8a' }).setOrigin(0.5));
-      this.add(sc.add.text(gx + gw, H - 62, `대승 ${p.rounds * 2}`, { fontFamily: FONT, fontSize: '12px', color: '#ffe066' }).setOrigin(1, 0.5));
-      this.add(sc.add.text(W - 120, H - 50, `무력차 ${p.diff >= 0 ? '+' : ''}${p.diff}\n퍼펙트창 ${Math.round(p.perfectMs)}ms`, { fontFamily: FONT, fontSize: '13px', color: '#cfc2a0', align: 'right' }).setOrigin(1, 0.5));
+      this.add(sc.add.rectangle(tx, H - 42, 3, 22, C.vermHi));
+      this.add(sc.add.text(tx, H - 62, `승리 ${p.target}`, { fontFamily: FONT, fontSize: '12px', color: CSS.verm }).setOrigin(0.5));
+      this.add(sc.add.text(gx + gw, H - 62, `대승 ${p.rounds * 2}`, { fontFamily: FONT, fontSize: '12px', color: CSS.gold }).setOrigin(1, 0.5));
+      this.add(sc.add.text(W - 120, H - 50, `무력차 ${p.diff >= 0 ? '+' : ''}${p.diff}\n퍼펙트창 ${Math.round(p.perfectMs)}ms`, { fontFamily: FONT, fontSize: '13px', color: CSS.dim, align: 'right' }).setOrigin(1, 0.5));
     }
   }
 
@@ -222,8 +222,8 @@ export class DuelScreen {
 
   /** 붉은 낙관 도장 */
   private seal(x: number, y: number, ch: string, size: number): Phaser.GameObjects.Container {
-    const sq = this.sc.add.rectangle(0, 0, size, size, 0xb3261e).setStrokeStyle(3, 0xe0574a);
-    const t = this.sc.add.text(0, 1, ch, { fontFamily: '"Noto Serif KR","Noto Serif CJK KR",serif', fontSize: `${Math.round(size * 0.7)}px`, color: '#fff1e0', fontStyle: 'bold' }).setOrigin(0.5);
+    const sq = this.sc.add.rectangle(0, 0, size, size, C.verm).setStrokeStyle(3, C.vermHi);
+    const t = this.sc.add.text(0, 1, ch, { fontFamily: FONT_TITLE, fontSize: `${Math.round(size * 0.7)}px`, color: CSS.paper, fontStyle: 'bold' }).setOrigin(0.5);
     return this.sc.add.container(x, y, [sq, t]).setAngle(-8);
   }
 
@@ -232,7 +232,7 @@ export class DuelScreen {
     const y = 198;
     const skew = foe ? -1 : 1;
     const g = sc.add.graphics();
-    g.fillStyle(0x000000, 0.75);
+    g.fillStyle(C.ink, 0.92);
     g.fillPoints(
       [
         { x: -150 + 14 * skew, y: -38 },
@@ -254,11 +254,11 @@ export class DuelScreen {
       ],
       true,
     );
-    const nm = sc.add.text(foe ? 118 : -118, -14, name, { fontFamily: FONT, fontSize: '34px', color: '#ffffff', fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(foe ? 1 : 0, 0.5);
-    const sb = sc.add.text(foe ? -128 : 128, -16, sub, { fontFamily: FONT, fontSize: '15px', color: foe ? '#ff9a8a' : '#cfe8c8' }).setOrigin(foe ? 0 : 1, 0.5);
+    const nm = sc.add.text(foe ? 118 : -118, -14, name, { fontFamily: FONT_TITLE, fontSize: '36px', color: CSS.paper, fontStyle: 'bold', stroke: '#000', strokeThickness: 5 }).setOrigin(foe ? 1 : 0, 0.5);
+    const sb = sc.add.text(foe ? -128 : 128, -16, sub, { fontFamily: FONT, fontSize: '15px', color: foe ? CSS.verm : CSS.jade }).setOrigin(foe ? 0 : 1, 0.5);
     const barBg = sc.add.rectangle(foe ? 118 : -118, 20, 200, 8, 0x000000, 0.8).setOrigin(foe ? 1 : 0, 0.5);
-    const bar = sc.add.rectangle(foe ? 118 : -118, 20, 200 * (might / 100), 8, foe ? 0xe0574a : GOLD).setOrigin(foe ? 1 : 0, 0.5);
-    const mt = sc.add.text(foe ? -128 : 128, 20, `무력 ${might}`, { fontFamily: FONT, fontSize: '15px', color: '#ffe9a8', fontStyle: 'bold' }).setOrigin(foe ? 0 : 1, 0.5);
+    const bar = sc.add.rectangle(foe ? 118 : -118, 20, 200 * (might / 100), 8, foe ? C.vermHi : GOLD).setOrigin(foe ? 1 : 0, 0.5);
+    const mt = sc.add.text(foe ? -128 : 128, 20, `무력 ${might}`, { fontFamily: FONT, fontSize: '15px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(foe ? 0 : 1, 0.5);
     const c = sc.add.container(x, y, [g, nm, sb, barBg, bar, mt]);
     this.add(c);
     sc.tweens.add({ targets: c, x: { from: foe ? W + 200 : -200, to: x }, duration: 360, delay: 120, ease: 'Cubic.Out' });
@@ -305,7 +305,7 @@ export class DuelScreen {
     const sc = this.sc;
     this.roundText.setText(this.auto ? '' : `${round + 1}합 / ${this.p.rounds}합`);
     const kanji = ['一', '二', '三', '四', '五'][round] ?? `${round + 1}`;
-    const t = sc.add.text(CX, CY, `第${kanji}合`, { fontFamily: '"Noto Serif KR","Noto Serif CJK KR",serif', fontSize: '72px', color: '#ffe9a8', fontStyle: 'bold', stroke: '#000', strokeThickness: 10 }).setOrigin(0.5);
+    const t = sc.add.text(CX, CY, `第${kanji}合`, { fontFamily: FONT_TITLE, fontSize: '72px', color: CSS.gold, fontStyle: 'bold', stroke: '#000', strokeThickness: 10 }).setOrigin(0.5);
     this.add(t);
     sc.tweens.add({ targets: t, scale: { from: 1.8, to: 1 }, alpha: { from: 0, to: 1 }, duration: 180, ease: 'Back.Out' });
     sc.tweens.add({ targets: t, alpha: 0, scale: 0.8, delay: 420, duration: 180, onComplete: () => t.destroy() });
@@ -317,7 +317,7 @@ export class DuelScreen {
       g.clear();
       const good = (this.p.goodMs / 2) * pxPerMs;
       const perf = (this.p.perfectMs / 2) * pxPerMs;
-      g.lineStyle(good * 2, 0x7fd0ff, 0.16);
+      g.lineStyle(good * 2, C.jadeHi, 0.22);
       g.strokeCircle(0, 0, TARGET_R);
       g.lineStyle(perf * 2, GOLD, 0.3);
       g.strokeCircle(0, 0, TARGET_R);
@@ -344,7 +344,7 @@ export class DuelScreen {
     const pip = this.pips[round];
     if (pip) {
       const [box, t] = pip.list as [Phaser.GameObjects.Rectangle, Phaser.GameObjects.Text];
-      box.setFillStyle(j === 2 ? 0xb8860b : j === 1 ? 0x2a6a8a : 0x3a3a3a, 1).setStrokeStyle(2, j === 2 ? GOLD : j === 1 ? 0x9fe0ff : 0x777777);
+      box.setFillStyle(j === 2 ? 0x5a4520 : j === 1 ? 0x2f4a32 : C.ink3, 1).setStrokeStyle(2, j === 2 ? GOLD : j === 1 ? C.jadeHi : 0x6a6a6a);
       t.setText(['×', '○', '◎'][j]);
       sc.tweens.add({ targets: pip, scale: { from: 1.6, to: 1 }, duration: 220, ease: 'Back.Out' });
     }
@@ -352,11 +352,11 @@ export class DuelScreen {
     this.exchange(j);
     const timing = errMs == null ? '입력 없음' : errMs < 0 ? `빠름 ${Math.round(-errMs)}ms` : `늦음 ${Math.round(errMs)}ms`;
     const jd = JUDGE[j];
-    const g = sc.add.text(CX, CY - 150, jd.glyph, { fontFamily: '"Noto Serif KR","Noto Serif CJK KR",serif', fontSize: '120px', color: jd.css, fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0.22);
+    const g = sc.add.text(CX, CY - 150, jd.glyph, { fontFamily: FONT_TITLE, fontSize: '120px', color: jd.css, fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0.22);
     const t = sc.add
       .text(CX, CY - 4, `${jd.txt}${j ? ` +${j}` : ''}`, { fontFamily: FONT, fontSize: j === 2 ? '62px' : '48px', color: jd.css, fontStyle: 'bold', stroke: '#000', strokeThickness: 9 })
       .setOrigin(0.5);
-    const sub = sc.add.text(CX, CY + 48, timing, { fontFamily: FONT, fontSize: '15px', color: '#cfc9b8' }).setOrigin(0.5);
+    const sub = sc.add.text(CX, CY + 48, timing, { fontFamily: FONT, fontSize: '15px', color: CSS.dim }).setOrigin(0.5);
     this.add([g, t, sub]);
     sc.tweens.add({ targets: t, scale: { from: 2, to: 1 }, duration: 180, ease: 'Back.Out' });
     sc.tweens.add({ targets: g, scale: { from: 0.6, to: 1.2 }, alpha: { from: 0.5, to: 0 }, duration: 700 });
@@ -441,20 +441,20 @@ export class DuelScreen {
     for (let x = W + 40; x >= -40; x -= 40) band.lineTo(x, CY + 92 + ((x * 11) % 17) - 8);
     band.closePath();
     band.fillPath();
-    band.lineStyle(3, lose ? 0xe0574a : GOLD, 0.9);
+    band.lineStyle(3, lose ? C.vermHi : GOLD, 0.9);
     band.lineBetween(0, CY - 92, W, CY - 92);
     band.lineBetween(0, CY + 92, W, CY + 92);
     this.add(band);
     sc.tweens.add({ targets: band, scaleY: { from: 0, to: 1 }, y: { from: CY, to: 0 }, duration: 220, ease: 'Cubic.Out' });
     const big = o === 'perfect' ? '大 勝' : o === 'win' ? '勝 利' : '敗 北';
-    const color = lose ? '#ff8a7a' : '#ffe066';
+    const color = lose ? CSS.verm : CSS.gold;
     const kanji = sc.add
-      .text(CX - 40, CY - 18, big, { fontFamily: '"Noto Serif KR","Noto Serif CJK KR",serif', fontSize: '96px', color, fontStyle: 'bold', stroke: '#000', strokeThickness: 10 })
+      .text(CX - 40, CY - 18, big, { fontFamily: FONT_TITLE, fontSize: '96px', color, fontStyle: 'bold', stroke: '#000', strokeThickness: 10 })
       .setOrigin(0.5);
-    const glow = sc.add.circle(CX - 40, CY - 18, 150, lose ? 0xb3261e : 0xffc040, 0.22);
+    const glow = sc.add.circle(CX - 40, CY - 18, 150, lose ? C.verm : C.goldHi, 0.22);
     this.add(glow);
     sc.tweens.add({ targets: glow, scale: { from: 0.4, to: 1.1 }, alpha: { from: 0.6, to: 0.22 }, duration: 500 });
-    const line = sc.add.text(CX, CY + 58, msg, { fontFamily: FONT, fontSize: '26px', color: '#f2efe6', fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
+    const line = sc.add.text(CX, CY + 58, msg, { fontFamily: FONT, fontSize: '26px', color: CSS.paper, fontStyle: 'bold', stroke: '#000', strokeThickness: 6 }).setOrigin(0.5);
     const seal = this.seal(CX + 170, CY - 40, lose ? '敗' : o === 'perfect' ? '絶' : '勝', 64);
     this.add([kanji, line, seal]);
     sc.tweens.add({ targets: kanji, scale: { from: 2.4, to: 1 }, alpha: { from: 0, to: 1 }, delay: 120, duration: 280, ease: 'Back.Out' });

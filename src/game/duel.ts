@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import type { DuelRules } from '../types';
 import type { Enemy } from './entities';
-import { FONT } from './entities';
+import { C, CSS, FONT, FONT_TITLE, UiButton, drawFrame } from '../ui/theme';
 import type { Hero } from './hero';
 import { DuelOutcome, DuelParams, duelParams, judgeTap, outcomeOf } from './duelRules';
 import { LeaderIntro, reportBody } from './report';
@@ -104,11 +104,11 @@ export class DuelSystem {
   offer(e: Enemy) {
     if (!this.canOffer(e)) return;
     const sc = this.ctx.scene;
-    const bg = sc.add.rectangle(0, 0, 112, 34, 0x8a1f1a).setStrokeStyle(3, 0xffe066);
-    const pole = sc.add.rectangle(-58, 14, 4, 54, 0xe8d8a8);
-    const t = sc.add.text(0, -2, '⚔ 일기토 가능', { fontFamily: FONT, fontSize: '15px', color: '#fff4d0', fontStyle: 'bold' }).setOrigin(0.5);
+    const bg = sc.add.rectangle(0, 0, 112, 34, 0x6a231c).setStrokeStyle(2, C.goldHi);
+    const pole = sc.add.rectangle(-58, 14, 4, 54, C.paper);
+    const t = sc.add.text(0, -2, '⚔ 일기토 가능', { fontFamily: FONT, fontSize: '15px', color: '#fbe3da', fontStyle: 'bold' }).setOrigin(0.5);
     const barBg = sc.add.rectangle(0, 14, 104, 4, 0x000000, 0.6);
-    const bar = sc.add.rectangle(-52, 14, 104, 4, 0xffe066).setOrigin(0, 0.5);
+    const bar = sc.add.rectangle(-52, 14, 104, 4, C.goldHi).setOrigin(0, 0.5);
     const flag = sc.add.container(Phaser.Math.Clamp(e.pos.x, 70, W - 260), Math.max(e.pos.y - 62, 70), [pole, bg, t, barBg, bar]).setDepth(70).setSize(112, 34).setInteractive({ useHandCursor: true });
     sc.tweens.add({ targets: flag, scale: { from: 1, to: 1.12 }, duration: 380, yoyo: true, repeat: -1 });
     const off: DuelOffer = { enemy: e, left: this.r.offerSecs, armed: false, label: t, flag, bar };
@@ -173,47 +173,44 @@ export class DuelSystem {
     const ph = 130 + top + heroes.length * 74;
     const px = W / 2 - pw / 2;
     const py = Math.max(8, H / 2 - ph / 2);
-    ui.add(sc.add.rectangle(px, py, pw, ph, 0x15171a, 0.97).setOrigin(0).setStrokeStyle(3, 0xffe066));
+    // 공통 테마 액자(칠기 나무결 + 금 테두리 2겹)
+    if (sc.textures.exists('ui_lacquer')) ui.add(sc.add.tileSprite(px, py, pw, ph, 'ui_lacquer').setOrigin(0));
+    ui.add(sc.add.rectangle(px, py, pw, ph, C.ink, 0.62).setOrigin(0));
+    const fr = sc.add.graphics();
+    drawFrame(fr, px, py, pw, ph, C.gold);
+    ui.add(fr);
     if (body) {
-      ui.add(sc.add.rectangle(px, py, pw, 44, 0x5a1410).setOrigin(0));
-      ui.add(sc.add.text(px + 18, py + 22, '敵情報告 · 적정 보고 — 적장 출현', { fontFamily: FONT, fontSize: '19px', color: '#ffe9a8', fontStyle: 'bold' }).setOrigin(0, 0.5));
-      ui.add(sc.add.text(px + pw - 18, py + 22, '도감 등록됨', { fontFamily: FONT, fontSize: '13px', color: '#cfc2a0' }).setOrigin(1, 0.5));
+      ui.add(sc.add.rectangle(px + 4, py + 4, pw - 8, 40, 0x6a231c, 0.9).setOrigin(0));
+      ui.add(sc.add.text(px + 18, py + 22, '敵情報告 · 적정 보고 — 적장 출현', { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0, 0.5));
+      ui.add(sc.add.text(px + pw - 18, py + 22, '도감 등록됨', { fontFamily: FONT, fontSize: '13px', color: CSS.dim }).setOrigin(1, 0.5));
       ui.add(sc.add.container(px + 10, py + 52, body.objs));
-      ui.add(sc.add.rectangle(px + 20, py + top + 4, pw - 40, 2, 0xffe066, 0.5).setOrigin(0));
+      ui.add(sc.add.rectangle(px + 20, py + top + 4, pw - 40, 1.5, C.gold, 0.6).setOrigin(0));
     }
-    ui.add(sc.add.text(W / 2, py + top + 26, `⚔ 일기토 신청 · 적장 ${e.def.name} (무력 ${e.def.power}) · 남은 횟수 ${this.left}`, { fontFamily: FONT, fontSize: '22px', color: '#ffe066', fontStyle: 'bold' }).setOrigin(0.5));
+    ui.add(sc.add.text(W / 2, py + top + 26, `⚔ 일기토 신청 · 적장 ${e.def.name} (무력 ${e.def.power}) · 남은 횟수 ${this.left}`, { fontFamily: FONT_TITLE, fontSize: '23px', color: CSS.gold, fontStyle: 'bold' }).setOrigin(0.5));
     heroes.forEach((h, i) => {
       const p = duelParams(h.def.might, e.def.power ?? 0, this.r);
       const y = py + top + 56 + i * 74;
-      ui.add(sc.add.rectangle(px + 14, y, pw - 28, 64, 0x23272d).setOrigin(0));
-      ui.add(sc.add.text(px + 28, y + 8, `${h.name}  무력 ${h.def.might}`, { fontFamily: FONT, fontSize: '19px', color: '#f2efe6', fontStyle: 'bold' }));
+      ui.add(sc.add.rectangle(px + 14, y, pw - 28, 64, C.ink2, 0.85).setOrigin(0).setStrokeStyle(1, C.gold, 0.35));
+      ui.add(sc.add.text(px + 28, y + 8, `${h.name}  무력 ${h.def.might}`, { fontFamily: FONT_TITLE, fontSize: '20px', color: CSS.paper, fontStyle: 'bold' }));
       ui.add(
         sc.add.text(px + 28, y + 36, `무력차 ${p.rawDiff >= 0 ? '+' : ''}${p.rawDiff} → 보정 ${p.diff >= 0 ? '+' : ''}${p.diff} · ${p.rounds}합 목표 ${p.target}점 · 퍼펙트창 ${Math.round(p.perfectMs)}ms`, {
           fontFamily: FONT,
           fontSize: '13px',
-          color: '#bdb8a8',
+          color: CSS.dim,
         }),
       );
-      const btn = (bx: number, label: string, color: number, cb: () => void) => {
-        const b = sc.add.rectangle(bx, y + 32, 112, 44, color).setStrokeStyle(2, 0xf2efe6, 0.7).setInteractive({ useHandCursor: true });
-        b.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-          ev.stopPropagation();
-          cb();
-        });
-        ui.add(b);
-        ui.add(sc.add.text(bx, y + 32, label, { fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center', fontStyle: 'bold' }).setOrigin(0.5));
+      const btn = (bx: number, label: string, tone: 'verm' | 'ink', cb: () => void) => {
+        const b = new UiButton(sc, bx, y + 32, 112, 44, label, cb, { tone, size: 14 });
+        ui.add([b.tile, b.bg, b.text].filter((o): o is NonNullable<typeof o> => o != null));
       };
-      btn(px + pw - 210, '결투\n(타이밍)', 0x8a1f1a, () => this.begin(h, false));
-      btn(px + pw - 86, `자동 결투\n승률 ${Math.round(p.autoWin * 100)}%`, 0x3a4a5a, () => this.begin(h, true));
+      btn(px + pw - 210, '결투\n(타이밍)', 'verm', () => this.begin(h, false));
+      btn(px + pw - 86, `자동 결투\n승률 ${Math.round(p.autoWin * 100)}%`, 'ink', () => this.begin(h, true));
     });
-    const timer = sc.add.text(px + 20, py + ph - 30, '', { fontFamily: FONT, fontSize: '13px', color: '#8f8a7c' });
+    const timer = sc.add.text(px + 20, py + ph - 30, '', { fontFamily: FONT, fontSize: '13px', color: CSS.mute });
     ui.add(timer);
-    const cancel = sc.add.text(px + pw - 20, py + ph - 22, intro ? `나중에 (깃발·D키로 신청, 영웅과 마주친 뒤 ${this.r.offerSecs}초)` : '취소(일반 전투)', { fontFamily: FONT, fontSize: '14px', color: '#f2efe6', backgroundColor: '#2c3036', padding: { x: 10, y: 5 } }).setOrigin(1, 0.5).setInteractive({ useHandCursor: true });
-    cancel.on('pointerdown', (_p: Phaser.Input.Pointer, _x: number, _y: number, ev: Phaser.Types.Input.EventData) => {
-      ev.stopPropagation();
-      this.close();
-    });
-    ui.add(cancel);
+    const cancelLabel = intro ? `나중에 (깃발·D키로 신청, 영웅과 마주친 뒤 ${this.r.offerSecs}초)` : '취소(일반 전투)';
+    const cancel = new UiButton(sc, px + pw - 20, py + ph - 24, intro ? 330 : 140, 32, cancelLabel, () => this.close(), { origin: 'right', size: 13 });
+    ui.add([cancel.tile, cancel.bg, cancel.text].filter((o): o is NonNullable<typeof o> => o != null));
     this.s = {
       offer: o,
       hero: null,
