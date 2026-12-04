@@ -25,6 +25,10 @@ export interface SaveData {
   settings: { reportCards: boolean; difficulty: DifficultyId; lang: 'ko' | 'en'; /** 음량 단계 0~10 */ bgmVol: number; sfxVol: number; /** 켜기/끄기(끄면 음량 단계는 그대로 보존) */ bgmOn?: boolean; sfxOn?: boolean };
   /** 새로 시작을 한 번이라도 눌렀는지(이어하기 표시) */
   started: boolean;
+  /** 일기토 전리품 보유(loot.json 아이템 id) */
+  loot?: Record<string, true>;
+  /** 전리품 장착: 아이템 id → 장수 id */
+  lootEquip?: Record<string, string>;
   /** 주장(主將, 기획안 v1.4 4-4): 3형제 중 1명. 캠페인 중 교체 불가. 옛 저장은 없음 → 이어하기 때 1회 선택 */
   mainHero?: string;
   /** 오프닝을 한 번 봤는지(끝까지 보거나 건너뛰면 true → 다음 실행부터 바로 타이틀) */
